@@ -35,3 +35,6 @@ run/
 test-diff-leftovers-*.json
 check.txt
 runtime/*/vendor/
+
+# archived third-party pages: read at run time from PJ004_DOC_SOURCES (src/next_docsources.rs), not published
+runtime/pi/assets/doc-sources/

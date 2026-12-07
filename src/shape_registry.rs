@@ -162,6 +162,9 @@ pub const FRAME_PARTIES: &str = "各方";
 pub const KICKER_JOIN: &str = "：";
 /// What joins the names of the quantities a page over blocks ranks, in its label (人口、人均GDP、城镇人口占比的高低排名).
 pub const NAMES_JOIN: &str = "、";
+/// The FRAMES titles a block label drops for the block quantity's name alone (next_run block_kicker): the composition's,
+/// whose picture already says it is a breakdown ("power generation mix", not "power generation mix: composition of the whole and shares"). Vocabulary for the flow.
+pub const FRAMES_NAME_ALONE: [(Relation, View); 1] = [(Relation::Composition, View::Slice)];
 
 /// The page wording frames by relation: page title, page dek, chart heading, text module. Chinese, so a page that keeps
 /// the drafts reads as written; no number, no number in words, no placeholder; the title a label, never a question (next_flow
@@ -251,6 +254,23 @@ pub const DEK_FINDINGS: [(Finding, &str, &str); 8] = [
     ),
 ];
 
+/// A threshold page's words (a question holding its members against a number it gives: next_run threshold_answered writes
+/// them in place of the extremes' finding, next_tree_gen finding_recheck holds the page to them): the comparison's word per
+/// op (next_facts THRESHOLD_OPS), the headline (how many of the members with data are past the line), the dek (who is past
+/// it, their names in the page's order joined by THRESHOLD_JOIN; THRESHOLD_DEK_NONE when nobody is). {thr} is the request
+/// constant printed as the question writes it, {thr_n.n} N and {thr_m.n} M (the threshold page's fact keys), {name.<code>}
+/// each member's name row; {op} and {names} the program fills. Words only, no number.
+pub const THRESHOLD_OP_WORDS: [(&str, &str); 4] = [
+    ("gt", "超过"),
+    ("ge", "不低于"),
+    ("lt", "低于"),
+    ("le", "不高于"),
+];
+pub const THRESHOLD_HEADLINE: &str = "{thr_m.n}个中{thr_n.n}个{op}{thr}";
+pub const THRESHOLD_DEK: &str = "{names}{op}{thr}";
+pub const THRESHOLD_DEK_NONE: &str = "没有一个{op}{thr}";
+pub const THRESHOLD_JOIN: &str = "、";
+
 /// The page title's conclusion per Finding, unscoped then scoped (next_run finding_of fills it as it fills the dek's, and the
 /// page prints it as its h1, the text step's reworded label above it as the kicker): the dek's finding said as a headline,
 /// no year, with a comparison word or a number and a verb. {name}, {other} and {value} as in DEK_FINDINGS; {times} is the
@@ -289,8 +309,10 @@ pub const HEADLINES: [(Finding, &str, &str); 8] = [
 ];
 
 /// A level headline when its times do not hold (the other is not above 0, 11-07: a page with a value below 0): the finding said
-/// without a ratio, as the rise's and the fall's are, unscoped then scoped.
-pub const LEVEL_PLAIN_HEADLINE: (&str, &str) = ("{name}最高", "{name}{set}居首");
+/// without a ratio, as the rise's and the fall's are, unscoped then scoped. Since 11-22 the unscoped one names the value
+/// too, in the first-n page's reviewed words: the name alone stated no number and no verb, the page-good item a headline
+/// is held to (11 of round 18's 25 pages below 4/4).
+pub const LEVEL_PLAIN_HEADLINE: (&str, &str) = ("{name}居首，为{value}", "{name}{set}居首");
 
 /// The chart forms the page renderer draws a card for (next_render Card): the page's title, dek, text and reader fields are
 /// drafted from the first chart of one of these forms (next_page lead), so the page never describes a chart it does not draw;

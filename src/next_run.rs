@@ -20,7 +20,7 @@ use serde_json::{json, Map, Value};
 use crate::agent_loop::ToolRunner;
 use crate::next_flow::{
     record_group_calls, Ask, Asker, Catalogue, Choice, PrepareStep, Prepared, Recorder, Stop,
-    Verdict, VISION_QUESTIONS,
+    TextAsk, Verdict, VISION_QUESTIONS,
 };
 use crate::next_knowledge::{HubMiss, HubOrigin};
 use crate::next_leaf::Recipe;
@@ -557,7 +557,7 @@ pub fn charts(
         let measure = measure_of(table, catalogue, &made.times, made.charts[0].axis);
         // the scope only: its selection line went on the measure's catalogue source line, which no renderer read (the leaf
         // page writes its own, recipe_request; the ranking spec its own from scope_segs), so neither is kept here
-        let scope = narrowed(&run_dir, table)
+        let scope = narrowed(&run_dir, table, catalogue)
             .map_err(|e| stop("chart", e))?
             .map(|(scope, _)| scope);
         chart_times.extend(made.times);
@@ -621,15 +621,21 @@ fn push_charts(
 /// file is the table's, read from the files, never from the tool's text. Its page words are the registered ones for the record
 /// (narrow_words), with the count of codes the record keeps and its rank time: the scope, and the selection line that follows
 /// the chart's source. None when no record narrows this file; Err when the records cannot be read or two of them narrow it.
-fn narrowed(run_dir: &Path, table: &Prepared) -> Result<Option<(Scope, String)>, String> {
+fn narrowed(
+    run_dir: &Path,
+    table: &Prepared,
+    catalogue: &dyn Catalogue,
+) -> Result<Option<(Scope, String)>, String> {
     let Some((rel, record)) = narrow_record(run_dir, table)? else {
         return Ok(None);
     };
-    let words = narrow_words(&rel, &record)?;
+    let measure = catalogue.measure_short(&table.id)?;
+    let words = narrow_words(&rel, &record, measure.as_deref())?;
     let n = words.members.to_string();
     let scope = Scope {
         text: words.zh_scope.replace("{n}", &n),
         record: rel.clone(),
+        table: table.id.clone(),
     };
     Ok(Some((
         scope,
@@ -640,11 +646,16 @@ fn narrowed(run_dir: &Path, table: &Prepared) -> Result<Option<(Scope, String)>,
 /// The compared set a narrowed table's finding names (the page input's `set`, next_tree_gen finding_declared): the narrow
 /// record's registered scope words as the registry gives them ({n} left for the count, which the page prints from its own
 /// fact) and the count of codes the record keeps. None when no record narrows the table. Registry data passed through.
-fn narrow_set(run_dir: &Path, table: &Prepared) -> Result<Option<Value>, String> {
+fn narrow_set(
+    run_dir: &Path,
+    table: &Prepared,
+    catalogue: &dyn Catalogue,
+) -> Result<Option<Value>, String> {
     let Some((rel, record)) = narrow_record(run_dir, table)? else {
         return Ok(None);
     };
-    let words = narrow_words(&rel, &record)?;
+    let measure = catalogue.measure_short(&table.id)?;
+    let words = narrow_words(&rel, &record, measure.as_deref())?;
     Ok(Some(
         json!({"words": words.zh_scope, "members": words.members}),
     ))
@@ -898,8 +909,9 @@ struct NarrowWords {
 /// The NarrowWords of a narrow record (`rel`): a World Bank record's wb-rank-by.json option; a Eurostat record's
 /// estat-narrow.json words, `{noun}` the noun of the record's dimension (noun_other for one it does not list), its line
 /// without `{at}` (zh_line_latest) when the rank time is not a year. Err when the option is not registered, or the record
-/// keeps no members or has no rank time.
-fn narrow_words(rel: &str, record: &Value) -> Result<NarrowWords, String> {
+/// keeps no members or has no rank time. `{measure}` (an option ranked by the table itself) is `measure`, the short name of the
+/// quantity the table holds, or the knowledge group's MEASURE_OTHER_ZH when it has none.
+fn narrow_words(rel: &str, record: &Value, measure: Option<&str>) -> Result<NarrowWords, String> {
     let members = record["members"].as_array().map_or(0, Vec::len);
     let at = match &record["at"] {
         Value::String(at) => at.clone(),
@@ -912,8 +924,11 @@ fn narrow_words(rel: &str, record: &Value) -> Result<NarrowWords, String> {
         ));
     }
     if record["origin"] == ESTAT_NARROW_ORIGIN {
-        let (zh_scope, zh_line) =
-            estat_narrow_words(record["dimension"].as_str().unwrap_or(""), is_year(&at));
+        let (zh_scope, zh_line) = estat_narrow_words(
+            record["dimension"].as_str().unwrap_or(""),
+            is_year(&at),
+            measure,
+        );
         return Ok(NarrowWords {
             zh_scope,
             zh_line,
@@ -928,9 +943,10 @@ fn narrow_words(rel: &str, record: &Value) -> Result<NarrowWords, String> {
         .iter()
         .find(|o| o.key == key)
         .ok_or_else(|| format!("{rel}: option {key:?} is not in wb-rank-by.json"))?;
+    let measure = measure.unwrap_or(crate::l5geo::MEASURE_OTHER_ZH);
     Ok(NarrowWords {
-        zh_scope: option.zh_scope.clone(),
-        zh_line: option.zh_line.clone(),
+        zh_scope: option.zh_scope.replace("{measure}", measure),
+        zh_line: option.zh_line.replace("{measure}", measure),
         by: option.by.clone(),
         members,
         at,
@@ -938,9 +954,9 @@ fn narrow_words(rel: &str, record: &Value) -> Result<NarrowWords, String> {
 }
 
 /// estat-narrow.json's scope and selection line for a narrow of `dimension`, its noun put in: the line with the rank year
-/// when `year` (the record's rank time is a year), else the one of the latest period. The file is compiled in, so a broken
-/// one fails its test, not a run.
-fn estat_narrow_words(dimension: &str, year: bool) -> (String, String) {
+/// when `year` (the record's rank time is a year), else the one of the latest period; `{measure}` the table's quantity's short
+/// name (`measure`), else the knowledge group's MEASURE_OTHER_ZH. The file is compiled in, so a broken one fails its test, not a run.
+fn estat_narrow_words(dimension: &str, year: bool, measure: Option<&str>) -> (String, String) {
     static WORDS: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
     let asset = WORDS
         .get_or_init(|| serde_json::from_str(ESTAT_NARROW).expect("estat-narrow.json is JSON"));
@@ -957,9 +973,12 @@ fn estat_narrow_words(dimension: &str, year: bool) -> (String, String) {
     } else {
         text("zh_line_latest")
     };
+    let measure = measure.unwrap_or(crate::l5geo::MEASURE_OTHER_ZH);
     (
-        text("zh_scope").replace("{noun}", noun),
-        line.replace("{noun}", noun),
+        text("zh_scope")
+            .replace("{noun}", noun)
+            .replace("{measure}", measure),
+        line.replace("{noun}", noun).replace("{measure}", measure),
     )
 }
 
@@ -1023,6 +1042,7 @@ fn narrow_segs(
 }
 
 /// A Scope as a page prints it, from its narrow record read again, never from the scope's text.
+#[derive(Debug)]
 struct ScopeSegs {
     words: Vec<Seg>,
     /// The selection line after its chart's source (narrowed's).
@@ -1031,11 +1051,17 @@ struct ScopeSegs {
     by: Option<String>,
 }
 
-/// The ScopeSegs of a scope. Err when the record no longer gives the scope's text.
-fn scope_segs(run_dir: &Path, scope: &Scope) -> Result<ScopeSegs, String> {
+/// The ScopeSegs of a scope. Err when the record (and the short name of its table's quantity, read again through the
+/// knowledge group) no longer gives the scope's text.
+fn scope_segs(
+    run_dir: &Path,
+    scope: &Scope,
+    catalogue: &dyn Catalogue,
+) -> Result<ScopeSegs, String> {
     let rel = scope.record.as_str();
     let record = read_json(run_dir, rel)?;
-    let words = narrow_words(rel, &record)?;
+    let measure = catalogue.measure_short(&scope.table)?;
+    let words = narrow_words(rel, &record, measure.as_deref())?;
     if words.zh_scope.replace("{n}", &words.members.to_string()) != scope.text {
         return Err(format!(
             "{rel}: the record does not give the scope {:?}",
@@ -1190,6 +1216,28 @@ struct Shape {
     /// A page over a many-block page's blocks (blocks): each table, the main first, with its place dimension and its year
     /// ({table, by, year}), as one_freq, one_place and last_year read it alone.
     blocks: Vec<Value>,
+    /// The target a story page runs against (has_target): the targets table, its place and its year.
+    target: Option<(String, String, String)>,
+    /// The condition the recipe went without (knobs.json recipes[].without, shape_for): the tables did not meet it and the
+    /// shape stood on the recipe's other conditions and its minimums.
+    passed_over: Option<String>,
+    /// With a condition passed over, the whole a page runs against: of the main's place codes that are no country, the
+    /// aggregate whose member list (the knowledge group's) holds every country the main holds, the fewest members when
+    /// several do; none when the data holds none (a World Bank table of countries).
+    whole: Option<String>,
+    /// The one total a Magnitude block draws (one_total): the rows it reads and the periods it holds it at.
+    total: Option<Total>,
+}
+
+/// What one_total reads: per dimension of the main that holds two codes or more, the codes a total's row is read at (its
+/// whole, next_params::whole_codes: the table's own total row; or every code, the parts a sum reads), or, for a main that
+/// varies on nothing, per dimension fixed to a registered total code that code (never empty), and the periods every
+/// one of those rows holds a number at, in period order. A declared value fact over the filter at a period is the total:
+/// one row, or the sum of the parts' rows (next_facts value), recomputed from the rows like any fact.
+#[derive(Debug, Default)]
+struct Total {
+    filter: BTreeMap<String, Vec<String>>,
+    periods: Vec<String>,
 }
 
 /// What composition_groups reads: the grouped dimension, its total code and the groups' input codes (next_params::group_inputs).
@@ -1221,11 +1269,37 @@ const SHAPE_CONDITIONS: &[(&str, Condition)] = &[
     ("monthly_companion", monthly_companion),
     ("last_year", last_year),
     ("two_ends", two_ends),
+    (HAS_TARGET, has_target),
     ("official_flow", official_flow),
     (COMPOSITION, composition_groups),
+    (STORY_PARTS, story_parts),
     ("one_whole", one_whole),
     ("blocks", blocks),
+    (ONE_TOTAL, one_total),
 ];
+
+/// The shape condition of one total per period (one_total): a recipe that eats it may answer no relation (knobs.py), and a
+/// block whose sentence asserts the total is drawn from another block's fetch only when such a recipe is registered.
+const ONE_TOTAL: &str = "one_total";
+
+/// The shape condition of a story told over a composition's parts (knobs.json recipes[].eats): the story input carries the
+/// parts, their rows and their reviewed names (story_parts_input), which the findings child reads (findings.py parts_story).
+const STORY_PARTS: &str = "story_parts";
+
+/// A composition whose parts a story reads: the main holds one (composition_groups, named before it), else not this shape.
+fn story_parts(
+    s: &mut Shape,
+    _tables: &[(&str, &[Value])],
+    _catalogue: &dyn Catalogue,
+) -> Result<(), String> {
+    match s.composition {
+        Some(_) => Ok(()),
+        None => Err(format!(
+            "main {} holds no grouped parts a story reads",
+            s.main
+        )),
+    }
+}
 
 /// One place's whole and its parts (named after the parts' condition in a recipe's eats, which reads the places first: its
 /// one bar, a block of a table its blocks share). Two places or more are not one whole.
@@ -1241,6 +1315,145 @@ fn one_whole(
             s.main
         )),
     }
+}
+
+/// One total per period (a Magnitude block, which reads the rows another block of the shared table fetched): every dimension
+/// of the main but freq that holds two codes or more is read at its whole (next_params::whole_codes, the codes the file holds:
+/// a total row the table gives) or, for at most one of them, summed over its codes (the fetched parts), which must not hold
+/// one another: countries only (the knowledge group's) or codes the parts registry lists, none a whole. A main that varies on
+/// nothing is a total only when one of its codes is a registered total (TOTAL_CODES): a lone series of anything else has no
+/// whole to stand for; its filter names each such dimension at its total code, so what reads the filter reads a dimension's
+/// codes as for any total. The periods are those at which every row read holds a number (none summed short); none refuses.
+fn one_total(
+    s: &mut Shape,
+    tables: &[(&str, &[Value])],
+    catalogue: &dyn Catalogue,
+) -> Result<(), String> {
+    let table = s.main.strip_suffix("@2").unwrap_or(&s.main).to_string();
+    let mut filter: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut summed: Option<String> = None;
+    for (dim, codes) in s
+        .dims
+        .iter()
+        .filter(|(d, c)| d.as_str() != "freq" && c.len() > 1)
+    {
+        let asked: Vec<&str> = codes.iter().map(String::as_str).collect();
+        if let Some(whole) = next_params::whole_codes(&table, dim, &asked)
+            .into_iter()
+            .next()
+        {
+            filter.insert(dim.clone(), vec![whole]);
+            continue;
+        }
+        if let Some(other) = &summed {
+            return Err(format!(
+                "main {} varies on {other} and {dim} with no whole of either: no one total",
+                s.main
+            ));
+        }
+        let all: Vec<String> = codes.iter().cloned().collect();
+        let registered = next_params::parts(&table, dim);
+        let listed = all.iter().all(|c| registered.iter().any(|p| &p.code == c));
+        // a total among them (TOTAL beside one part, which whole_codes does not name) or a code above another of them
+        let parent = |c: &str| {
+            registered
+                .iter()
+                .find(|p| p.code == c)
+                .and_then(|p| p.parent.clone())
+        };
+        let above = |c: &String| {
+            let mut at = parent(c.as_str());
+            for _ in 0..registered.len() {
+                match at {
+                    Some(p) if all.contains(&p) => return true,
+                    Some(p) => at = parent(p.as_str()),
+                    None => break,
+                }
+            }
+            false
+        };
+        if all.iter().any(|c| total_code(dim, c) || above(c)) {
+            return Err(format!(
+                "main {dim} holds a total or an aggregate beside its parts and names it no whole: its sum would count it twice"
+            ));
+        }
+        if !listed && catalogue.countries(&all)?.len() != all.len() {
+            return Err(format!(
+                "main {dim} holds codes that are neither countries nor registered parts, so their sum may count one twice"
+            ));
+        }
+        // the parts are summed into the total: refused over a unit that does not add up, as the hub's and the composition's
+        // sums are (unit_sum_refused; a whole code's own row is read, not summed, and is not refused here)
+        let unit = Some(s.unit.clone())
+            .filter(|u| !u.is_empty())
+            .or_else(|| one_code(&s.dims, "unit"));
+        if let Some(why) = unit.as_deref().and_then(unit_sum_refused) {
+            return Err(why);
+        }
+        summed = Some(dim.clone());
+        filter.insert(dim.clone(), all);
+    }
+    if filter.is_empty() {
+        // a main that varies on nothing: its total is the series itself, read at each dimension (but freq) fixed to a
+        // registered total code, which the filter names (never empty: what reads it reads a dimension's codes)
+        for (dim, codes) in s
+            .dims
+            .iter()
+            .filter(|(d, c)| d.as_str() != "freq" && c.len() == 1)
+        {
+            if let Some(code) = codes.iter().next().filter(|c| total_code(dim, c)) {
+                filter.insert(dim.clone(), vec![code.clone()]);
+            }
+        }
+        if filter.is_empty() {
+            return Err(format!(
+                "main {} is one series with no total code: no whole to stand for",
+                s.main
+            ));
+        }
+    }
+    let want: usize = filter.values().map(Vec::len).product();
+    let rows = tables
+        .iter()
+        .filter(|(t, _)| *t == s.main)
+        .flat_map(|(_, rows)| rows.iter())
+        .filter(|r| r["src"].as_str().is_some_and(|x| x.starts_with("series:")))
+        .filter(|r| {
+            filter.iter().all(|(d, codes)| {
+                r["dims"][d]
+                    .as_str()
+                    .is_some_and(|c| codes.iter().any(|x| x == c))
+            })
+        })
+        .collect::<Vec<_>>();
+    let periods: Vec<String> = s
+        .years
+        .iter()
+        .filter(|t| {
+            let at: Vec<&&Value> = rows.iter().filter(|r| r["time"] == t.as_str()).collect();
+            at.len() == want && at.iter().all(|r| row_value(r).is_some())
+        })
+        .cloned()
+        .collect();
+    if periods.is_empty() {
+        return Err(format!(
+            "main {} holds no period at which every row of its total has a number",
+            s.main
+        ));
+    }
+    // the page's year is the total's latest period (what a declaration's formats read at), when no condition set one
+    if s.year.is_empty() {
+        s.year = periods.last().cloned().unwrap_or_default();
+    }
+    s.total = Some(Total { filter, periods });
+    Ok(())
+}
+
+/// Whether `code` is a registered total of dimension `dim` (next_params::TOTAL_CODES).
+fn total_code(dim: &str, code: &str) -> bool {
+    next_params::TOTAL_CODES
+        .iter()
+        .any(|(d, t)| (*d == "*" || *d == dim) && *t == code)
 }
 
 /// Two tables or more, the main first, each across places at one period (a many-block page's tables): each table's place
@@ -1320,6 +1533,54 @@ fn shape_of(
     Ok(shape)
 }
 
+/// The tables' shape by a recipe (shape_of over its eats). A recipe that may go without one of its conditions (knobs.json
+/// recipes[].without) passes that condition over when the tables do not meet it: the shape stands on its other conditions,
+/// over `members` countries of the main at least (its findings minimum is read at the fill, recipe_request, once the findings
+/// child has scored them); the countries and the whole (Shape::whole) are the places the page names. Err is shape_of's, with
+/// the count the minimum missed.
+fn shape_for(
+    recipe: &Recipe,
+    tables: &[(&str, &[Value])],
+    catalogue: &dyn Catalogue,
+) -> Result<Shape, String> {
+    let (why, w) = match (shape_of(&recipe.eats, tables, catalogue), &recipe.without) {
+        (Err(why), Some(w)) => (why, w),
+        (all, _) => return all,
+    };
+    let rest: Vec<String> = recipe
+        .eats
+        .iter()
+        .filter(|e| **e != w.condition)
+        .cloned()
+        .collect();
+    let mut s = shape_of(&rest, tables, catalogue)?;
+    if s.countries.len() < w.members {
+        return Err(format!(
+            "{why}; without {} the main holds {} countries, fewer than {}",
+            w.condition,
+            s.countries.len(),
+            w.members
+        ));
+    }
+    if let Some(most) = w.members_max.filter(|m| s.countries.len() > *m) {
+        return Err(format!(
+            "{why}; without {} the main holds {} countries, more than {most}",
+            w.condition,
+            s.countries.len()
+        ));
+    }
+    let held = s.dims.get(&s.place).cloned().unwrap_or_default();
+    s.whole = smallest_whole(&held, &s.countries, &s.countries, catalogue);
+    if s.hub.is_empty() && s.members.is_empty() {
+        s.members = held
+            .into_iter()
+            .filter(|c| s.whole.as_ref() == Some(c) || s.countries.contains(c))
+            .collect();
+    }
+    s.passed_over = Some(w.condition.clone());
+    Ok(s)
+}
+
 fn is_year(t: &str) -> bool {
     t.len() == 4 && t.bytes().all(|b| b.is_ascii_digit())
 }
@@ -1330,6 +1591,27 @@ fn one_code(dims: &BTreeMap<String, BTreeSet<String>>, d: &str) -> Option<String
         Some(c) if c.len() == 1 => Some(c[0].clone()),
         _ => None,
     }
+}
+
+/// The refusal of a page that sums over its unit (a total of its parts or origins, each printed as a share of it) when the
+/// unit is a level the unit table marks not additive: its additive column says no and its rule is an amount in a unit of
+/// measure (amount, amount_own_currency, per_capita), such as a chain-linked level or a per-head amount, whose sum across
+/// rows means nothing (owner decision 11-25: a chain-linked level is read but is not the sum of its parts). It names what
+/// a page over that unit may do instead, with an example. None when the unit adds up, when it is not additive but no such
+/// level (a rate, percentage, index, density or the like reads as before), or when the table has no row for it (a unit
+/// with no row is refused by its fill, by name).
+fn unit_sum_refused(unit: &str) -> Option<String> {
+    let level = matches!(
+        next_pack::unit_rule(unit),
+        Some("amount" | "amount_own_currency" | "per_capita")
+    );
+    (level && next_pack::unit_table_additive(unit) == Some(false)).then(|| {
+        format!(
+            "unit {unit} does not add up (unit-short-zh additive no), so no sum or share of a sum is taken over it; \
+             a page over {unit} may take the last value, a difference, a ratio or a rank \
+             (e.g. the highest place's last value minus the lowest's)"
+        )
+    })
 }
 
 /// Every period of the main is a year.
@@ -1426,6 +1708,10 @@ fn hub_origin(
         .iter()
         .find(|(h, ..)| *h == hub)
         .ok_or_else(|| format!("no hub row for {hub}"))?;
+    // a hub page totals its origins and prints each as a share of that total: refused over a unit that does not add up
+    if let Some(why) = one_code(&s.dims, "unit").and_then(|u| unit_sum_refused(&u)) {
+        return Err(why);
+    }
     let codes: Vec<String> = s.dims[&origin].iter().cloned().collect();
     s.outside = catalogue
         .countries(&codes)?
@@ -1658,14 +1944,26 @@ fn row_value(r: &Value) -> Option<f64> {
 /// holds. 100 would take the period the most countries hold (a tie to the later), which may be an old one.
 const LATEST_PERIOD_PCT: usize = 80;
 
-/// The last year any of the place's countries has a value at. On a half-yearly or monthly main (one_freq) the latest period
-/// at which at least LATEST_PERIOD_PCT percent as many of them have a value as at the period the most have one at:
-/// countries report a month or a half year at different times, and the latest period alone may hold a few of them. Each
-/// later period passed over is kept with the countries the page's period holds and it misses (Shape::passed), for the run's
-/// record; a missing value is never filled in.
+/// How many of the best year's countries, in percent, a later year of an annual main must hold a value for to be the page's
+/// year (last_year): a latest year that only a few of them have reported yet (dev g10, rounds 17-18: the G7's research
+/// spending at 2024 held Canada alone, a one-bar page that answered for none of the others) gives way to the latest year
+/// at least half as many hold. Lower than LATEST_PERIOD_PCT: a year that most report keeps the page at it, as before.
+const LATEST_YEAR_PCT: usize = 50;
+
+/// The latest year at which at least LATEST_YEAR_PCT percent as many of the place's countries have a value as at the year
+/// the most have one at (an annual main; the year any of them has one at, when it holds that many). On a half-yearly or
+/// monthly main (one_freq) the latest period at which at least LATEST_PERIOD_PCT percent as many of them have a value as at
+/// the period the most have one at: countries report a month or a half year at different times, and the latest period
+/// alone may hold a few of them. Each later year or period passed over is kept with the countries the page's holds and it
+/// misses (Shape::passed), for the run's record; a missing value is never filled in.
 fn last_year(s: &mut Shape, tables: &[(&str, &[Value])], _: &dyn Catalogue) -> Result<(), String> {
     let rows = tables[0].1;
-    if matches!(s.freq.as_str(), "S" | "M") {
+    let pct = if matches!(s.freq.as_str(), "S" | "M") {
+        LATEST_PERIOD_PCT
+    } else {
+        LATEST_YEAR_PCT
+    };
+    {
         let mut held: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
         for r in rows.iter().filter(|r| row_value(r).is_some()) {
             if let (Some(t), Some(c)) = (
@@ -1685,7 +1983,7 @@ fn last_year(s: &mut Shape, tables: &[(&str, &[Value])], _: &dyn Catalogue) -> R
         let (period, at) = held
             .iter()
             .rev()
-            .find(|(_, there)| there.len() * 100 >= best * LATEST_PERIOD_PCT)
+            .find(|(_, there)| there.len() * 100 >= best * pct)
             .expect("the best period holds its own count");
         s.passed = held
             .range::<str, _>((
@@ -1695,20 +1993,7 @@ fn last_year(s: &mut Shape, tables: &[(&str, &[Value])], _: &dyn Catalogue) -> R
             .map(|(t, there)| (t.to_string(), at.difference(there).cloned().collect()))
             .collect();
         s.year = period.to_string();
-        return Ok(());
     }
-    let year = rows
-        .iter()
-        .filter(|r| {
-            r["dims"][&s.place]
-                .as_str()
-                .is_some_and(|c| s.countries.iter().any(|k| k == c))
-                && row_value(r).is_some()
-        })
-        .filter_map(|r| r["time"].as_str())
-        .max()
-        .ok_or_else(|| format!("main {} has no country value", s.main))?;
-    s.year = year.to_string();
     Ok(())
 }
 
@@ -1757,6 +2042,78 @@ fn two_ends(s: &mut Shape, tables: &[(&str, &[Value])], _: &dyn Catalogue) -> Re
         )
     })?;
     (s.t0, s.later) = (t0, later);
+    Ok(())
+}
+
+/// A target row for the main (has_target, owner 11-22: a page's story runs against the target the law sets): a table
+/// whose rows the knowledge group gave from its targets registry (src `target:<id>`, its `main` naming the main table),
+/// at a place the main holds and a year after the page's last; the latest such year wins. Err when none is handed in.
+fn has_target(s: &mut Shape, tables: &[(&str, &[Value])], _: &dyn Catalogue) -> Result<(), String> {
+    let last: i32 = s
+        .year
+        .parse()
+        .map_err(|_| format!("main {} has no last year before its target", s.main))?;
+    let places: BTreeSet<&str> = s
+        .countries
+        .iter()
+        .map(String::as_str)
+        .chain((!s.hub.is_empty()).then_some(s.hub.as_str()))
+        .chain(
+            s.dims
+                .get(&s.place)
+                .into_iter()
+                .flatten()
+                .map(String::as_str),
+        )
+        .collect();
+    let mut best: Option<(String, String, String)> = None;
+    for (id, rows) in &tables[1..] {
+        for r in rows.iter().filter(|r| {
+            r["src"].as_str().is_some_and(|s| s.starts_with("target:"))
+                && r["main"].as_str() == Some(s.main.as_str())
+        }) {
+            let (Some(t), Some(geo)) = (r["time"].as_str(), r["dims"][&s.place].as_str()) else {
+                continue;
+            };
+            if !is_year(t) || t.parse::<i32>().is_ok_and(|y| y <= last) || !places.contains(geo) {
+                continue;
+            }
+            // the target is set on a slice of the main (review 11-22: the share of renewables overall, not in transport): the
+            // main must hold each of the slice's dimensions at that one code alone, or it measures something else
+            let on_slice = r["slice"].as_object().is_some_and(|slice| {
+                slice.iter().all(|(d, c)| {
+                    s.dims.get(d).is_some_and(|held| {
+                        held.len() == 1 && c.as_str().is_some_and(|c| held.contains(c))
+                    })
+                })
+            });
+            if !on_slice {
+                continue;
+            }
+            if best.as_ref().is_none_or(|(_, _, b)| t > b.as_str()) {
+                best = Some((id.to_string(), geo.to_string(), t.to_string()));
+            }
+        }
+    }
+    let best = best.ok_or_else(|| {
+        format!(
+            "main {} has no target row after {last} at a place it holds",
+            s.main
+        )
+    })?;
+    // the places a story page names, each by its reviewed name (fill_of names shape.members): the main's places that are
+    // countries, and the target's place, the whole; a hub's members stay the hub's
+    if s.hub.is_empty() && s.members.is_empty() {
+        s.members = s
+            .dims
+            .get(&s.place)
+            .into_iter()
+            .flatten()
+            .filter(|c| **c == best.1 || s.countries.contains(c))
+            .cloned()
+            .collect();
+    }
+    s.target = Some(best);
     Ok(())
 }
 
@@ -1857,7 +2214,15 @@ fn composition_groups(
         else {
             continue;
         };
-        let groups = next_params::group_inputs(&id, dim)?;
+        // the codes the main fixes its other dimensions at: a leaf the registry leaves out of that slice is no group's input,
+        // as the sum-input fetch asks (next_params::group_inputs_at)
+        let fixed: Vec<String> = s
+            .dims
+            .iter()
+            .filter(|(d, c)| *d != dim && d.as_str() != "geo" && c.len() == 1)
+            .flat_map(|(_, c)| c.iter().cloned())
+            .collect();
+        let (groups, _) = next_params::group_inputs_at(&id, dim, &fixed)?;
         if !groups.is_empty() {
             found = Some(Composition {
                 dim: dim.clone(),
@@ -1868,6 +2233,11 @@ fn composition_groups(
         }
     }
     let comp = found.ok_or_else(|| format!("main {} asks no grouped total alone", s.main))?;
+    // the parts are summed and each drawn as a share of their sum: refused over a unit that does not add up (one_unit has
+    // read the unit before this condition in every recipe that names it)
+    if let Some(why) = unit_sum_refused(&s.unit) {
+        return Err(why);
+    }
     let place = "geo";
     let (_, inputs) = tables[1..]
         .iter()
@@ -2106,6 +2476,45 @@ fn ring_picks(
         t1: t1.to_string(),
         top,
     })
+}
+
+/// The one ranked place among the countries the knowledge group reads in the question (Place::Country, an iso2 code),
+/// compared by code, never by a name two name tables or a word like "developing countries" (which in Chinese holds China's name) may spell alike: a Eurostat table's code is
+/// the iso code turned into Eurostat's where they differ (next_params::ESTAT_ISO: GR is EL), a World Bank table's the code
+/// its place list gives that iso2. None when none of them or more than one is a place the page ranks.
+fn place_asked_about(
+    places: &[crate::l5geo::Place],
+    ranked: &[String],
+    table: Option<&crate::l5geo::TableMeta>,
+) -> Option<String> {
+    let mut hit: Vec<&String> = Vec::new();
+    for place in places {
+        let crate::l5geo::Place::Country(iso) = place else {
+            continue;
+        };
+        let estat = next_params::ESTAT_ISO
+            .iter()
+            .find(|(_, i)| *i == iso.as_str())
+            .map_or(iso.as_str(), |(e, _)| *e);
+        let worldbank = table.filter(|t| t.worldbank).into_iter().flat_map(|t| {
+            t.places
+                .iter()
+                .filter(|(i, _)| i == iso)
+                .map(|(_, code)| code.as_str())
+        });
+        let code = std::iter::once(estat)
+            .chain(worldbank)
+            .find_map(|c| ranked.iter().find(|r| r.as_str() == c));
+        if let Some(c) = code {
+            if !hit.contains(&c) {
+                hit.push(c);
+            }
+        }
+    }
+    match hit.as_slice() {
+        [one] => Some((*one).clone()),
+        _ => None,
+    }
 }
 
 /// What the program picks for a page over its shape and the picked claims (PICK_RULES, in the recipe's order); a field no
@@ -2352,6 +2761,7 @@ fn ask_node(f: &Filling, out: &mut Filled, page_in: Option<&Value>) -> Result<()
         set_leaf(out, &key, value)?;
     }
     take_names(f.catalogue, out, &layer, (declared.names, declared.fixed))?;
+    take_names_if_any(f.catalogue, out, &declared.names_if_any);
     out.composition = declared.record.or(out.composition.take());
     out.unit_drawn |= declared.unit_drawn;
     if declared.unit_line.is_some() {
@@ -2388,6 +2798,11 @@ fn ask_finding(
     };
     for (key, value) in declared.facts {
         Filled::set(&mut out.facts, "fact", &key, value)
+            .map_err(|e| format!("not this shape: {e}"))?;
+    }
+    // what the finding node gives the picture besides (a threshold it answers), each key set once as any layer's
+    for (key, value) in declared.data {
+        Filled::set(&mut out.data, "finding", &key, value)
             .map_err(|e| format!("not this shape: {e}"))?;
     }
     out.reads(declared.reads);
@@ -2435,7 +2850,11 @@ fn take_names(
         }
     }
     for (src, text) in fixed {
-        if fixed_name(&src).as_deref() != Some(text.as_str()) {
+        let registered = match src.strip_prefix(FIXED_NAMES[2]) {
+            Some(table) => catalogue.measure_short(table)?,
+            None => fixed_name(&src),
+        };
+        if registered.as_deref() != Some(text.as_str()) {
             return Err(format!("not this shape: {layer}: fixed name {src} {text:?} is none of {FIXED_NAMES:?} or not its registered text"));
         }
         Filled::set(&mut out.named, "name", &src, json!(text))?;
@@ -2443,9 +2862,25 @@ fn take_names(
     Ok(())
 }
 
+/// The names a layer prints only where the name table holds them (NodeDeclared.names_if_any): each the table names goes into
+/// the named rows as take_names puts it; one it names none of stays out (the leaf prints none of it), never a stop.
+fn take_names_if_any(
+    catalogue: &dyn Catalogue,
+    out: &mut Filled,
+    requests: &[(String, Vec<String>)],
+) {
+    for (kind, codes) in requests {
+        for (code, zh) in catalogue.zh_names(kind, codes).unwrap_or_default() {
+            out.named
+                .insert(format!("{LABEL_SRC}zh_names:{kind}:{code}"), json!(zh));
+        }
+    }
+}
+
 /// The name rows a layer may give as fixed text, each the text it must be: a frame's heading (the registry's, shape_registry
-/// FRAMES by its relation) and the unit's short form (next_pack::unit_short); every other name comes from the name table.
-const FIXED_NAMES: [&str; 2] = ["name:frames:", "name:unit_short_zh:"];
+/// FRAMES by its relation), the unit's short form (next_pack::unit_short) and the short name of the quantity a table holds
+/// (the knowledge group's MeasureShort, take_names); every other name comes from the name table.
+const FIXED_NAMES: [&str; 3] = ["name:frames:", "name:unit_short_zh:", "name:measure_short:"];
 
 fn fixed_name(src: &str) -> Option<String> {
     if let Some(rel) = src.strip_prefix(FIXED_NAMES[0]) {
@@ -2475,7 +2910,7 @@ fn page_input(
     let mut p = json!({"recipe": recipe.name, "order": recipe.layers,
         "shape": {"main": shape.main, "place": shape.place, "year": shape.year, "unit": shape.unit, "fmt": shape.unit.to_lowercase(),
             "suffix": next_pack::unit_number_suffix(&shape.unit).map(suffix), "rule": next_pack::unit_rule(&shape.unit), "countries": shape.countries},
-        "picks": {"rules": recipe.picks, "ranked": picks.ranked, "marks": picks.marks, "t0": picks.t0, "t1": picks.t1},
+        "picks": {"rules": recipe.picks, "ranked": picks.ranked, "marks": picks.marks, "t0": picks.t0, "t1": picks.t1, "cut": false},
         "rows": main, "name_kind": scheme, "sum_rows": sums, "outside": shape.outside, "top": next_params::NARROW_TOP,
         "short": next_pack::unit_short(&shape.unit), "line": next_pack::unit_line_form(&shape.unit), "composition": shape.composition.as_ref().map(|c| json!({"dim": c.dim, "total": c.total, "groups": c.groups,
             "first_group": c.groups.first().map(|g| &g.0), "first_codes": c.groups.first().map(|g| &g.1)}))});
@@ -2485,6 +2920,11 @@ fn page_input(
     // a page with two ends: the earlier (two_ends)
     if !shape.t0.is_empty() {
         p["shape"]["t0"] = json!(shape.t0);
+    }
+    // one total (one_total): the codes its rows are read at and its periods, which a declaration reads as `$total.filter` and
+    // `$total.periods`
+    if let Some(total) = &shape.total {
+        p["total"] = json!({"filter": total.filter, "periods": total.periods});
     }
     // a later block's focus on a page with no hub (the first block's leader, pages_of): the place its finding says the place of
     if picks.top.is_empty() && !picks.focus.is_empty() {
@@ -2530,6 +2970,76 @@ fn page_input(
             "target_parts": codes(next_params::flow_parts(id, target))});
     }
     p
+}
+
+/// The page input's external coordinates, each from the main's own table and basis and each present only when its rows are
+/// there, so a declared fact reads it like any row (never cross-table, nothing estimated): `shape.whole`, the aggregate the
+/// page's scope is (scope_of: a place code that is no country whose members hold every ranked place) when the main holds a
+/// value of it at the page's year and, on a page with two ends, at its earlier end; `shape.prev`, the year before an annual
+/// page's year when every ranked place has a value there; `shape.target`, the target the knowledge group registers for the
+/// main (`targets`, its rows), chosen by has_target's own rule (a held place, after the page's year, on the main's slice),
+/// with its one row appended to the input's rows. An absent coordinate is no key at all.
+fn external_coords(
+    p: &mut Value,
+    shape: &Shape,
+    picks: &Picks,
+    (main, targets): (&[Value], &[Value]),
+    catalogue: &dyn Catalogue,
+) {
+    let held = |code: &str, t: &str| {
+        main.iter()
+            .any(|r| r["time"] == t && r["dims"][&shape.place] == code && row_value(r).is_some())
+    };
+    let ends = [shape.year.as_str(), shape.t0.as_str()];
+    if let Some(whole) = scope_of(shape, picks, catalogue)
+        .filter(|w| ends.iter().all(|t| t.is_empty() || held(w, t)))
+    {
+        p["shape"]["whole"] = json!(whole);
+    }
+    if let Some(prev) = shape
+        .year
+        .parse::<i32>()
+        .ok()
+        .filter(|_| is_year(&shape.year))
+        .map(|y| (y - 1).to_string())
+        .filter(|t| !picks.ranked.is_empty() && picks.ranked.iter().all(|c| held(c, t)))
+    {
+        p["shape"]["prev"] = json!(prev);
+    }
+    // has_target's rule over the main and the registry's rows by their table, on a shape of the page's own places and year
+    let mut by: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    for r in targets {
+        by.entry(r["table"].as_str().unwrap_or_default().to_string())
+            .or_default()
+            .push(r.clone());
+    }
+    let mut tables: Vec<(&str, &[Value])> = vec![(shape.main.as_str(), main)];
+    tables.extend(by.iter().map(|(id, rows)| (id.as_str(), &rows[..])));
+    let mut s = Shape {
+        main: shape.main.clone(),
+        dims: shape.dims.clone(),
+        place: shape.place.clone(),
+        countries: shape.countries.clone(),
+        hub: shape.hub.clone(),
+        year: shape.year.clone(),
+        ..Shape::default()
+    };
+    let Some((table, place, time)) = has_target(&mut s, &tables, catalogue).ok().and(s.target)
+    else {
+        return;
+    };
+    let rows: Vec<&Value> = by[&table]
+        .iter()
+        .filter(|r| r["time"] == time.as_str() && r["dims"][&shape.place] == place.as_str())
+        .collect();
+    // a flow page's shape.target is its target dimension (page_input): it keeps that, and no target row
+    if p["shape"].get("target").is_some() {
+        return;
+    }
+    if let ([row], Some(all)) = (rows.as_slice(), p["rows"].as_array_mut()) {
+        all.push((*row).clone());
+        p["shape"]["target"] = json!({"table": table, "time": time, "place": place});
+    }
 }
 
 /// The recipe's external layers laid out over the finished fill (its words in): the visual group's NodeDraw writes the page
@@ -2765,15 +3275,15 @@ const BARS_CHANGE: &str = "change";
 
 /// The form a page's page-level fields are drafted for (next_page::draft_for): the first-to-last change when the picked
 /// recipe's bars draw the change between the two ends (its fill's bars.measure, which the bars' declaration writes), so the title names what
-/// the page shows; the composition at one period when it draws one (its fill's composition record, the stacked100 declaration (node-bindings.json)), so
-/// a page of 100% bars is titled for the parts of each whole, never for the ranking its first fetch's chart is; else, and
-/// with no recipe picked, the lead chart's (next_page::lead).
+/// the page shows; the composition at one period when the picked recipe is one (its fill's relation, the recipe registry's,
+/// recipe_request), so a page of the parts of each whole is titled for them, never for the ranking its first fetch's chart is;
+/// else, and with no recipe picked, the lead chart's (next_page::lead).
 fn page_lead(fill: Option<&Value>, charts: &[Chart]) -> Option<(Relation, View)> {
     match fill {
         Some(fill) if fill["knobs"]["spec"]["hero"]["style"]["bars"]["measure"] == BARS_CHANGE => {
             Some((Relation::Change, View::FirstToLast))
         }
-        Some(fill) if fill["composition"].is_object() => Some((Relation::Composition, View::Slice)),
+        Some(f) if f["relation"] == "Composition" => Some((Relation::Composition, View::Slice)),
         _ => next_page::lead(charts),
     }
 }
@@ -2784,8 +3294,12 @@ fn page_lead(fill: Option<&Value>, charts: &[Chart]) -> Option<(Relation, View)>
 /// name passed every check).
 fn page_words(fill: &mut Value, (title, dek, kicker): (&str, &str, &str)) {
     let spec = &mut fill["knobs"]["spec"];
-    spec["title"] = json!(title);
-    spec["dek"] = json!(dek);
+    // a story page (its spec lists sections, story_page) keeps the headline and dek its lead finding wrote: the page's title
+    // is that conclusion, not the text step's draft
+    if !spec["sections"].is_array() {
+        spec["title"] = json!(title);
+        spec["dek"] = json!(dek);
+    }
     spec["kicker"] = json!(kicker);
 }
 
@@ -2867,6 +3381,7 @@ fn text_drafts(
                 vec![Some(Scope {
                     text: COMPOSITION_SCOPE.into(),
                     record: String::new(),
+                    table: String::new(),
                 })]
             } else {
                 Vec::new()
@@ -2901,8 +3416,10 @@ fn measures_a_change(table: &Prepared, catalogue: &dyn Catalogue) -> bool {
 }
 
 /// The number of distinct places a page's fill draws: the codes of the place dimensions (next_flow::place_dims) across the
-/// rows its layers print a value of (`drawn`, each a row of `rows` by its src), as the core counts them on the page tree
-/// (next_tree places_drawn). None when no drawn row holds a place.
+/// rows its layers print a value of (`drawn`, each a row of `rows` by its src), and the places a layer draws its items for
+/// (next_tree::FILL_DRAWS_ITEMS_FOR: a change page's bars draw each place's change and print no row of their own,
+/// 11-22), each a place code of a row of `rows`; as the core counts them on the page tree (next_tree places_drawn). None
+/// when no place is drawn.
 fn places_drawn(fill: &Value) -> Option<usize> {
     let srcs: BTreeSet<&str> = fill["drawn"]
         .as_array()?
@@ -2910,12 +3427,27 @@ fn places_drawn(fill: &Value) -> Option<usize> {
         .filter_map(|d| d["src"].as_str())
         .collect();
     let dims = crate::next_flow::place_dims();
-    let codes: BTreeSet<&str> = fill["rows"]
-        .as_array()?
+    let rows = fill["rows"].as_array()?;
+    let places = |r: &'_ Value| -> Vec<String> {
+        dims.iter()
+            .filter_map(|d| r["dims"][d.as_str()].as_str().map(str::to_string))
+            .collect()
+    };
+    let mut codes: BTreeSet<String> = rows
         .iter()
         .filter(|r| r["src"].as_str().is_some_and(|s| srcs.contains(s)))
-        .flat_map(|r| dims.iter().filter_map(|d| r["dims"][d.as_str()].as_str()))
+        .flat_map(places)
         .collect();
+    let of_rows: BTreeSet<String> = rows.iter().flat_map(places).collect();
+    codes.extend(
+        fill.pointer(crate::next_tree::FILL_DRAWS_ITEMS_FOR)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c.as_str())
+            .filter(|c| of_rows.contains(*c))
+            .map(str::to_string),
+    );
     (!codes.is_empty()).then_some(codes.len())
 }
 
@@ -2945,8 +3477,9 @@ const POINTS: (&str, &str) = ("pp", " 个百分点");
 
 /// A recipe whose layers stand on map points (its `points`) eats only places the map point table holds: Err "not this shape"
 /// when a ranked place has none (an aggregate the question names beside countries, the EU), so the next recipe is tried
-/// (the bars alone); any other refusal of the points (a table not the pinned one, a group call that failed) stops the page
-/// as it did at the fill. A recipe with no layer on the map eats any place.
+/// (no recipe has such a layer since 11-22: the column and change notes stand at the bars); any other refusal of the
+/// points (a table not the pinned one, a group call that failed) stops the page as it did at the fill. A recipe with no
+/// layer on the map eats any place.
 fn on_the_map(
     recipe: &Recipe,
     ranked: &[String],
@@ -3066,6 +3599,10 @@ fn fill_of(
             if let (true, Some(p)) = (recipe.points.contains(layer), page_in.as_mut()) {
                 let points = map_points(&filling, &mut out).map_err(no)?;
                 p["points"] = json!({"table": POINT_TABLE, "sha256": crate::next_flow::NE_POINTS_SHA256, "at": points});
+            }
+            // a layer that prints short notes (knobs.py SHORT_NOTES), on or off a map, is declared over two run facts
+            let notes = recipe.short_notes.iter().any(|(l, _)| l == layer);
+            if let (true, Some(p)) = (notes, page_in.as_mut()) {
                 // the ranked places' reviewed names, as the leaf is handed them below (leaf_labels): a run fact a layer's
                 // conditions may measure (a note's width), which the core rechecks against the tree's name rows
                 p["names"] = json!(leaf_labels(&[], &picks.ranked, catalogue).map_err(no)?);
@@ -3081,7 +3618,18 @@ fn fill_of(
     // the page's scope (the aggregate the drawn places are members of, from the data) is named from the name table like
     // any place; with no reviewed name for it, or no count of the places drawn, the unit line names no scope
     let scope = scope_of(shape, picks, catalogue);
-    let named: Vec<String> = shape.members.iter().cloned().chain(scope.clone()).collect();
+    // the whole and the target's place the page input holds (external_coords), which a note may name, are named alike
+    let coords = page_in.iter().flat_map(|p| {
+        [&p["shape"]["whole"], &p["shape"]["target"]["place"]]
+            .map(|c| c.as_str().map(str::to_string))
+    });
+    let named: Vec<String> = shape
+        .members
+        .iter()
+        .cloned()
+        .chain(scope.clone())
+        .chain(coords.flatten())
+        .collect();
     let mut labels = leaf_labels(&out.rows, &named, catalogue)?;
     // the names a node gave for codes that are no place (a flow's fuels and sectors), by the knowledge group's name table
     for (code, zh) in &out.labels {
@@ -3245,8 +3793,9 @@ fn fill_of(
             .collect();
         let from = shape.years.first().cloned().unwrap_or_default();
         fill["ends"] = json!({"t0": shape.t0, "t1": shape.year, "rule": "two_ends", "fetched_from": from, "later": later});
-    } else if matches!(shape.freq.as_str(), "S" | "M") {
-        // a half-yearly or monthly page's one period (last_year), and each later period passed over with the countries it misses
+    } else if matches!(shape.freq.as_str(), "S" | "M") || !shape.passed.is_empty() {
+        // a half-yearly or monthly page's one period (last_year), or an annual page's year when a later one held too few of its
+        // countries, and each later period passed over with the countries it misses
         let later: Vec<Value> = shape
             .passed
             .iter()
@@ -3270,16 +3819,28 @@ fn scope_of(shape: &Shape, picks: &Picks, catalogue: &dyn Catalogue) -> Option<S
     if picks.ranked.is_empty() {
         return None;
     }
-    shape
-        .dims
-        .get(&shape.place)?
-        .iter()
-        .filter(|c| !shape.countries.contains(c))
+    smallest_whole(
+        shape.dims.get(&shape.place)?,
+        &shape.countries,
+        &picks.ranked,
+        catalogue,
+    )
+}
+
+/// The one rule that picks a page's whole (the short notes' scope and the story page's whole alike): among the main's places
+/// that are no country of the page, the one with the fewest members whose members hold every place in `need` (the ranked places
+/// for the notes, the page's countries for the story page). None when no place does.
+fn smallest_whole(
+    held: &BTreeSet<String>,
+    countries: &[String],
+    need: &[String],
+    catalogue: &dyn Catalogue,
+) -> Option<String> {
+    held.iter()
+        .filter(|c| !countries.contains(c))
         .filter_map(|c| {
             let members = catalogue.members(c).ok()?;
-            picks
-                .ranked
-                .iter()
+            need.iter()
                 .all(|r| members.contains(r))
                 .then(|| (members.len(), c.clone()))
         })
@@ -3326,11 +3887,8 @@ fn recipe_request(
         )));
     }
     // a companion under the main's own id is the main's sum inputs (next_flow composition_inputs), never a monthly one
-    let companion = match (
-        recipe.eats.iter().any(|e| e == "monthly_companion"),
-        recipe.eats.iter().any(|e| e == COMPOSITION),
-    ) {
-        (true, _) => Some(
+    let companion = match companion_of(recipe) {
+        Some(Companion::Other) => Some(
             main.companions
                 .iter()
                 .find(|(id, _)| *id != main.id)
@@ -3341,7 +3899,7 @@ fn recipe_request(
                     ))
                 })?,
         ),
-        (false, true) => Some(
+        Some(Companion::Own) => Some(
             main.companions
                 .iter()
                 .find(|(id, _)| *id == main.id)
@@ -3352,10 +3910,14 @@ fn recipe_request(
                     ))
                 })?,
         ),
-        (false, false) => None,
+        None => None,
     };
     let mut main_rows =
         fetched_rows(run_dir, catalogue, &main.id, &main.file).map_err(shape_err)?;
+    // a recipe that reads its wants beside its main (wants_beside) keeps its main as it is and its field apart (field_input)
+    let field_rows =
+        wanted_field(run_dir, main, recipe, catalogue, &main_rows).map_err(shape_err)?;
+    main_rows = wanted_merged(run_dir, main, recipe, catalogue, main_rows).map_err(shape_err)?;
     let comp_rows = match companion {
         Some((id, file)) => fetched_rows(run_dir, catalogue, id, file).map_err(shape_err)?,
         None => Vec::new(),
@@ -3370,16 +3932,65 @@ fn recipe_request(
             .map_err(shape_err)?,
         false => Vec::new(),
     };
+    // a recipe that runs against a target (has_target): the knowledge group's target rows for the main, by their table, after
+    // every other table, read like any table's rows
+    let target_rows: BTreeMap<String, Vec<Value>> =
+        match recipe.eats.iter().any(|e| e == HAS_TARGET) {
+            true => catalogue
+                .targets(&main.id)
+                .into_iter()
+                .fold(BTreeMap::new(), |mut by, r| {
+                    by.entry(r["table"].as_str().unwrap_or_default().to_string())
+                        .or_insert_with(Vec::new)
+                        .push(r);
+                    by
+                }),
+            false => BTreeMap::new(),
+        };
     let shape_over = |main_rows: &[Value]| {
         let mut tables: Vec<(&str, &[Value])> = vec![(main.id.as_str(), main_rows)];
         tables.extend(companion.map(|(id, _)| (id.as_str(), &comp_rows[..])));
         tables.extend(block_rows.iter().map(|(id, rows)| (*id, &rows[..])));
-        shape_of(&recipe.eats, &tables, catalogue).map_err(shape_err)
+        tables.extend(
+            target_rows
+                .iter()
+                .map(|(id, rows)| (id.as_str(), &rows[..])),
+        );
+        let shape = shape_for(recipe, &tables, catalogue).map_err(shape_err)?;
+        // a relation the recipe takes only without its condition (knobs.json recipes[].without.relations): with the condition met
+        // the recipe answers its own relation alone. Only such a relation is refused here: a relation no recipe answers is
+        // tried as kept none (leaf_request), and a recipe's own relation is its own
+        let only_without = |kept: &String| {
+            recipe
+                .without
+                .as_ref()
+                .is_some_and(|w| w.relations.contains(kept))
+        };
+        match (main.relation.map(|r| format!("{r:?}")), &recipe.relation) {
+            (Some(kept), Some(answers))
+                if &kept != answers && only_without(&kept) && shape.passed_over.is_none() =>
+            {
+                Err(shape_err(format!(
+                    "not this relation: the table step kept {kept}, the recipe answers {answers} when it runs to its {}",
+                    recipe.without.as_ref().map_or("condition", |w| w.condition.as_str())
+                )))
+            }
+            _ => Ok(shape),
+        }
     };
     let mut shape = shape_over(&main_rows)?;
     // a group the question names counts its members of one year: the rows of a place that is neither one of them nor named
     // in the question are left out, each kept with why in the page's basis and in an event
     let mut basis = basis_of(&shape, &main_rows, catalogue, question);
+    // a recipe that went without its condition (knobs.json recipes[].without) does not take a group page whose basis must be
+    // said (the member year, the count of the places drawn, the members with no data on the unit line): that page has no such
+    // count of its own and would stop at the fill with no other recipe tried, so the request goes on to the ordinary page
+    if shape.passed_over.is_some() && basis.as_ref().is_some_and(|b| b.line.is_some()) {
+        return Err(shape_err(format!(
+            "not this shape: without {} the page has no count of its own to say the basis of the group the question names",
+            recipe.without.as_ref().map_or("its condition", |w| w.condition.as_str())
+        )));
+    }
     if let Some(first) = basis.take_if(|b| !b.dropped.is_empty()) {
         let why = left_out(&first);
         main_rows.retain(|r| {
@@ -3409,21 +4020,62 @@ fn recipe_request(
     {
         picks.focus = code.to_string();
     }
+    // a question that asks where one place stands (the knowledge group's reading of its words) and names one place the page
+    // ranks: that place is the page's focus, so its finding says the place it holds (the Position case, a number from the
+    // ledger) and its page marks it; a leader as the focus gives the level finding as before
+    if picks.focus.is_empty()
+        && focus.is_none()
+        && recipe.picks.iter().any(|r| r == "ranked")
+        && catalogue.asks_position(question)
+    {
+        if let Some(code) =
+            place_asked_about(places, &picks.ranked, catalogue.table(&main.id).as_ref())
+        {
+            picks.focus = code;
+        }
+    }
     on_the_map(recipe, &picks.ranked, catalogue)?;
     // read from the main's narrow record, as the charts step reads the page's scope (narrowed), never from the tool's details
-    let set = narrow_set(run_dir, main).map_err(|why| ("fill", why))?;
+    let set = narrow_set(run_dir, main, catalogue).map_err(|why| ("fill", why))?;
     let scoped = set.is_some();
     // a recipe with external layers declares and lays them out over the page input, which the fill keeps for draw_nodes;
     // a narrowed main's set (its record's scope words and members) goes in as given, for the finding's words
     let mut page_in = (!recipe.external.is_empty())
         .then(|| page_input(recipe, &shape, &picks, (&main_rows, &comp_rows)));
+    // the whole, the year before and the registered target, each from the main's table when its rows hold it (the target
+    // rows read for has_target when the recipe read them, else the knowledge group's for the main)
+    if let Some(p) = page_in.as_mut() {
+        let targets: Vec<Value> = match target_rows.is_empty() {
+            true => catalogue.targets(&main.id),
+            false => target_rows.values().flatten().cloned().collect(),
+        };
+        external_coords(p, &shape, &picks, (&main_rows, &targets), catalogue);
+    }
     if let (Some(p), Some(set)) = (page_in.as_mut(), set) {
         p["set"] = set;
+    }
+    // the short name of the quantity the main holds (the knowledge group's MeasureShort): a declaration may head its picture
+    // with it (a name row name:measure_short:<main>, held to the same name by take_names), else with its frame's heading
+    if let Some(p) = page_in.as_mut() {
+        if let Some(name) = catalogue
+            .measure_short(&shape.main)
+            .map_err(|why| ("fill", why))?
+        {
+            p["measure_short"] = json!(name);
+        }
     }
     // a question that asks for the lowest (the knowledge group's reading of its words): a run fact a finding's case reads
     // (requires $picks.asked_low), so the title starts from the place the question asks about
     if let Some(p) = page_in.as_mut().filter(|_| catalogue.asks_lowest(question)) {
         p["picks"]["asked_low"] = json!(true);
+    }
+    // a question that asks how its places fell (the knowledge group's reading of its words), on a change page: a run fact a
+    // finding's case reads (requires $picks.asked_fall), so the title starts from the largest fall when one is drawn
+    if let Some(p) = page_in
+        .as_mut()
+        .filter(|_| recipe.picks.iter().any(|r| r == "changed") && catalogue.asks_fall(question))
+    {
+        p["picks"]["asked_fall"] = json!(true);
     }
     // a question that asks for the total of its places, over a unit that adds up (the unit table's additive column) on a page
     // the program did not narrow: a run fact a finding's case reads (requires $picks.asked_total), so the title says the
@@ -3434,6 +4086,85 @@ fn recipe_request(
             && next_pack::unit_table_additive(&shape.unit) == Some(true)
     }) {
         p["picks"]["asked_total"] = json!(true);
+    }
+    // a question that compares its end with the second place (the knowledge group's reading of its words), on a ranking
+    // page the program did not narrow (a narrowed page's finding says its end against the second already): a run fact a
+    // finding's case reads (requires $picks.asked_second at the top, $picks.asked_second_low at the bottom), so the dek
+    // says the gap to that second place, not to the other end
+    if let Some(p) = page_in
+        .as_mut()
+        .filter(|_| !scoped && recipe.picks.iter().any(|r| r == "ranked"))
+    {
+        match catalogue.asks_second(question) {
+            Some(false) => p["picks"]["asked_second"] = json!(true),
+            Some(true) => p["picks"]["asked_second_low"] = json!(true),
+            None => {}
+        }
+    }
+    // a question that asks for the first n at one end (the knowledge group's reading of its words: the highest three, the last five from the bottom), on
+    // a ranking page the program did not narrow over no country the question names on its own, n at least 2 and below the
+    // places ranked, the n-th apart from the next: the page draws only those n (the core's top_n over the whole ranking,
+    // picks.asked_first_n or asked_last_n for a finding's case), a group's line says the places drawn, and the members left
+    // out go to the whole-page check (basis.cut), which verifies each has a value no better than any drawn
+    let mut cut: Option<(Vec<String>, bool)> = None;
+    let ranks = recipe.picks.iter().any(|r| r == "ranked");
+    let named = places
+        .iter()
+        .any(|p| matches!(p, crate::l5geo::Place::Country(_)));
+    let line_holds = basis
+        .as_ref()
+        .map_or(!named, |b| b.line_drawn.is_some() && b.named.is_empty());
+    let asked = (!scoped && ranks && line_holds)
+        .then(|| catalogue.asks_top(question))
+        .flatten()
+        .filter(|(n, _)| (2..picks.ranked.len()).contains(n));
+    if let (Some(p), Some((n, low))) = (page_in.as_mut(), asked) {
+        let len = picks.ranked.len();
+        let values: BTreeMap<String, f64> = values_at(&shape, &main_rows, &shape.year)
+            .map_err(shape_err)?
+            .into_iter()
+            .map(|(v, c)| (c, v))
+            .collect();
+        let value = |i: usize| values.get(&picks.ranked[i]).copied();
+        let (edge, next) = if low {
+            (len - n, len - n - 1)
+        } else {
+            (n - 1, n)
+        };
+        if value(edge) != value(next) {
+            let kept: Vec<String> = if low {
+                picks.ranked[len - n..].to_vec()
+            } else {
+                picks.ranked[..n].to_vec()
+            };
+            let left: Vec<String> = picks
+                .ranked
+                .iter()
+                .filter(|c| !kept.contains(c))
+                .cloned()
+                .collect();
+            let rules: Vec<&str> = recipe
+                .picks
+                .iter()
+                .flat_map(|r| match r.as_str() {
+                    "ranked" if low => vec!["ranked_all", "ranked_bottom"],
+                    "ranked" => vec!["ranked_all", "ranked_top"],
+                    other => vec![other],
+                })
+                .collect();
+            picks.ranked = kept;
+            picks.marks.retain(|m| picks.ranked.contains(m));
+            p["picks"]["rules"] = json!(rules);
+            p["picks"]["ranked"] = json!(picks.ranked);
+            p["picks"]["marks"] = json!(picks.marks);
+            p["picks"][if low { "asked_last_n" } else { "asked_first_n" }] = json!(n);
+            // the notes then say the drawn set as a narrowed page's do (the highest of those picked): its ends are no longer the ranking's
+            p["picks"]["cut"] = json!(true);
+            if let Some(b) = basis.as_mut() {
+                b.line = b.line_drawn.clone();
+            }
+            cut = Some((left, low));
+        }
     }
     // a page over blocks: every block's rows beside the main's; a block answers a quantity of the question's record
     // (answers_asked) and is headed by its table's reviewed Chinese name, printed marked with its name row as the map's key
@@ -3493,6 +4224,15 @@ fn recipe_request(
     if let (Some(p), Some(a)) = (page_in.as_mut(), &asked_of) {
         p["asked"] = a.clone();
     }
+    // a number the question holds its places against (the knowledge group's reading of its words), and the group's members
+    // with no data beside it: the page input carries both for the visual group's finding node, which answers it
+    if let (Some(p), Some(line)) = (page_in.as_mut(), catalogue.level_line(question)) {
+        p["level_line"] = serde_json::to_value(&line).map_err(|e| ("fill", e.to_string()))?;
+        p["no_data"] = json!(basis
+            .as_ref()
+            .map(|b| b.missing.clone())
+            .unwrap_or_default());
+    }
     let asked = Asked {
         calls,
         page_in: page_in.as_ref(),
@@ -3520,11 +4260,17 @@ fn recipe_request(
         }
     }
     zero_rows(&mut fill, &comp_rows);
+    // the relation the recipe registry gives the picked recipe (knobs.json recipes[].relation), which the page's lead form
+    // reads (page_lead): data of the registry, no picture named
+    fill["relation"] = json!(recipe.relation);
     if let Some(b) = &basis {
         // a group's members outside a ranked World Bank set (the ranking beside the group, next_params named_open) are no
         // members without data: the full file may hold them, so the page stops rather than say so (review 11-08)
         members_beside_set(scoped, &b.missing).map_err(|why| ("fill", why))?;
         said_basis(&mut fill, &shape, b, catalogue).map_err(|why| ("fill", why))?;
+        if let Some((codes, low)) = &cut {
+            fill["knobs"]["spec"]["basis"]["cut"] = json!({"codes": codes, "low": low});
+        }
     }
     // each country the question names on its own: printed from its rows, or named on the unit line as having no data
     // (a recipe whose page cannot say so is not this shape, and the next one is tried)
@@ -3551,32 +4297,24 @@ fn recipe_request(
     if let Some(a) = asked_of {
         fill["knobs"]["spec"]["asked"] = a;
     }
-    if recipe.layers.iter().any(|l| l == "map" || l == "bubbles") {
-        fill["knobs"]["shapes"] = json!(run_dir.join(RING_SHAPES));
-    }
+    // the land shapes a page's leaves may draw with (run.py geo.NE): a path only, which a leaf that draws no land never opens
+    fill["knobs"]["shapes"] = json!(run_dir.join(RING_SHAPES));
     let meta = catalogue
         .table(&main.id)
         .ok_or_else(|| ("fill", format!("the catalogue lists no {}", main.id)))?;
     fill["knobs"]["spec"]["kicker"] = json!(kicker);
     let zh = catalogue.table_zh(&meta.id).map_err(|why| ("fill", why))?;
-    // the key to the map's circles (bubbles.py bubble_key) says what a circle's area is by the table's reviewed Chinese name,
-    // printed marked with its name row (an svg text holds a source), which knobs.named gives the visual group for the page's
-    // ledger beside the place names; a table with no reviewed name gives the key none
+    // the main table's reviewed Chinese name as a leaf may print it (spec.measure_name, marked with its name row: an svg text
+    // holds a source), which knobs.named gives the visual group for the page's ledger beside the place names (the map's key
+    // says by it what a circle's area is, bubbles.py key_lines); a table with no reviewed name gives none
     let src = format!("{LABEL_SRC}catalogue:{}:title", meta.id);
-    let bubbles = fill
-        .pointer_mut("/knobs/spec/hero/leaves/bubbles")
-        .and_then(Value::as_object_mut);
-    let measured = match (
-        zh.as_deref().map(str::trim).filter(|n| !n.is_empty()),
-        bubbles,
-    ) {
-        (Some(name), Some(bubbles)) => {
-            bubbles.insert("measure".into(), json!([{"src": src}]));
-            Some(name.to_string())
-        }
-        _ => None,
-    };
+    let measured = zh
+        .as_deref()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_string);
     if let Some(name) = measured {
+        fill["knobs"]["spec"]["measure_name"] = json!([{"src": src}]);
         // beside the names a node gave (fill_of), never in their place
         let named = fill["knobs"]
             .as_object_mut()
@@ -3608,11 +4346,958 @@ fn recipe_request(
             .unwrap_or_default();
         lines.push(source_line(meta.worldbank, &meta.id, &title, &[]));
     }
+    // a story page (one that runs against a target, or that went without it: shape_for) runs against a whole, the target's
+    // place or the data's aggregate (none in a table of countries alone)
+    let story = shape.target.is_some() || shape.passed_over.as_deref() == Some(HAS_TARGET);
+    let whole = match &shape.target {
+        Some((_, place, _)) => Some(place.clone()),
+        None => shape.whole.clone().filter(|_| story),
+    };
+    // a story page with a whole reads the main's event chain (chain_input), each link it reads named in the footer after the
+    // main's, as a block's table is
+    let chain = match &whole {
+        Some(whole) => chain_input(run_dir, catalogue, &main.chain, &shape.place, whole),
+        None => ChainIn::default(),
+    };
+    for id in &chain.tables {
+        let meta = catalogue
+            .table(id)
+            .ok_or_else(|| ("fill", format!("the catalogue lists no {id}")))?;
+        let title = catalogue
+            .table_zh(&meta.id)
+            .map_err(|why| ("fill", why))?
+            .unwrap_or_default();
+        lines.push(source_line(meta.worldbank, &meta.id, &title, &[]));
+    }
+    // a page that runs against a target names the law it is set in, last (the knowledge group's source line, which ends with
+    // the clause): the clause is the target table's id, so the footer marks it as a ref and takes its digits, no other
+    // a page whose input carries the registered target as an external coordinate (external_coords) names the law the same way:
+    // its notes may print the target's value and year, so the footer must say where they come from
+    let coord_target = match (&shape.target, page_in.as_ref()) {
+        (None, Some(p)) => p["shape"]
+            .get("target")
+            .map(|t| (t["table"].as_str(), t["place"].as_str(), t["time"].as_str()))
+            .and_then(|(t, pl, y)| Some((t?.to_string(), pl?.to_string(), y?.to_string()))),
+        _ => None,
+    };
+    if let Some((table, place, year)) = shape.target.as_ref().or(coord_target.as_ref()) {
+        let found = |r: &&Value| {
+            r["time"].as_str() == Some(year) && r["dims"][&shape.place].as_str() == Some(place)
+        };
+        let row = match (&shape.target, &page_in) {
+            (None, Some(p)) => p["rows"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|r| r["table"].as_str() == Some(table))
+                .find(found),
+            _ => target_rows.get(table).into_iter().flatten().find(found),
+        };
+        let (Some(line), Some(clause)) = (
+            row.and_then(|r| r["source_line"].as_str()),
+            row.and_then(|r| r["source_ref"].as_str()),
+        ) else {
+            return Err((
+                "fill",
+                format!(
+                    "the target row of {table} at {place} {year} names no source line and clause"
+                ),
+            ));
+        };
+        lines.push(line.to_string());
+        fill["knobs"]["spec"]["tables"][table.as_str()] = json!({"id": clause});
+    }
     fill["knobs"]["spec"]["source"] = match lines.len() {
         1 => json!(lines[0]),
         _ => json!(lines),
     };
+    if story {
+        // with no target the page is the recipe's only by its minimums: what keeps it from standing goes on to the next recipe
+        let stage = match shape.target {
+            Some(_) => "fill",
+            None => "shape",
+        };
+        // the places the question names on their own, as the rows write them (answered_places, above), less those with no row
+        // at the page's year: the findings' named field reads them (story_input keeps only the members among them)
+        let asked = &fill["knobs"]["spec"]["asked_places"];
+        let named: Vec<String> = asked["asked"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .filter(|c| {
+                !asked["missing"]
+                    .as_array()
+                    .is_some_and(|m| m.iter().any(|x| x.as_str() == Some(c)))
+            })
+            .map(str::to_string)
+            .collect();
+        let mut input = story_input(
+            &shape,
+            shape.target.as_ref(),
+            whole.as_deref(),
+            (&main_rows, &target_rows),
+            (&title, &named),
+            catalogue,
+        )
+        .map_err(|why| (stage, why))?;
+        // the field beside a main of named places (wants_beside): only the sections that need the whole read it
+        field_input(
+            &mut input,
+            &mut fill["knobs"],
+            &shape,
+            &field_rows,
+            catalogue,
+        )
+        .map_err(|why| (stage, why))?;
+        // the direction, the period and the scope groups the question asks, as the knowledge group reads its words
+        let ways = catalogue.asked_ways(question);
+        // the members of the question's scope, not every place the fetched table holds: the ranks and averages are over them
+        scoped_input(&mut input, &shape, &ways.groups, catalogue).map_err(|why| (stage, why))?;
+        // the request's members are members only, held to the knowledge group's lists once more before any finding is counted
+        members_held_off(&shape, &input, catalogue).map_err(|why| ("fill", why))?;
+        with_chain(&mut input, chain);
+        if let Some(domain) = asked_domain(main) {
+            input["domain"] = json!(domain);
+        }
+        // the direction and the period the question asks, as the knowledge group reads its words: plain data the findings
+        // read (words.direction null where it asks none; words.period left out where it names no year)
+        ways_input(&mut input, ways);
+        unit_name_entry(&mut input, &mut fill["knobs"], &shape.unit)?;
+        // a story over a composition's parts (STORY_PARTS): the parts, their rows and names, and for one place where its whole
+        // goes (the first later table with a registered flow, its uses); what cannot be given goes on to the next recipe
+        if recipe.eats.iter().any(|e| e == STORY_PARTS) {
+            story_parts_input(&mut input, &mut fill, &shape, &comp_rows, catalogue)
+                .map_err(|why| (stage, why))?;
+            let flow = prepared.get(1..).unwrap_or_default().iter().find(|p| {
+                next_params::flow_dims(p.id.strip_suffix("@2").unwrap_or(&p.id)).is_some()
+            });
+            if let (1, Some(p)) = (shape.countries.len(), flow) {
+                let rows =
+                    fetched_rows(run_dir, catalogue, &p.id, &p.file).map_err(|why| (stage, why))?;
+                story_uses_input(
+                    &mut input,
+                    &mut fill["knobs"],
+                    &shape,
+                    (&p.id, &rows),
+                    catalogue,
+                )
+                .map_err(|why| (stage, why))?;
+            }
+        }
+        // the reviewed names of the request's members (leaf_labels), the codes the findings may name
+        labels_input(&mut input, &mut fill["knobs"], catalogue).map_err(|why| (stage, why))?;
+        // a point inside each member's country (the knowledge group's iso3, the visual group's pinned label points), for the
+        // findings' map angle; a member with no point leaves the map out, never a point guessed
+        let members: Vec<String> = input["main"]["members"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|m| m.as_str().map(str::to_string))
+            .collect();
+        if let Ok(points) = catalogue.place_points(&members) {
+            input["points"] = json!(points);
+        }
+        // the members by M49 sub-region (the knowledge group's, with its overrides named), for the findings' named groups
+        if let Ok(groups) = catalogue.place_groups(&members) {
+            input["groups"] = groups;
+        }
+        // a recipe that went without a condition takes the page only over its findings minimum (knobs.json
+        // recipes[].without): the findings child scores the candidates now, as the findings step will (story_findings)
+        if let (Some(passed), Some(w)) = (&shape.passed_over, &recipe.without) {
+            let found = story_candidates(calls, run_dir, &input).map_err(|why| (stage, why))?;
+            findings_minimum(passed, w, &found).map_err(shape_err)?;
+        }
+        fill[STORY_IN] = input;
+    }
     Ok(fill)
+}
+
+/// The findings child's `domain` (plain data, findings.py skel_context): the id of the quantity the knowledge group read the
+/// question as asking for (Prepared::asked, the catalogue event's measure families) that holds the main table: the first that
+/// offered it, else the first whose table prefixes hold its id (as l5geo Asked::holds reads them). None when the knowledge
+/// group read no quantity that holds it; the request then names no domain.
+fn asked_domain(main: &Prepared) -> Option<&str> {
+    let asked = main.asked.as_array()?;
+    let id = main.id.split('@').next().unwrap_or(&main.id);
+    let offered = |a: &&Value| {
+        a["offered"]
+            .as_array()
+            .is_some_and(|o| o.iter().any(|t| t.as_str() == Some(main.id.as_str())))
+    };
+    let holds = |a: &&Value| {
+        a["tables"].as_array().is_some_and(|ps| {
+            ps.iter()
+                .filter_map(Value::as_str)
+                .any(|p| id.starts_with(p))
+        })
+    };
+    asked
+        .iter()
+        .find(offered)
+        .or_else(|| asked.iter().find(holds))
+        .and_then(|a| a["id"].as_str())
+        .filter(|d| !d.is_empty())
+}
+
+/// A recipe's findings minimum when it went without `passed` (knobs.json recipes[].without): Err "not this shape" when the
+/// findings child's candidates (`found`) are fewer.
+fn findings_minimum(
+    passed: &str,
+    w: &crate::next_leaf::Without,
+    found: &Value,
+) -> Result<(), String> {
+    let n = found["candidates"].as_array().map_or(0, Vec::len);
+    match n < w.findings {
+        true => Err(format!(
+            "not this shape: without {passed} the findings child finds {n} findings, fewer than {}",
+            w.findings
+        )),
+        false => Ok(()),
+    }
+}
+
+/// The findings child's candidates for a story input (findings.py, mode candidates), through the visual group.
+fn story_candidates(
+    calls: &std::sync::Mutex<Vec<Value>>,
+    run_dir: &Path,
+    input: &Value,
+) -> Result<Value, String> {
+    use crate::next_visual::{Reply, Request};
+    let mut asked = input.clone();
+    asked["mode"] = json!("candidates");
+    let runtime = run_dir.join("runtime");
+    match crate::next_flow::visual_call(
+        calls,
+        "story",
+        Request::Story {
+            request: &asked,
+            runtime: &runtime,
+        },
+    ) {
+        Ok(Reply::Story(reply)) => Ok(reply),
+        Ok(_) => unreachable!("the visual group answered story with another reply"),
+        Err(why) => Err(format!("story findings: {why}")),
+    }
+}
+
+/// What a story page's findings read of the main's event chain (chain_input): the chain tables (findings.py's chain), their
+/// rows, their formats (chain_fmts) and the tables read, in the chain's order.
+#[derive(Default)]
+struct ChainIn {
+    items: Vec<Value>,
+    rows: Vec<Value>,
+    fmts: Map<String, Value>,
+    tables: Vec<String>,
+}
+
+/// The event chain of a story page (the findings child's chain, findings.py): each kept link (Prepared::chain) whose rows
+/// at the whole's place and the link's filter are one value a year, as a chain table with that filter (the whole's place
+/// added), its reviewed measure name, its unit's short form and its kind; its rows there join the page's, and it takes three
+/// formats (its unit's suffix at 0, 1 and 2 decimals, `<table>_d0|d1|d2`). A link whose file cannot be read, whose unit has
+/// no short form, or whose rows there are not one a year (a half-year price, two fuels) is left out, never guessed; the
+/// findings child drops the chain itself when fewer than two tables stand.
+fn chain_input(
+    run_dir: &Path,
+    catalogue: &dyn Catalogue,
+    chain: &[crate::next_flow::ChainFetched],
+    place_dim: &str,
+    whole: &str,
+) -> ChainIn {
+    let mut out = ChainIn::default();
+    for c in chain {
+        if let Ok(rows) = fetched_rows(run_dir, catalogue, &c.link.id, &c.file) {
+            chain_add(&mut out, &c.link, rows, place_dim, whole);
+        }
+    }
+    out
+}
+
+/// A story input (story_input) with the page's chain (chain_input): the chain tables, their formats (in chain_fmts for the
+/// findings child and among the formats the fill takes, story_page) and their rows after the page's. Unchanged when no link
+/// stood.
+fn with_chain(input: &mut Value, chain: ChainIn) {
+    if chain.items.is_empty() {
+        return;
+    }
+    input["chain"] = json!(chain.items);
+    if let Some(defs) = input["fmt_defs"].as_object_mut() {
+        defs.extend(chain.fmts.clone());
+    }
+    input["chain_fmts"] = Value::Object(chain.fmts);
+    if let Some(rows) = input["rows"].as_array_mut() {
+        rows.extend(chain.rows);
+    }
+}
+
+/// The name scheme of a composition's groups in the knowledge group's name table: the grouped dimension's, "<dim>_group" (a
+/// group of siec leaves is named under siec_group).
+fn group_scheme(dim: &str) -> String {
+    format!("{dim}_group")
+}
+
+/// Each code's reviewed name in `scheme` (the knowledge group's name table) as the leaves read it: its name row (knobs.named,
+/// name:zh_names:<scheme>:<code>), which a leaf prints by the code and the scheme (wbkit named). Err when the table names a
+/// code none.
+fn story_names(
+    knobs: &mut Value,
+    scheme: &str,
+    codes: &[String],
+    catalogue: &dyn Catalogue,
+) -> Result<(), String> {
+    let no = |missing: Vec<String>| {
+        format!(
+            "story: the name table names no {scheme} {}",
+            missing.join(", ")
+        )
+    };
+    let names = catalogue.zh_names(scheme, codes).map_err(no)?;
+    let missing: Vec<String> = codes
+        .iter()
+        .filter(|c| !names.contains_key(*c))
+        .cloned()
+        .collect();
+    if !missing.is_empty() {
+        return Err(no(missing));
+    }
+    if !knobs["named"].is_object() {
+        knobs["named"] = json!({});
+    }
+    for (code, zh) in names {
+        knobs["named"][format!("{LABEL_SRC}zh_names:{scheme}:{code}")] = json!(zh);
+    }
+    Ok(())
+}
+
+/// A composition's parts in a story input (STORY_PARTS, findings.py parts_story): the grouped dimension, its total code, the
+/// groups' name scheme and each group with its input codes (Composition), the sum-input
+/// fetch's rows after the main's, and the groups' reviewed names (the fill's knobs). Data only: which part a page tells, and how, is
+/// the child's. The fill keeps the record the story's zero parts are declared in (ZERO_RECORD, story_zeros): the composition's place,
+/// dimension, year and groups as a cut's record holds them, by layer 1's shape.
+fn story_parts_input(
+    input: &mut Value,
+    fill: &mut Value,
+    shape: &Shape,
+    comp_rows: &[Value],
+    catalogue: &dyn Catalogue,
+) -> Result<(), String> {
+    let c = shape
+        .composition
+        .as_ref()
+        .ok_or_else(|| format!("story: main {} holds no grouped parts", shape.main))?;
+    let scheme = group_scheme(&c.dim);
+    input["parts"] = json!({"dim": c.dim, "total": c.total, "kind": scheme, "groups": c.groups});
+    fill[ZERO_RECORD] =
+        json!({"place": shape.place, "dim": c.dim, "year": shape.year, "groups": c.groups});
+    let codes: Vec<String> = c.groups.iter().map(|(g, _)| g.clone()).collect();
+    if let Some(rows) = input["rows"].as_array_mut() {
+        for r in comp_rows {
+            if !rows.iter().any(|x| x["src"] == r["src"]) {
+                rows.push(r.clone());
+            }
+        }
+    }
+    story_names(&mut fill["knobs"], &scheme, &codes, catalogue)?;
+    // each group's input codes under the grouped dimension's own scheme, named only when the name table names every one
+    // (a group of a code it names none: its codes so listed in parts.unnamed, none of them named), so the child prints what a
+    // group holds only by reviewed names and says why it prints nothing
+    let mut unnamed = Map::new();
+    for (group, inputs) in &c.groups {
+        match catalogue.zh_names(&c.dim, inputs) {
+            Ok(names) => {
+                for (code, zh) in names {
+                    fill["knobs"]["named"][format!("{LABEL_SRC}zh_names:{}:{code}", c.dim)] =
+                        json!(zh);
+                }
+            }
+            // the table names some codes none; a reply that is no list of the group's codes (the name table has no such
+            // scheme) leaves every code unnamed: the page publishes either way, the line it would print goes
+            Err(missing) if missing.iter().all(|m| inputs.contains(m)) => {
+                unnamed.insert(group.clone(), json!(missing));
+            }
+            Err(_) => {
+                unnamed.insert(group.clone(), json!(inputs));
+            }
+        }
+    }
+    input["parts"]["unnamed"] = Value::Object(unnamed);
+    let skip = [c.dim.as_str(), shape.place.as_str()];
+    story_held_names(input, &mut fill["knobs"], &skip, catalogue);
+    Ok(())
+}
+
+/// The codes a story's main holds a dimension at (main.filter, but the dimensions in `skip`: the parts' and the places'), each
+/// named when the name table names it under its own dimension (a balance item: nrg_bal_c's NRGSUP), its name row into the
+/// knobs (name:zh_names:<dim>:<code>) and the code into parts.held_named, so the child can say which whole its parts split
+/// by that name (parts_story.py Req.item). A code the table names none, or a dimension it lists none (freq, unit), is left
+/// out: the child keeps the measure's name, never a code or an English name in its place.
+fn story_held_names(
+    input: &mut Value,
+    knobs: &mut Value,
+    skip: &[&str],
+    catalogue: &dyn Catalogue,
+) {
+    let filter = input["main"]["filter"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    input["parts"]["held_named"] = Value::Object(held_names(&filter, knobs, skip, catalogue));
+}
+
+/// The codes of `filter` (dimension to code; a list or the dimensions in `skip` passed over) the name table names under their
+/// own dimension, each name row into the knobs (name:zh_names:<dim>:<code>): the held_named a story child prints a whole by
+/// (story_held_names, story_uses_input). A code it names none is left out.
+fn held_names(
+    filter: &Map<String, Value>,
+    knobs: &mut Value,
+    skip: &[&str],
+    catalogue: &dyn Catalogue,
+) -> Map<String, Value> {
+    let mut held = Map::new();
+    for (dim, code) in filter {
+        let Some(code) = code.as_str() else { continue };
+        if skip.contains(&dim.as_str()) {
+            continue;
+        }
+        if let Some(zh) = catalogue
+            .zh_names(dim, &[code.to_string()])
+            .ok()
+            .and_then(|names| names.get(code).cloned())
+        {
+            if !knobs["named"].is_object() {
+                knobs["named"] = json!({});
+            }
+            knobs["named"][format!("{LABEL_SRC}zh_names:{dim}:{code}")] = json!(zh);
+            held.insert(dim.clone(), json!(code));
+        }
+    }
+    held
+}
+
+/// The whole a place's uses split, by its code (story_uses_input): where `held` (the uses the table holds) is every one of
+/// `all` (the registered leaf uses under the total of `dim`), that total's code in the registered parts table
+/// (next_params::total_code: nrg_bal's FC_E) as {dim: code}; a use not held (the uses then sum to less than it), or no total
+/// registered, none.
+fn uses_whole(table: &str, dim: &str, held: &[String], all: &[String]) -> Map<String, Value> {
+    let every = !all.is_empty() && all.iter().all(|c| held.contains(c));
+    every
+        .then(|| next_params::total_code(table, dim))
+        .flatten()
+        .map(|t| Map::from_iter([(dim.to_string(), json!(t))]))
+        .unwrap_or_default()
+}
+
+/// Where one place's whole goes, for its story (findings.py parts_story "to"): a table with a registered flow (`id`, its fetched
+/// `rows`), read at the page's year and place, its target side's leaves the uses (each a group of itself, named under the target
+/// dimension), its source side held to its leaves (the registry's, next_params::flow_parts) so a use's sum reads the flow's own
+/// cells; no total code (the uses' sum is the whole they split). The rows go after the input's, the uses' reviewed names into the
+/// knobs. Nothing is drawn or worded here.
+fn story_uses_input(
+    input: &mut Value,
+    knobs: &mut Value,
+    shape: &Shape,
+    (id, rows): (&str, &[Value]),
+    catalogue: &dyn Catalogue,
+) -> Result<(), String> {
+    let table = id.strip_suffix("@2").unwrap_or(id);
+    let (source, target) = next_params::flow_dims(table)
+        .ok_or_else(|| format!("story: {id} has no registered flow"))?;
+    let leaves = |dim: &str| -> Vec<String> {
+        next_params::flow_parts(table, dim)
+            .into_iter()
+            .map(|p| p.code)
+            .collect()
+    };
+    let (from, to) = (leaves(&source), leaves(&target));
+    let place = shape.countries.first().cloned().unwrap_or_default();
+    let kept: Vec<Value> = rows
+        .iter()
+        .filter(|r| {
+            r["time"].as_str() == Some(shape.year.as_str())
+                && r["dims"][&shape.place].as_str() == Some(place.as_str())
+                && r["dims"][&source]
+                    .as_str()
+                    .is_some_and(|c| from.iter().any(|f| f == c))
+                && r["dims"][&target]
+                    .as_str()
+                    .is_some_and(|c| to.iter().any(|t| t == c))
+        })
+        .cloned()
+        .collect();
+    let held: Vec<String> = to
+        .iter()
+        .filter(|t| {
+            kept.iter()
+                .any(|r| r["dims"][&target].as_str() == Some(t.as_str()))
+        })
+        .cloned()
+        .collect();
+    if held.len() < 2 {
+        return Err(format!(
+            "story: {id} holds {} use(s) of {place} at {}, and a whole splits into two or more",
+            held.len(),
+            shape.year
+        ));
+    }
+    let groups: Vec<Value> = held.iter().map(|t| json!([t, [t]])).collect();
+    let mut filter = Map::new();
+    filter.insert(source.clone(), json!(from));
+    input["to"] = json!({"table": id, "dim": target, "total": Value::Null, "kind": target,
+        "groups": groups, "filter": filter});
+    // the whole the uses split, by its own name where the name table names it (to.held_named, its name row: the uses' chart
+    // head and unit line, parts_story.py Req.to_item): the target dimension's registered total when every leaf use is held
+    let whole = uses_whole(table, &target, &held, &to);
+    input["to"]["held_named"] = Value::Object(held_names(&whole, knobs, &[], catalogue));
+    if let Some(all) = input["rows"].as_array_mut() {
+        for r in kept {
+            if !all.iter().any(|x| x["src"] == r["src"]) {
+                all.push(r);
+            }
+        }
+    }
+    story_names(knobs, &target, &held, catalogue)
+}
+
+/// One link into a story page's chain (chain_input) from its fetched rows; left out as chain_input says.
+fn chain_add(
+    out: &mut ChainIn,
+    link: &crate::next_knowledge::ChainCompanion,
+    rows: Vec<Value>,
+    place_dim: &str,
+    whole: &str,
+) {
+    {
+        let Some(short) = next_pack::unit_short(&link.unit) else {
+            return;
+        };
+        let mut filter: Map<String, Value> = link
+            .filter
+            .iter()
+            .map(|(d, v)| (d.clone(), json!(v)))
+            .collect();
+        filter.insert(place_dim.to_string(), json!(whole));
+        let held: Vec<Value> = rows
+            .into_iter()
+            .filter(|r| filter.iter().all(|(d, v)| r["dims"][d.as_str()] == *v))
+            .collect();
+        let years: Vec<&str> = held.iter().filter_map(|r| r["time"].as_str()).collect();
+        let yearly = years
+            .iter()
+            .all(|t| t.len() == 4 && t.bytes().all(|b| b.is_ascii_digit()));
+        let once = years.iter().collect::<BTreeSet<_>>().len() == years.len();
+        if held.is_empty() || !yearly || !once {
+            return;
+        }
+        let end = next_pack::unit_number_suffix(&link.unit)
+            .map(suffix)
+            .unwrap_or_default();
+        for dec in 0..3 {
+            out.fmts.insert(
+                format!("{}_d{dec}", link.id),
+                json!({"scale": 1, "dec": dec, "suffix": end}),
+            );
+        }
+        out.items.push(json!({"table": link.id, "filter": filter,
+            "words": {"measure": link.measure_zh, "unit": short}, "kind": link.kind}));
+        out.rows.extend(held);
+        out.tables.push(link.id.clone());
+    }
+}
+
+/// The key of a fill's story input (story_input), which the findings step (story_findings) reads and takes out.
+const STORY_IN: &str = "story_in";
+
+/// The key of a story's zero record (zero_record): the place, dimension, year and groups of a composition the story reads its
+/// parts from (written with its story input), and the parts its leaves declare 0 (story_zeros).
+const ZERO_RECORD: &str = "zero_record";
+
+/// The shape condition of a page that runs against a target (knobs.json recipes[].eats).
+const HAS_TARGET: &str = "has_target";
+
+/// The shape conditions of a table across places and of one country over the periods (SHAPE_CONDITIONS one_place,
+/// one_country), as wanted_by swaps them for a recipe that wants every place.
+const ONE_PLACE: &str = "one_place";
+const ONE_COUNTRY: &str = "one_country";
+
+/// How many findings the model is shown at most: every one the findings child gives (its TOP_K, one per angle). The
+/// child's score does not read the question, so a cut by score alone can hide the finding the question asks for (st1, 11-23:
+/// the whole's path to its target ranked sixth of seven under a four-finding cut); the model reads the question and picks.
+/// It still picks only as many as the page tells (story_told: the recipe's picks_max, else STORY_TOLD).
+const STORY_SHOWN: usize = 8;
+
+/// How many findings a story tells at most (the thesis block's two to four, thesis_claims.py) where its recipe declares no most
+/// of its own (knobs.json recipes[].picks_max: story_told). The claims step lets the model list up to CLAIMS_MAX, first the
+/// one that answers the question; the story keeps its first story_told, in its order.
+const STORY_TOLD: usize = 4;
+
+/// How many findings a page of `recipe` tells at most: the recipe's own picks_max (the second layer's data, a page whose
+/// findings child tells more sections declares that many), else STORY_TOLD; never more than the claims step lets the model
+/// list (CLAIMS_MAX) nor fewer than it asks for (CLAIMS_MIN).
+fn story_told(recipe: &Recipe) -> usize {
+    recipe
+        .picks_max
+        .unwrap_or(STORY_TOLD)
+        .clamp(crate::next_flow::CLAIMS_MIN, crate::next_flow::CLAIMS_MAX)
+}
+
+/// What the findings child reads for a story page: the main table, its place dimension, the whole (the target's place when
+/// the page runs against a target, has_target; else `whole`, shape_for's, or none) and the other places that are countries
+/// as its members, the dimensions held at one code, the target row when there is one (its table, its own dimensions and
+/// year: with none, the findings that need it do not stand), the rows (the main's and the target's), the formats its facts print in (the
+/// unit's, at the decimals the main's values hold; a year; a ratio at one decimal), the measure's reviewed name and the
+/// unit's short form, and the places the question names that are members (`named`, the codes answered_places wrote). No number here prints: the child's facts are computed by layer 1, over these rows and formats, which
+/// the fill takes from here, never from the child (story_page). The members are real members only (place_members: a World
+/// Bank main's economies, a Eurostat main's countries, never World, a region, EU27_2020 or EA20), among the places the rows
+/// hold, so every rank, "of N", count, average and median the findings give is over members alone.
+fn story_input(
+    shape: &Shape,
+    target: Option<&(String, String, String)>,
+    whole: Option<&str>,
+    (main_rows, targets): (&[Value], &BTreeMap<String, Vec<Value>>),
+    (measure, named): (&str, &[String]),
+    catalogue: &dyn Catalogue,
+) -> Result<Value, String> {
+    // the whole: the target's place, else the one the caller gives (shape_for's), else none
+    let place: &str = match target {
+        Some((_, place, _)) => place.as_str(),
+        None => whole.unwrap_or_default(),
+    };
+    let target = match target {
+        Some((table, place, year)) => {
+            let rows = targets
+                .get(table)
+                .into_iter()
+                .flatten()
+                .filter(|r| {
+                    r["time"].as_str() == Some(year)
+                        && r["dims"][&shape.place].as_str() == Some(place)
+                })
+                .collect::<Vec<_>>();
+            let [row] = rows.as_slice() else {
+                return Err(format!(
+                    "story: {} target rows of {table} at {place} {year}, not one",
+                    rows.len()
+                ));
+            };
+            Some((table, year, *row))
+        }
+        None => None,
+    };
+    let fixed: Map<String, Value> = shape
+        .dims
+        .iter()
+        .filter(|(d, codes)| **d != shape.place && codes.len() == 1)
+        .filter_map(|(d, codes)| Some((d.clone(), json!(codes.iter().next()?))))
+        .collect();
+    // the shape's countries among the places the (merged) rows hold, less the whole, and of them only the ones the knowledge
+    // group lists as members (a World Bank table's places hold World and regions too, so a question may name them)
+    let held: Vec<String> = shape
+        .dims
+        .get(&shape.place)
+        .into_iter()
+        .flatten()
+        .filter(|c| *c != place && shape.countries.contains(c))
+        .filter(|c| {
+            main_rows
+                .iter()
+                .any(|r| r["dims"][&shape.place].as_str() == Some(c.as_str()))
+        })
+        .cloned()
+        .collect();
+    let real = place_members(shape, &held, catalogue)?;
+    let members: Vec<String> = held.into_iter().filter(|c| real.contains(c)).collect();
+    let short = next_pack::unit_short(&shape.unit)
+        .ok_or_else(|| format!("story: unit {} has no short form", shape.unit))?;
+    // the decimals the main's values hold, at most one (two when every value is under 10): a story's numbers are read, not
+    // looked up (the sample page prints a share at one place)
+    let values: Vec<&str> = main_rows
+        .iter()
+        .filter_map(|r| r["value"].as_str())
+        .collect();
+    let small = values
+        .iter()
+        .all(|v| v.parse::<f64>().is_ok_and(|x| x.abs() < 10.0));
+    let dec = values
+        .iter()
+        .map(|v| v.split_once('.').map_or(0, |(_, d)| d.len()))
+        .max()
+        .unwrap_or(0)
+        .min(if small { 2 } else { 1 });
+    let value = shape.unit.to_lowercase();
+    let unit_suffix = next_pack::unit_number_suffix(&shape.unit)
+        .map(suffix)
+        .unwrap_or_default();
+    // a difference or a pace of a percent is in percentage points (POINTS), of any other unit in the unit itself
+    let change_suffix = match unit_suffix.as_str() {
+        "%" => POINTS.1.to_string(),
+        _ => unit_suffix.clone(),
+    };
+    let scale = shape.scale.unwrap_or(1.0);
+    let fmt_defs = json!({
+        value.clone(): {"scale": scale, "dec": dec, "suffix": unit_suffix},
+        "story_delta": {"scale": scale, "dec": dec, "suffix": change_suffix},
+        "story_year": {"scale": 1, "dec": 0, "suffix": ""},
+        "story_times": {"scale": 1, "dec": 1, "suffix": ""},
+        "story_share1": {"scale": 100, "dec": 1, "suffix": "%"},
+    });
+    let rows: Vec<Value> = main_rows
+        .iter()
+        .cloned()
+        .chain(target.map(|(_, _, row)| row.clone()))
+        .collect();
+    let mut input = json!({
+        "main": {"table": shape.main, "by": shape.place, "whole": place, "members": members, "filter": fixed},
+        "rows": rows,
+        "fmts": {"value": value, "delta": "story_delta", "year": "story_year", "times": "story_times", "share1": "story_share1"},
+        "fmt_defs": fmt_defs,
+        "words": {"measure": measure, "unit": short},
+    });
+    // the places the question names that are members of the main (its rows hold them): the named field's subject (findings.py
+    // Req.named, named_field); none named leaves the key out, so every other page's request is as it was
+    let mut kept: Vec<&String> = Vec::new();
+    for c in named.iter().filter(|c| members.contains(c)) {
+        if !kept.contains(&c) {
+            kept.push(c);
+        }
+    }
+    if !kept.is_empty() {
+        input["main"]["named"] = json!(kept);
+    }
+    match target {
+        Some((table, year, row)) => {
+            input["target"] = json!({"table": table, "filter": row["dims"], "time": year})
+        }
+        // no target: the findings that need one (need, path) do not stand; no whole: the main names none
+        None if place.is_empty() => {
+            if let Some(m) = input["main"].as_object_mut() {
+                m.remove("whole");
+            }
+        }
+        None => {}
+    }
+    Ok(input)
+}
+
+/// Which of these place codes of the main are members, not aggregates, by the knowledge group's lists (through its door), in
+/// the order asked: a World Bank main's economies (Catalogue::economies: World and the regions its table's places hold so a
+/// question may name them are none), a Eurostat main's countries (Catalogue::countries: EU27_2020, EA20 and the like are
+/// none). Err when the catalogue cannot say.
+fn place_members(
+    shape: &Shape,
+    codes: &[String],
+    catalogue: &dyn Catalogue,
+) -> Result<Vec<String>, String> {
+    match worldbank_main(shape, catalogue)? {
+        Some(_) => catalogue.economies(codes),
+        None => catalogue.countries(codes),
+    }
+}
+
+/// The field of a recipe that reads its wants beside its main (wants_beside), given to the findings child as input.field:
+/// the main's members first, then each place the field rows hold, less the whole, of them only the knowledge group's members
+/// (place_members: never World, a region, EU27_2020 or EA20); the field rows of those members added to the input's rows
+/// (each src once), so layer 1 computes the field's facts over them; their reviewed names added to the page's labels
+/// (leaf_labels), never in place of one. The main's members stay the places the question names, so only the sections that
+/// need the whole (a rank among all, an average, a strip of every member) read the field. No field rows (nothing wanted,
+/// or the fetch failed), or no member beyond the main's: the input is as it was.
+fn field_input(
+    input: &mut Value,
+    knobs: &mut Value,
+    shape: &Shape,
+    field_rows: &[Value],
+    catalogue: &dyn Catalogue,
+) -> Result<(), String> {
+    if field_rows.is_empty() {
+        return Ok(());
+    }
+    let whole = input["main"]["whole"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    let main_members: Vec<String> = input["main"]["members"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c.as_str().map(str::to_string))
+        .collect();
+    let mut codes = main_members.clone();
+    for c in field_rows
+        .iter()
+        .filter_map(|r| r["dims"][&shape.place].as_str())
+    {
+        if c != whole && !codes.iter().any(|x| x == c) {
+            codes.push(c.to_string());
+        }
+    }
+    let real = place_members(shape, &codes, catalogue)?;
+    let members: Vec<String> = codes.into_iter().filter(|c| real.contains(c)).collect();
+    if members.len() <= main_members.len() {
+        return Ok(());
+    }
+    let rows = input["rows"]
+        .as_array_mut()
+        .ok_or("story: the input's rows are no list")?;
+    for r in field_rows {
+        let member = r["dims"][&shape.place]
+            .as_str()
+            .is_some_and(|c| members.iter().any(|m| m == c));
+        if member && !rows.iter().any(|x| x["src"] == r["src"]) {
+            rows.push(r.clone());
+        }
+    }
+    input["field"] = json!({ "members": &members });
+    let names = leaf_labels(&[], &members, catalogue)?;
+    labels_merged(knobs, &names)
+}
+
+/// The names added to the page's labels (knobs.labels), never in place of one: a code the labels name another way refuses.
+fn labels_merged(knobs: &mut Value, names: &BTreeMap<String, String>) -> Result<(), String> {
+    if !knobs["labels"].is_object() {
+        knobs["labels"] = json!({});
+    }
+    for (code, zh) in names {
+        let was = knobs["labels"].get(code).cloned();
+        match was {
+            Some(was) if was.as_str() != Some(zh.as_str()) => {
+                return Err(format!("story: code {code} is named both {was} and {zh}"))
+            }
+            Some(_) => {}
+            None => knobs["labels"][code.as_str()] = json!(zh),
+        }
+    }
+    Ok(())
+}
+
+/// The codes of a request's list (main.members, main.named, field.members); none where it holds none.
+fn request_codes(list: &Value) -> Vec<String> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| c.as_str().map(str::to_string))
+        .collect()
+}
+
+/// The question's scope (12-06 ask 6; commander rule 12-07): a story request about the places the question names
+/// (main.named), with no whole and no target, counts its ranks, averages and crossing years over the members of its scope,
+/// never over every place the fetched table holds (sm5: Poland in a table of 38 geos, candidates and EFTA among them, is told
+/// among the 27 EU members). The scope is a group the question names (`groups`, the knowledge group's scope_groups: euro area
+/// EA20), the smallest of them whose member list holds every named place when it names several (smallest_whole, the rule
+/// the notes' scope and the story's whole take); naming none, it is the table's default whole, a Eurostat table's EU
+/// (next_params::EU_AGGREGATE). Never a smaller group the named places happen to share: Germany and France asked alone are
+/// told among the EU members, not the euro area's, which the question did not say. main.members and field.members keep
+/// only the scope's members, the named places always among them; a field left no wider than the main goes, as field_input
+/// leaves it out. No named place, a whole or a target, a World Bank main (its default whole is every economy, as the
+/// request already holds), or a scope whose list does not hold every named place (Norway): the request is as it was. Err
+/// only when the knowledge group cannot answer.
+fn scoped_input(
+    input: &mut Value,
+    shape: &Shape,
+    groups: &[&str],
+    catalogue: &dyn Catalogue,
+) -> Result<(), String> {
+    let named = request_codes(&input["main"]["named"]);
+    if named.is_empty()
+        || input["main"]["whole"].is_string()
+        || !input["target"].is_null()
+        || worldbank_main(shape, catalogue)?.is_some()
+    {
+        return Ok(());
+    }
+    let scopes: BTreeSet<String> = match groups.is_empty() {
+        true => BTreeSet::from([crate::next_params::EU_AGGREGATE.to_string()]),
+        false => groups.iter().map(|g| g.to_string()).collect(),
+    };
+    let Some(whole) = smallest_whole(&scopes, &[], &named, catalogue) else {
+        return Ok(());
+    };
+    let scope = catalogue.members(&whole)?;
+    let keep = |list: &Value| -> Vec<String> {
+        request_codes(list)
+            .into_iter()
+            .filter(|c| scope.contains(c))
+            .collect()
+    };
+    let members = keep(&input["main"]["members"]);
+    input["main"]["members"] = json!(members);
+    if !input["field"].is_null() {
+        let field = keep(&input["field"]["members"]);
+        match field.len() > members.len() {
+            true => input["field"]["members"] = json!(field),
+            false => {
+                if let Some(o) = input.as_object_mut() {
+                    o.remove("field");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The direction and the period the question asks (12-06 asks 1 and 5, the knowledge group's answer_plan reading), into the
+/// request's words as plain data: words.direction "max", "min", "higher" or "lower", null where it asks none (the page keeps
+/// its gap title); words.period "single" or "span", left out where the question names no year.
+fn ways_input(input: &mut Value, ways: crate::answer_plan::AskedWays) {
+    input["words"]["direction"] = json!(ways.direction);
+    match ways.period {
+        Some(period) => input["words"]["period"] = json!(period),
+        None => {
+            if let Some(w) = input["words"].as_object_mut() {
+                w.remove("period");
+            }
+        }
+    }
+}
+
+/// The request's `labels` (12-06 ask 2): the reviewed Chinese name of each of its members, main and field (leaf_labels: a
+/// code the name table does not hold is left out), the codes the findings may name, each one also in the page's labels
+/// (labels_merged). A member with no name is not in it, so the findings leave it unnamed or refuse the angle that names it.
+fn labels_input(
+    input: &mut Value,
+    knobs: &mut Value,
+    catalogue: &dyn Catalogue,
+) -> Result<(), String> {
+    let mut members = request_codes(&input["main"]["members"]);
+    for c in request_codes(&input["field"]["members"]) {
+        if !members.contains(&c) {
+            members.push(c);
+        }
+    }
+    let names = leaf_labels(&[], &members, catalogue)?;
+    labels_merged(knobs, &names)?;
+    input[crate::next_leaf::STORY_LABELS] = json!(names);
+    Ok(())
+}
+
+/// A story request whose member list (`main.members`, what every rank, "of N", count, average and median of the findings is
+/// over, and the page's knobs.members) or field (`field.members`, field_input: what the sections that need the whole count
+/// over) holds a code the knowledge group does not list as a member (place_members: World, a region, EU27_2020, EA20) is
+/// refused, naming the code: an aggregate counted as a place makes every such number wrong.
+fn members_held_off(shape: &Shape, input: &Value, catalogue: &dyn Catalogue) -> Result<(), String> {
+    let codes = |list: &Value, what: &str| -> Result<Vec<String>, String> {
+        list.as_array()
+            .ok_or_else(|| format!("story: the request's {what} is no list"))?
+            .iter()
+            .map(|c| {
+                c.as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| format!("story: the {what} holds {c}, no code"))
+            })
+            .collect()
+    };
+    let mut members: Vec<String> = match input["main"]["members"].is_array() {
+        true => codes(&input["main"]["members"], "member list")?,
+        false => return Err("story: the request holds no member list".into()),
+    };
+    if !input["field"].is_null() {
+        members.extend(codes(&input["field"]["members"], "field")?);
+    }
+    let real = place_members(shape, &members, catalogue)?;
+    match members.iter().find(|c| !real.contains(c)) {
+        Some(c) => Err(format!(
+            "story: the member list holds {c}, which the knowledge group lists as no member (an aggregate); a rank, count or average over it would count it as a place"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The countries the question names on their own (the knowledge group's places, countries only), each as the page's rows
@@ -4247,7 +5932,76 @@ fn leaf_page(
     else {
         unreachable!("the visual group answered leaf_fill with another reply")
     };
-    let (strip, strip_ask) = page_strip(calls, picked, &page.refs, page.w, &runtime);
+    // a page with an opening slot asks for its opening picture (IllusHero); when it cannot be made here the visual group
+    // answers with the strip instead, owed as page_strip's; a refusal or a failed call owes the strip and gives none, so the
+    // page check strip_placed fails it, its event saying why. The picture follows the page's story: the lead finding's angle
+    // (the first titled section's id, which the findings child names) picks its scene
+    let lead_section = fill["knobs"]["spec"]["sections"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|s| s.get("title").is_some());
+    let lead = lead_section.and_then(|s| s["id"].as_str());
+    // the lead finding's own rows (the findings child's `picture.subject`, read from the same rows its leaf draws): with them the
+    // picture is composed from the finding, not from the table's tags alone
+    let subject = lead_section.and_then(|s| s["picture"].get("subject"));
+    let (strip, hero, bands, strip_ask, opening) = match picked.opening {
+        true => match crate::next_flow::visual_call(
+            calls,
+            "illus_hero",
+            Request::IllusHero {
+                tables: &page.refs,
+                lead,
+                subject,
+                width: page.w,
+                runtime: &runtime,
+            },
+        ) {
+            Ok(Reply::Opening {
+                drawn,
+                instead,
+                bands,
+                fell_back,
+                note,
+            }) => {
+                let given = instead.is_some();
+                let ask = StripAsk {
+                    slot: true,
+                    asked: given,
+                    given,
+                };
+                let opening = OpeningAsk {
+                    drawn: drawn.is_some(),
+                    instead: given,
+                    code: fell_back,
+                    why: note,
+                };
+                (instead, drawn, bands, ask, Some(opening))
+            }
+            Ok(_) => unreachable!("the visual group answered illus_hero with another reply"),
+            // a failed call drew no picture and gives no code: no_silent_fallback fails it too
+            Err(why) => (
+                None,
+                None,
+                Vec::new(),
+                StripAsk {
+                    slot: true,
+                    asked: true,
+                    given: false,
+                },
+                Some(OpeningAsk {
+                    drawn: false,
+                    instead: false,
+                    code: None,
+                    why,
+                }),
+            ),
+        },
+        false => {
+            let (strip, ask) = page_strip(calls, picked, &page.refs, page.w, &runtime);
+            (strip, None, Vec::new(), ask, None)
+        }
+    };
     let leaf = LeafPage {
         draw: &page.draw,
         bake: &page.bake,
@@ -4257,8 +6011,11 @@ fn leaf_page(
         layers: &page.layers,
         ledger: &page.ledger,
         refs: &page.refs,
+        question,
         facts: (&page.spec, &page.rows, &page.facts),
         strip: strip.as_ref(),
+        hero: hero.as_ref(),
+        bands: &bands,
     };
     // a later block's page is published beside the first under its own folder (next_gate::block_dir)
     let dir = crate::next_gate::block_dir(recipe, block);
@@ -4290,9 +6047,13 @@ fn leaf_page(
         published,
         drawn,
         strip: strip_ask,
+        opening,
         ends: fill.get("ends").cloned(),
         zeros,
         notes,
+        held: page.held.clone(),
+        intent: fill["knobs"]["spec"].get("intent").cloned(),
+        opening_drawn: hero.as_ref().map(|h| h.scene.clone()),
     })
 }
 
@@ -4404,6 +6165,46 @@ struct StripAsk {
     given: bool,
 }
 
+/// What a page's opening slot was given: its picture drawn or not, the strip standing in or not, the visual group's code of
+/// why none was drawn (Reply::Opening fell_back; none when drawn or when the call failed), and the call's note or error.
+struct OpeningAsk {
+    drawn: bool,
+    instead: bool,
+    code: Option<String>,
+    why: String,
+}
+
+/// The codes of an opening that drew no picture that are no fault, and whether each passes with a warning (default_refused:
+/// the child refused a picture of the default block, which was never owed). Every other code (not_started, crashed,
+/// timeout, bad_reply, env_missing, child_failed, or one unknown) and no code is a fault.
+const OPENING_NOT_FAULTS: [(&str, bool); 4] = [
+    ("no_set", false),
+    ("no_parts", true),
+    ("not_drawn", true),
+    ("default_refused", true),
+];
+
+/// no_silent_fallback, only on a page with an opening slot: its picture was drawn, or not for a code of OPENING_NOT_FAULTS;
+/// a picture that fell back for any other code, or none, fails, whether or not the strip stood in.
+fn fallback_check(opening: Option<&OpeningAsk>) -> Option<PageCheck> {
+    let opening = opening?;
+    let code = opening.code.as_deref();
+    let not_fault = code.and_then(|c| OPENING_NOT_FAULTS.iter().find(|(n, _)| *n == c));
+    let fault = !opening.drawn && not_fault.is_none();
+    let warning = match not_fault {
+        Some((c, true)) if !opening.drawn => Some(format!("the opening drew no picture: {c}")),
+        _ => None,
+    };
+    let measured = json!({"slot": true, "drawn": opening.drawn, "instead": opening.instead, "code": code,
+        "fault": fault, "why": opening.why});
+    Some(PageCheck {
+        name: "no_silent_fallback",
+        passed: !fault,
+        warning,
+        measured,
+    })
+}
+
 /// The strip under a page of `recipe` over `tables`, by the piece set its tables have, and what it was asked of. A recipe
 /// with no strip slot asks for none (its page would refuse one). With a slot: a reply of no strip is no piece set taking
 /// the tables, nothing owed; a strip the visual group refused or did not take (a piece set named the tables, or the sets
@@ -4460,20 +6261,29 @@ struct LeafPublished {
     published: crate::next_flow::Published,
     drawn: Vec<Value>,
     strip: StripAsk,
+    /// What its opening slot was given; none for a recipe with no opening slot.
+    opening: Option<OpeningAsk>,
     ends: Option<Value>,
     /// The parts a composition declared 0 in a bar (the stacked100 declaration (node-bindings.json)), each read again from the fetched rows by its place,
     /// codes and year (zero_rows, declared_zeros), which the page check zeros_declared holds to 0.
     zeros: Vec<Value>,
     /// The short notes it asked (notes_asked), against which the notes its layers dropped are let go or counted.
     notes: NotesAsked,
+    /// The leaf lines the visual group held back as their conditions did not hold (LeafFill held), each its ledger entry and
+    /// why: the page checks' event names them.
+    held: Vec<(String, String)>,
+    /// The layout its leaf declared (knobs.spec.intent, story_page), which layout_check holds the bake's measure of the page to; none declared none.
+    intent: Option<Value>,
+    /// The scene its opening picture's child says it drew (Strip.scene); none when no opening picture was drawn.
+    opening_drawn: Option<String>,
 }
 
-/// Each part a composition declared 0 in a bar (its fill's composition record), read again from the fetched sum-input rows
+/// Each part a composition declared 0 in a bar (its fill's zero record, zero_record), read again from the fetched sum-input rows
 /// (`inputs`) by its dimensions, never by the srcs the fill listed: the rows at the record's year whose place is the bar
 /// and whose grouped dimension is each code of the part's group, kept in the fill as zero_rows, each {bar, part, declared:
 /// [the srcs the fill listed], codes: [{code, rows: [{src, value}]}]}. Called on the fill with the rows it was filled from.
 fn zero_rows(fill: &mut Value, inputs: &[Value]) {
-    let record = &fill["composition"];
+    let record = zero_record(fill);
     let Some(zero) = record["zero"].as_array().filter(|z| !z.is_empty()) else {
         return;
     };
@@ -4513,11 +6323,20 @@ fn zero_rows(fill: &mut Value, inputs: &[Value]) {
     fill["zero_rows"] = Value::Array(read);
 }
 
+/// The record a page's zero parts are declared in: a story's (ZERO_RECORD, story_zeros) where the fill holds one, else the cut's
+/// composition record (fill_of); a page has one or the other, never both.
+fn zero_record(fill: &Value) -> &Value {
+    match fill.get(ZERO_RECORD) {
+        Some(r) if r.is_object() => r,
+        _ => &fill["composition"],
+    }
+}
+
 /// A composition's declared zero parts as read again from the fetched rows (zero_rows); a fill that declares parts 0 and
 /// holds no such reading gives each part with no code read, which zeros_declared fails.
 fn declared_zeros(fill: &Value) -> Vec<Value> {
     let read = fill["zero_rows"].as_array().cloned().unwrap_or_default();
-    let zero = fill["composition"]["zero"]
+    let zero = zero_record(fill)["zero"]
         .as_array()
         .cloned()
         .unwrap_or_default();
@@ -4596,6 +6415,61 @@ fn zeros_check(zeros: &[Value]) -> Option<PageCheck> {
     })
 }
 
+/// layout_declared: what the bake measured of the published page's layout (`measured`, bake.py LAYOUT_JS: its story root's
+/// data-layout, its opening, its sections down the page) holds what its leaf declared (knobs.spec.intent, story_page): the same
+/// layout code, the opening as declared for the recipe's opening slot (`slot`) and as given (`given`: "picture:<scene>" the
+/// opening child drew, "strip" when the strip stands in, else "none"), the declared sections in that order down the page, no
+/// row of more sections than declared. A page that declared none gets no such check unless it has a story root, which fails.
+/// Each item that differs is one mismatch; any mismatch fails.
+fn layout_check(
+    intent: Option<&Value>,
+    measured: Option<&Value>,
+    slot: bool,
+    given: &str,
+) -> Option<PageCheck> {
+    let rooted = measured.is_some_and(|m| !m["layout"].is_null());
+    let mut mismatches = Vec::new();
+    match (intent, measured) {
+        (None, _) if !rooted => return None,
+        (None, _) => mismatches.push("intent: declared none, measured a story root".to_string()),
+        (Some(_), None) => mismatches.push("measured: the bake measured no layout".to_string()),
+        (Some(i), Some(m)) => {
+            if i["opening"] != slot {
+                mismatches.push(format!(
+                    "opening: declared {}, the recipe's opening slot {slot}",
+                    i["opening"]
+                ));
+            }
+            let declared =
+                json!({"layout": i["layout"], "opening": given, "sections": i["sections"]});
+            for k in ["layout", "opening", "sections"] {
+                if declared[k] != m[k] {
+                    mismatches.push(format!("{k}: declared {}, measured {}", declared[k], m[k]));
+                }
+            }
+            if m["columns"].as_u64() > i["columns"].as_u64() {
+                mismatches.push(format!(
+                    "columns: declared at most {}, measured {}",
+                    i["columns"], m["columns"]
+                ));
+            }
+            if m["in_order"] != true {
+                mismatches.push(format!(
+                    "order: the sections' tops go up the page: {}",
+                    m["tops"]
+                ));
+            }
+        }
+    }
+    Some(PageCheck {
+        name: "layout_declared",
+        passed: mismatches.is_empty(),
+        warning: None,
+        measured: json!({"declared": intent, "slot": slot, "given": given, "measured": measured,
+            "mismatches": mismatches}),
+    })
+}
+
 /// The first recipe of the leaf registry (the visual group's Recipes, in its order) that answers the relation the table step
 /// kept for the main table (a recipe that declares none answers any), draws every view the question asks for (GAP-2,
 /// unanswered_views) and whose shape the first table has, and the page's request by it (recipe_request), with each recipe
@@ -4607,7 +6481,17 @@ fn zeros_check(zeros: &[Value]) -> Option<PageCheck> {
 /// The recipes a page tries, in registry order: the page over the blocks only those that eat blocks, any other page the
 /// rest; `many`: the page is a block of a many-block page (or the page over them), and a short page passes over a recipe
 /// only blocks draw (Recipe::blocks_only, owner 11-16 08:4x item 10: a short page of one place's parts keeps its 100% bar).
+/// These are a page's that is no total block: the relation-less recipe a total block takes (for_block) is never among them.
 fn recipes_tried(
+    catalogue: &dyn Catalogue,
+    page: (bool, bool),
+) -> impl Iterator<Item = &'static Recipe> {
+    recipes_of(catalogue, page).filter(|r| for_block(r, false))
+}
+
+/// recipes_tried before for_block: every recipe a page of this kind may meet, a total block's own included (leaf_request_of
+/// tells each page which of them it takes, and records why it passed the others over).
+fn recipes_of(
     catalogue: &dyn Catalogue,
     (of_blocks, many): (bool, bool),
 ) -> impl Iterator<Item = &'static Recipe> {
@@ -4616,17 +6500,411 @@ fn recipes_tried(
     })
 }
 
+/// The event of a story page's findings step: the candidates the findings child gave (id, angle, layer, score and why) and
+/// the ones it left out with why, the ids the page tells in order, and whether the model picked them or the program took
+/// every one (fewer than CLAIMS_MIN stood, or the child declared their order fixed: fixed_picks).
+pub const STORY_FINDINGS_EVENT: &str = "next_story_findings";
+
+/// A refusal the search step held for a target year (scope_refused's target_year, owner 11-22 23:59) settled at the page
+/// step: Ok when nothing is held or the picked fill runs against that very year's target (its findings input names it);
+/// any other fill, or none, stops with the held refusal's own words. A refusal held for no year is the search step's.
+fn held_settled(
+    held: Option<&crate::l5geo::ScopeRefusal>,
+    fill: Option<&Value>,
+) -> Result<(), Stop> {
+    let Some((r, year)) = held.and_then(|r| r.target_year.map(|y| (r, y.to_string()))) else {
+        return Ok(());
+    };
+    match fill.and_then(|f| f[STORY_IN]["target"]["time"].as_str()) == Some(year.as_str()) {
+        true => Ok(()),
+        false => Err(crate::next_flow::scope_stop(r)),
+    }
+}
+
+/// The findings step of a page that runs against a target (owner 11-22 19:0x, the sample's story put into the program): the
+/// visual group's findings child scores the findings the page's rows hold; the model picks, the one that answers the
+/// question first, CLAIMS_MIN or more of the best STORY_SHOWN by number only (fewer standing, or a reply whose order the child
+/// declares fixed, the program takes every one in order and asks the model nothing: fixed_picks);
+/// the child composes the picks into the page's facts, sections and each section's leaf data, which go into the fill beside
+/// its own (a fact or format of the same key declared another way stops the page). Every number is a fact layer 1 computes
+/// again from the rows; the child's own values only rank the findings. Err stops the page at the fill.
+async fn story_findings(
+    recorder: &mut Recorder<'_>,
+    model: &mut (dyn Asker + '_),
+    question: &str,
+    (fill, told): (&mut Value, usize),
+    calls: &std::sync::Mutex<Vec<Value>>,
+    cancel: &AtomicBool,
+) -> Result<(), Stop> {
+    use crate::next_visual::{Reply, Request};
+    let Some(mut input) = fill.as_object_mut().and_then(|f| f.remove(STORY_IN)) else {
+        return Ok(());
+    };
+    // the skeleton the run's last page of the same domain was built as (the child's own word, kept by the recorder), as plain
+    // data the child reads; none kept, none given
+    if let Some(last) = input["domain"]
+        .as_str()
+        .and_then(|d| recorder.last_skeleton(d))
+    {
+        input["last_skeleton"] = json!(last);
+    }
+    let runtime = recorder.run_dir().join("runtime");
+    let child = |request: &Value| -> Result<Value, Stop> {
+        match crate::next_flow::visual_call(
+            calls,
+            "story",
+            Request::Story {
+                request,
+                runtime: &runtime,
+            },
+        ) {
+            Ok(Reply::Story(reply)) => Ok(reply),
+            Ok(_) => unreachable!("the visual group answered story with another reply"),
+            Err(why) => Err(stop("fill", format!("story findings: {why}"))),
+        }
+    };
+    // the question goes with the rows: a finding whose question words (the child's word table) it holds is scored first
+    let mut asked = input.clone();
+    asked["mode"] = json!("candidates");
+    asked["question"] = json!(question);
+    let found = child(&asked)?;
+    let candidates: Vec<&Value> = found["candidates"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(STORY_SHOWN)
+        .collect();
+    let ids: Vec<String> = candidates
+        .iter()
+        .filter_map(|c| c["id"].as_str().map(str::to_string))
+        .collect();
+    if ids.len() < 2 || ids.len() != candidates.len() {
+        recorder.program_event(
+            STORY_FINDINGS_EVENT,
+            json!({"found": found, "picks": [], "by": "none"}),
+        )?;
+        return Err(stop(
+            "fill",
+            format!(
+                "story findings: {} finding(s) stand; a story tells two at least",
+                ids.len()
+            ),
+        ));
+    }
+    let fixed = match fixed_picks(&found, &ids, told) {
+        Ok(fixed) => fixed,
+        Err(why) => {
+            recorder.program_event(
+                STORY_FINDINGS_EVENT,
+                json!({"found": found, "picks": [], "by": "none"}),
+            )?;
+            return Err(stop("fill", format!("story findings: {why}")));
+        }
+    };
+    let (picks, by): (Vec<String>, &str) = if let Some(fixed) = fixed {
+        (fixed, "program")
+    } else if ids.len() < crate::next_flow::CLAIMS_MIN {
+        (ids.clone(), "program")
+    } else {
+        let mut lines = vec![
+            format!("Question: {question}"),
+            "Findings the page's rows hold, worked out and scored by the program, best first:"
+                .to_string(),
+        ];
+        for (i, c) in candidates.iter().enumerate() {
+            lines.push(format!(
+                "{}. {}",
+                i + 1,
+                c["summary"].as_str().unwrap_or_default()
+            ));
+        }
+        lines.push(format!(
+            "Pick the findings the page should tell, the one that answers the question first: pick must list {} to {} different finding numbers.",
+            crate::next_flow::CLAIMS_MIN,
+            ids.len().min(told)
+        ));
+        let ask = Ask::Claims {
+            groups: vec![ids.len()],
+            relations: 1,
+        };
+        let picked = match recorder
+            .ask_step(model, &ask, &lines.join("\n"), cancel)
+            .await?
+        {
+            (_, Choice::Claims { picks, .. }) => picks,
+            (_, other) => unreachable!("the findings step was answered with {other:?}"),
+        };
+        (
+            picked
+                .iter()
+                .take(told)
+                .map(|p| ids[p - 1].clone())
+                .collect(),
+            "model",
+        )
+    };
+    recorder.program_event(
+        STORY_FINDINGS_EVENT,
+        json!({"found": found, "picks": picks, "by": by}),
+    )?;
+    let mut asked = input.clone();
+    asked["mode"] = json!("compose");
+    asked["question"] = json!(question);
+    asked["picks"] = json!(picks);
+    let page = child(&asked)?;
+    story_page(fill, &input, &page)
+        .map_err(|why| stop("fill", format!("story findings: {why}")))?;
+    // the skeleton the child declared this page is built as (none: no skeleton page), kept as its domain's last for this run
+    if let (Some(domain), Some(skeleton)) = (input["domain"].as_str(), found["skeleton"].as_str()) {
+        recorder.keep_skeleton(domain, skeleton);
+    }
+    Ok(())
+}
+
+/// The picks of a candidates reply whose order is fixed (the child's declared `fixed_order: true`: its compose takes every
+/// candidate in the order given and nothing else), which the program passes without asking the model: Some(every id, in
+/// order); None where the reply declares no fixed order (the model picks). Err where the field is anything but true, or a
+/// fixed reply holds a candidate with no id, more candidates than the model is shown (STORY_SHOWN) or more than the page
+/// tells (`told`, story_told): a cut of a fixed order is a page the compose refuses, so it stops here, naming the count.
+fn fixed_picks(found: &Value, ids: &[String], told: usize) -> Result<Option<Vec<String>>, String> {
+    match &found["fixed_order"] {
+        Value::Null => return Ok(None),
+        Value::Bool(true) => {}
+        other => return Err(format!("the child gave fixed_order {other}, not true")),
+    }
+    let all = found["candidates"].as_array().map_or(0, Vec::len);
+    if all != ids.len() || all > STORY_SHOWN || all > told {
+        return Err(format!(
+            "the child's fixed order holds {all} candidate(s) ({} with an id); the page takes every one, {} at most",
+            ids.len(),
+            told.min(STORY_SHOWN)
+        ));
+    }
+    Ok(Some(ids.to_vec()))
+}
+
+/// What the findings child may add to a fill (review 11-22: rows, formats and names are layer 1's): the page's facts (declared
+/// queries, computed by layer 1), its sections and its leaf data, under knobs.spec and nothing else; a reply with any other
+/// key refuses. The rows the facts read and their formats are the flow's own story input (the knowledge group's rows), the
+/// members its places; nothing the fill holds is overwritten (merge_into).
+fn story_page(fill: &mut Value, input: &Value, page: &Value) -> Result<(), String> {
+    let only = |v: &Value, keys: &[&str], at: &str| -> Result<(), String> {
+        match v.as_object() {
+            Some(o) => match o.keys().find(|k| !keys.contains(&k.as_str())) {
+                Some(k) => Err(format!(
+                    "the child gave {at}.{k}, which is layer 1's or no part of a fill"
+                )),
+                None => Ok(()),
+            },
+            None => Err(format!("the child gave no object as {at}")),
+        }
+    };
+    only(page, &["knobs"], "reply")?;
+    only(&page["knobs"], &["spec"], "knobs")?;
+    only(
+        &page["knobs"]["spec"],
+        &crate::next_leaf::STORY_TAKEN,
+        "knobs.spec",
+    )?;
+    // the headline words are the findings' own (the lead's conclusion and text, the first finding the model picked): they
+    // replace the draft the fill was picked with (and page_words keeps them over the text step's), the rest merges
+    let mut given = page["knobs"]["spec"].clone();
+    for key in crate::next_leaf::STORY_WORDS {
+        if let Some(words) = given.as_object_mut().and_then(|o| o.remove(key)) {
+            if !words.as_str().is_some_and(|w| !w.trim().is_empty()) {
+                return Err(format!(
+                    "the child gave knobs.spec.{key}, which is no wording"
+                ));
+            }
+            fill["knobs"]["spec"][key] = words;
+        }
+    }
+    merge_into(&mut fill["knobs"]["spec"], &given, "knobs.spec")?;
+    merge_into(
+        &mut fill["knobs"]["spec"],
+        &json!({"fmts": input["fmt_defs"]}),
+        "knobs.spec",
+    )?;
+    merge_into(
+        &mut fill["knobs"],
+        &json!({"members": input["main"]["members"]}),
+        "knobs",
+    )?;
+    let rows = fill["rows"]
+        .as_array_mut()
+        .ok_or("the fill's rows are no list")?;
+    for r in input["rows"].as_array().into_iter().flatten() {
+        if !rows.iter().any(|x| x["src"] == r["src"]) {
+            rows.push(r.clone());
+        }
+    }
+    // the page draws the leaves its sections name, in the recipe's order, and no other: a section naming a layer the recipe
+    // does not list refuses
+    let named: Vec<&str> = fill["knobs"]["spec"]["sections"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| s["layer"].as_str())
+        .collect();
+    if let Some(order) = fill["order"].as_array() {
+        let listed: Vec<&str> = order.iter().filter_map(Value::as_str).collect();
+        if let Some(l) = named.iter().find(|l| !listed.contains(l)) {
+            return Err(format!(
+                "a section names the layer {l}, which the page's recipe does not list"
+            ));
+        }
+        let kept: Vec<Value> = listed
+            .iter()
+            .filter(|l| named.contains(l))
+            .map(|l| json!(l))
+            .collect();
+        fill["order"] = Value::Array(kept);
+    }
+    story_zeros(fill, input);
+    // the page's declared layout (knobs.spec.intent), which layout_check holds the bake's measure of the published page to:
+    // a code, 1 to 3 sections a row may hold, whether it opens with its opening slot, its section ids in their order
+    let spec = &fill["knobs"]["spec"];
+    let (intent, ids) = (
+        &spec["intent"],
+        spec["sections"]
+            .as_array()
+            .map(|s| s.iter().map(|s| &s["id"])),
+    );
+    let code = intent["layout"].as_str().is_some_and(|c| {
+        !c.is_empty()
+            && c.bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    });
+    let shaped = code
+        && intent.as_object().is_some_and(|o| o.len() == 4)
+        && intent["columns"]
+            .as_u64()
+            .is_some_and(|n| (1..=3).contains(&n))
+        && intent["opening"].is_boolean()
+        && intent["sections"]
+            .as_array()
+            .zip(ids)
+            .is_some_and(|(s, ids)| s.iter().eq(ids));
+    if !shaped {
+        return Err(format!("the child gave knobs.spec.intent {intent}, which is no layout {{layout: a code, columns: 1 to 3, opening: true or false, sections: the section ids in order}}"));
+    }
+    Ok(())
+}
+
+/// The parts a story's leaves declare 0 in a bar (each leaf's zero, which the leaf draws no segment of and does not drop), set
+/// into the story's zero record and read again from the story input's rows (zero_rows), so the page check zeros_declared holds
+/// each to the fetched rows as a cut's. A fill with no zero record that declares zeros has no codes read, which fails it.
+fn story_zeros(fill: &mut Value, input: &Value) {
+    let zero: Vec<Value> = fill["knobs"]["spec"]["hero"]["leaves"]
+        .as_object()
+        .into_iter()
+        .flat_map(|leaves| leaves.values())
+        .flat_map(|leaf| leaf["zero"].as_array().cloned().unwrap_or_default())
+        .collect();
+    if zero.is_empty() {
+        return;
+    }
+    fill[ZERO_RECORD]["zero"] = Value::Array(zero);
+    let rows = input["rows"].as_array().cloned().unwrap_or_default();
+    zero_rows(fill, &rows);
+}
+
+/// A unit whose short form holds a digit (a chain-linked volume's base year, as in a euro-per-head unit at 2020 prices) goes to the findings child as the
+/// unit table's name entry (words.unit_src, name:unit_short_zh:<code>), never as typed words, and the page's ledger holds that entry
+/// (knobs.named) as the unit table gives it (fixed_name), as the column page's unit line does. Only a reference to a name-table entry
+/// is added: no word, number or choice of a picture is made here. A unit whose form holds no digit goes as words, as before.
+fn unit_name_entry(
+    input: &mut Value,
+    knobs: &mut Value,
+    unit: &str,
+) -> Result<(), (&'static str, String)> {
+    let Some(short) = next_pack::unit_line_form(unit) else {
+        return Ok(());
+    };
+    if !short.chars().any(|c| c.is_ascii_digit() || c.is_numeric()) {
+        return Ok(());
+    }
+    let src = format!("{}{unit}", FIXED_NAMES[1]);
+    if fixed_name(&src).as_deref() != Some(short) {
+        return Err((
+            "fill",
+            format!("unit {unit}: its short form {short:?} is not the unit table's"),
+        ));
+    }
+    input["words"]["unit_src"] = json!(src);
+    if !knobs["named"].is_object() {
+        knobs["named"] = json!({});
+    }
+    knobs["named"][src.as_str()] = json!(short);
+    Ok(())
+}
+
+/// `from` merged into `into`: an object key by key, a key `into` lacks (or holds as null) taken, a key both hold the same kept,
+/// an object in both merged the same way; any other key both hold refuses, named by its path from `at`. Nothing is overwritten.
+fn merge_into(into: &mut Value, from: &Value, at: &str) -> Result<(), String> {
+    match (into, from) {
+        (Value::Object(a), Value::Object(b)) => {
+            for (k, v) in b {
+                match a.get_mut(k) {
+                    None | Some(Value::Null) => {
+                        a.insert(k.clone(), v.clone());
+                    }
+                    Some(was) if was == v => {}
+                    Some(was) if was.is_object() && v.is_object() => {
+                        merge_into(was, v, &format!("{at}.{k}"))?
+                    }
+                    Some(_) => return Err(format!("{at}.{k} is held another way")),
+                }
+            }
+            Ok(())
+        }
+        (into, from) if *into == *from => Ok(()),
+        _ => Err(format!("{at} is held another way")),
+    }
+}
+
 /// The recipe a page takes, its fill, and each recipe tried before it as "recipe: why it was passed over".
 type LeafPick = (&'static Recipe, Value, Vec<String>);
 
+/// leaf_request_of for a page that is no total block (the tests' entry; the run calls leaf_request_of)
+#[cfg_attr(not(test), allow(dead_code))]
 fn leaf_request(
+    run_dir: &Path,
+    prepared: &[Prepared],
+    drawn: &[&str],
+    catalogue: &dyn Catalogue,
+    words: (&str, (&str, &str, &str)),
+    focus: (&std::sync::Mutex<Vec<Value>>, Option<&str>),
+    (of_blocks, many): (bool, bool),
+) -> Result<LeafPick, (&'static str, &'static str, String)> {
+    leaf_request_of(
+        run_dir,
+        prepared,
+        drawn,
+        catalogue,
+        words,
+        focus,
+        (of_blocks, many, false),
+    )
+}
+
+/// Whether a page tries `recipe` by its relation's presence: a recipe that answers no relation (picked by the rows' shape
+/// alone) only for a total block, a total block only such a recipe; every other page as before.
+fn for_block(recipe: &Recipe, total: bool) -> bool {
+    recipe.relation.is_none() == total
+}
+
+/// leaf_request for a page that may be a total block (`total`: a block of a whole-to-parts plan reading another block's
+/// fetch, pages_of shared_drawn): such a block is drawn only by a recipe that answers no relation (knobs.py: blocks-only, eats
+/// one_total, picked by the rows' shape), and every other page only by a recipe that answers one, as before.
+fn leaf_request_of(
     run_dir: &Path,
     prepared: &[Prepared],
     drawn: &[&str],
     catalogue: &dyn Catalogue,
     (question, words): (&str, (&str, &str, &str)),
     (calls, focus): (&std::sync::Mutex<Vec<Value>>, Option<&str>),
-    (of_blocks, many): (bool, bool),
+    (of_blocks, many, total): (bool, bool, bool),
 ) -> Result<LeafPick, (&'static str, &'static str, String)> {
     let mut missed = Vec::new();
     let places = catalogue.places(question);
@@ -4650,9 +6928,20 @@ fn leaf_request(
         }
         k => k,
     };
-    for recipe in recipes_tried(catalogue, (of_blocks, many)) {
+    for recipe in recipes_of(catalogue, (of_blocks, many)) {
+        // a recipe that answers no relation draws only a total block (any other page never tries it: recipes_tried leaves it
+        // out), and a total block only such a recipe
+        if !for_block(recipe, total) {
+            if total {
+                missed.push((
+                    recipe.name.as_str(),
+                    "not this block: a total block is drawn only by a recipe picked by its shape alone".to_string(),
+                ));
+            }
+            continue;
+        }
         if let (Some(kept), Some(answers)) = (&kept, &recipe.relation) {
-            if kept != answers {
+            if !relation_passes(recipe, Some(kept)) {
                 missed.push((recipe.name.as_str(), format!("not this relation: the table step kept {kept}, the recipe answers {answers}")));
                 continue;
             }
@@ -4705,6 +6994,263 @@ fn leaf_request(
             why
         },
     ))
+}
+
+/// Whether a page tries `recipe` by the relation the table step kept (`kept`, after leaf_request_of turned one no recipe
+/// answers into none): the recipe's own, one it takes when it goes without its condition (without.relations), or any when
+/// either side names none. leaf_request_of and wanted_by read it alike, so the shape-only pick cannot drift from the page's.
+fn relation_passes(recipe: &Recipe, kept: Option<&String>) -> bool {
+    match (kept, &recipe.relation) {
+        (Some(kept), Some(answers)) => {
+            kept == answers
+                || recipe
+                    .without
+                    .as_ref()
+                    .is_some_and(|w| w.relations.contains(kept))
+        }
+        _ => true,
+    }
+}
+
+/// The recipe whose wants the flow fetches for a one-block page (next_flow wanted_rows), read from the main's rows alone
+/// before the page step: the recipes such a page tries, in registry order, by the relation the table step kept
+/// (relation_passes). The first whose shape stands (shape_for) ends it: with none, for that page needs nothing more, but
+/// for a recipe that reads its wants beside its main (wants_beside) and stands without its condition, which is the one (its
+/// main stays the places the question names; the fetch is only its field) unless the question names a group. The first
+/// that declares wants it merges into its main (not wants_beside) and whose shape stands on its conditions but its without condition, short only of its member
+/// minimum, is the one; a recipe that wants every place reads a main of one country by one_country for one_place
+/// (one_country_before_all). None as well for a main narrowed to a ranked set (the set's words would not hold over every place)
+/// and for a question that names a group (its page counts that group's members, basis_of): no want widens either. Charts,
+/// views and claims are not read here; the page step picks again over every recipe as before, and rows fetched for wants
+/// are read only by a recipe that declares the same wants (recipe_request).
+pub(crate) fn wanted_by(
+    main: &Prepared,
+    rows: &[Value],
+    catalogue: &dyn Catalogue,
+    question: &str,
+) -> Option<&'static Recipe> {
+    if main.args.contains_key("narrow") {
+        return None;
+    }
+    let page = (false, false);
+    let kept = main.relation.map(|r| format!("{r:?}")).filter(|k| {
+        recipes_tried(catalogue, page).any(|r| r.relation.as_deref() == Some(k.as_str()))
+    });
+    for recipe in recipes_tried(catalogue, page).filter(|r| relation_passes(r, kept.as_ref())) {
+        let targets = match recipe.eats.iter().any(|e| e == HAS_TARGET) {
+            true => targets_by_table(catalogue.targets(&main.id)),
+            false => BTreeMap::new(),
+        };
+        let mut tables: Vec<(&str, &[Value])> = vec![(main.id.as_str(), rows)];
+        tables.extend(targets.iter().map(|(id, r)| (id.as_str(), &r[..])));
+        if let Ok(shape) = shape_for(recipe, &tables, catalogue) {
+            // a recipe that reads its wants beside its main (wants_beside: two or three named places) takes the field when it
+            // stands without its condition; its main stays the named places. A question that names a group gets none: its
+            // main already is the group's range, and nothing is widened
+            let beside = wants_beside(recipe)
+                && shape.passed_over.is_some()
+                && basis_of(&shape, rows, catalogue, question).is_none();
+            return beside.then_some(recipe);
+        }
+        // a recipe that reads its wants beside its main never widens it: short of its member minimum (one country) it is
+        // no page, and the next recipe that widens (page_named) is tried
+        let Some(w) = recipe
+            .without
+            .as_ref()
+            .filter(|_| !recipe.wants.is_empty() && !wants_beside(recipe))
+        else {
+            continue;
+        };
+        let rest: Vec<String> = recipe
+            .eats
+            .iter()
+            .filter(|e| **e != w.condition)
+            .cloned()
+            .collect();
+        let Ok(shape) = shape_of(&rest, &tables, catalogue)
+            .or_else(|why| one_country_before_all(recipe, &rest, &tables, catalogue).ok_or(why))
+        else {
+            continue;
+        };
+        if shape.countries.len() >= w.members {
+            continue;
+        }
+        if basis_of(&shape, rows, catalogue, question).is_some() {
+            return None;
+        }
+        return Some(recipe);
+    }
+    None
+}
+
+/// The pre-fetch shape of a recipe that wants every place of the main's table (Want::AllPlaces) over a main of one country
+/// (a single series: a question about one place's change): its conditions but its without condition (`rest`), with
+/// one_country read in place of one_place, for the place the fetch widens is the one that does not vary yet. Some only when
+/// the recipe wants every place, eats one_place, and that shape stands; one_country holds one country and nothing varying,
+/// so a main of two places or more (a many-country table, or two or three named places) never takes this path, and its
+/// countries are that one country (the member minimum compares 1). wanted_by alone reads it; the page after the fetch reads
+/// the recipe's own conditions over the merged rows (shape_for), one_place among them.
+fn one_country_before_all(
+    recipe: &Recipe,
+    rest: &[String],
+    tables: &[(&str, &[Value])],
+    catalogue: &dyn Catalogue,
+) -> Option<Shape> {
+    if !recipe.wants.contains(&crate::next_leaf::Want::AllPlaces)
+        || !rest.iter().any(|e| e == ONE_PLACE)
+    {
+        return None;
+    }
+    let one: Vec<String> = rest
+        .iter()
+        .map(|e| match e == ONE_PLACE {
+            true => ONE_COUNTRY.to_string(),
+            false => e.clone(),
+        })
+        .collect();
+    shape_of(&one, tables, catalogue).ok()
+}
+
+/// Whether a recipe reads the rows fetched for its wants beside its main, as the field of the sections that need the whole
+/// (a rank among all, an average, a strip of every member), never as its main: a recipe that wants every place and caps the
+/// countries its main may hold (knobs.json without.members_max: page_short3's two or three named places). Its main stays the
+/// places the question names (wanted_merged), the field goes to the findings child as input.field (field_input); any other
+/// wanting recipe reads the fetched rows merged into its main. Data of the registry: no recipe is named here.
+fn wants_beside(recipe: &Recipe) -> bool {
+    recipe.wants.contains(&crate::next_leaf::Want::AllPlaces)
+        && recipe
+            .without
+            .as_ref()
+            .is_some_and(|w| w.members_max.is_some())
+}
+
+/// The rows a recipe's page reads of the main: the rows fetched for a recipe's wants (next_flow wanted_rows) added
+/// (with_wanted) only for a recipe that declares the same wants and does not read them beside its main (wants_beside);
+/// every other recipe reads the main's rows alone, as before.
+fn wanted_merged(
+    run_dir: &Path,
+    main: &Prepared,
+    recipe: &Recipe,
+    catalogue: &dyn Catalogue,
+    main_rows: Vec<Value>,
+) -> Result<Vec<Value>, String> {
+    if wants_beside(recipe) {
+        return Ok(main_rows);
+    }
+    wanted_added(run_dir, main, recipe, catalogue, main_rows)
+}
+
+/// The field rows of a recipe that reads its wants beside its main (wants_beside): the rows fetched for its wants that
+/// with_wanted would add to the main (countries only, one per src, the main's slice), none of the main's own; empty for any
+/// other recipe, or when nothing was fetched for its wants (a failed fetch: the page is as it was).
+fn wanted_field(
+    run_dir: &Path,
+    main: &Prepared,
+    recipe: &Recipe,
+    catalogue: &dyn Catalogue,
+    main_rows: &[Value],
+) -> Result<Vec<Value>, String> {
+    if !wants_beside(recipe) {
+        return Ok(Vec::new());
+    }
+    let mut merged = wanted_added(run_dir, main, recipe, catalogue, main_rows.to_vec())?;
+    Ok(merged.split_off(main_rows.len()))
+}
+
+/// The main's rows with the rows fetched for the recipe's wants added (with_wanted), when the main holds a fetch for those
+/// very wants (wanted_of); else the main's rows alone.
+fn wanted_added(
+    run_dir: &Path,
+    main: &Prepared,
+    recipe: &Recipe,
+    catalogue: &dyn Catalogue,
+    main_rows: Vec<Value>,
+) -> Result<Vec<Value>, String> {
+    let Some(w) = wanted_of(main, &recipe.wants) else {
+        return Ok(main_rows);
+    };
+    let meta = catalogue
+        .table(&main.id)
+        .ok_or_else(|| format!("the catalogue lists no dimensions for {}", main.id))?;
+    let more = fetched_rows(run_dir, catalogue, &main.id, &w.file)?;
+    with_wanted(main_rows, more, &meta, &recipe.wants, catalogue)
+}
+
+/// The fetch made for a recipe's wants (next_flow wanted_rows) that a recipe declaring `wants` reads beside the main: the
+/// table's own, only when `wants` is not empty and is the very wants it was fetched for. The page's rows (wanted_merged) and
+/// the fetches the flow lends the completion gate (lent_fetches) both take it from here alone.
+fn wanted_of<'a>(
+    table: &'a Prepared,
+    wants: &[crate::next_leaf::Want],
+) -> Option<&'a crate::next_flow::Wanted> {
+    table
+        .wanted
+        .as_ref()
+        .filter(|w| !wants.is_empty() && w.wants == wants)
+}
+
+/// The knowledge group's target rows for a main, by their table (each row's `table`), as a page reads them.
+fn targets_by_table(rows: Vec<Value>) -> BTreeMap<String, Vec<Value>> {
+    rows.into_iter().fold(BTreeMap::new(), |mut by, r| {
+        by.entry(r["table"].as_str().unwrap_or_default().to_string())
+            .or_insert_with(Vec::new)
+            .push(r);
+        by
+    })
+}
+
+/// The main's rows with the rows fetched for a recipe's wants (`wanted`, next_flow wanted_rows) added: the main's own first
+/// and kept as they are; a wanted row is added only when no row before it has its src (one row per place, period and
+/// slice: a fact that sums a code's rows must not count one twice), it holds the codes the main holds on every dimension but
+/// the place, and its place is a country (a World Bank main: an economy by the knowledge group's Economies, not World or a
+/// region, which the table's places hold too so that a question may name them; else the knowledge group's Countries), any
+/// place only when the recipe wants the aggregates too (Want::ParentAggregates).
+fn with_wanted(
+    mut main_rows: Vec<Value>,
+    wanted: Vec<Value>,
+    meta: &crate::l5geo::TableMeta,
+    wants: &[crate::next_leaf::Want],
+    catalogue: &dyn Catalogue,
+) -> Result<Vec<Value>, String> {
+    let place = match meta.worldbank {
+        true => next_params::WB_PLACE_DIM,
+        false => next_params::GEO_DIM,
+    };
+    let codes: Vec<String> = wanted
+        .iter()
+        .filter_map(|r| r["dims"][place].as_str().map(str::to_string))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let countries: BTreeSet<String> = match meta.worldbank {
+        true => catalogue.economies(&codes)?.into_iter().collect(),
+        false => catalogue.countries(&codes)?.into_iter().collect(),
+    };
+    let any_place = wants.contains(&crate::next_leaf::Want::ParentAggregates);
+    let (dims, _) = dims_of(&main_rows);
+    let mut held: BTreeSet<String> = main_rows
+        .iter()
+        .filter_map(|r| r["src"].as_str().map(str::to_string))
+        .collect();
+    for r in wanted {
+        let (Some(src), Some(code)) = (r["src"].as_str(), r["dims"][place].as_str()) else {
+            continue;
+        };
+        let same_slice = r["dims"].as_object().is_some_and(|o| {
+            o.iter().all(|(d, c)| {
+                d == place
+                    || dims
+                        .get(d)
+                        .is_some_and(|k| c.as_str().is_some_and(|c| k.contains(c)))
+            })
+        });
+        if held.contains(src) || !same_slice || !(any_place || countries.contains(code)) {
+            continue;
+        }
+        held.insert(src.to_string());
+        main_rows.push(r);
+    }
+    Ok(main_rows)
 }
 
 /// GAP-2 at the pick: each view the question asks for that no layer of the recipe draws, its groups expanded by the visual
@@ -4938,7 +7484,10 @@ pub async fn reword(
     cancel: &AtomicBool,
 ) -> Result<BTreeMap<Target, String>, Stop> {
     let ask = drafts.ask(drafts.slot_ids());
-    let Ask::Text {
+    let Ask::Text(text_ask) = &ask else {
+        unreachable!("drafts ask for text")
+    };
+    let TextAsk {
         fields,
         numbers,
         periods,
@@ -4946,15 +7495,14 @@ pub async fn reword(
         levels,
         scoped,
         titles,
+        leads,
         mark,
         places,
         members,
         unasked,
+        terms,
         ..
-    } = &ask
-    else {
-        unreachable!("drafts ask for text")
-    };
+    } = &**text_ask;
     let listed: Vec<String> = fields
         .iter()
         .map(|(n, text)| format!("{n}. {text}"))
@@ -5000,7 +7548,7 @@ pub async fn reword(
                 .iter()
                 .map(|a| ask.decode(a).0)
                 .collect();
-            let fields_only = Ask::Text {
+            let fields_only = Ask::Text(Box::new(TextAsk {
                 fields: fields.clone(),
                 slots: Vec::new(),
                 numbers: numbers.clone(),
@@ -5009,11 +7557,13 @@ pub async fn reword(
                 levels: levels.clone(),
                 scoped: scoped.clone(),
                 titles: titles.clone(),
+                leads: leads.clone(),
                 mark: mark.clone(),
                 places: *places,
                 members: members.clone(),
                 unasked: unasked.clone(),
-            };
+                terms: terms.clone(),
+            }));
             let mut kept = BTreeMap::new();
             let mut given = Map::new();
             for answer in &answers {
@@ -5024,7 +7574,7 @@ pub async fn reword(
                     }
                 }
                 for (id, name) in answer["names"].as_object().into_iter().flatten() {
-                    let one = Ask::Text {
+                    let one = Ask::Text(Box::new(TextAsk {
                         fields: BTreeMap::new(),
                         slots: vec![id.clone()],
                         numbers: numbers.clone(),
@@ -5033,11 +7583,13 @@ pub async fn reword(
                         levels: Vec::new(),
                         scoped: Vec::new(),
                         titles: Vec::new(),
+                        leads: Vec::new(),
                         mark: String::new(),
                         places: None,
                         members: Vec::new(),
                         unasked: Vec::new(),
-                    };
+                        terms: Vec::new(),
+                    }));
                     let alone = json!({"step": "text", "text": {}, "names": {id.as_str(): name}});
                     if !given.contains_key(id)
                         && drafts.slot_ids().contains(id)
@@ -5207,23 +7759,53 @@ pub const LEAF_GATE_EVENT: &str = "next_leaf_gate";
 pub const DRAWN_CHECKED_EVENT: &str = "next_drawn_checked";
 
 /// The completion gate on the page just published, with the fetches the flow itself holds (its events are not on disk
-/// yet): each prepared table's file and its companions', a file counted only under the content-addressed name its fetch
+/// yet): each prepared table's file, its companions' and its event chain's, a file counted only under the content-addressed name its fetch
 /// gives it (data/<sha256>.<ext>), so other bytes there are no fetch of it. A table whose id ends "@2" (as step_for reads
 /// it) is a World Bank fetch, as the completion gate reads its recorded fetches (next_gate fetches): the gaps the flow
-/// records are the ones that gate finds again. Called once PAGE_STATE names the question the gate reads.
-fn leaf_gate_now(run_dir: &Path, recipe: &str, prepared: &[Prepared]) -> Vec<String> {
+/// records are the ones that gate finds again. Called once PAGE_STATE names the question the gate reads. `wants` is the
+/// page's recipe's (lent_fetches).
+fn leaf_gate_now(
+    run_dir: &Path,
+    recipe: &str,
+    wants: &[crate::next_leaf::Want],
+    prepared: &[Prepared],
+) -> Vec<String> {
     let manifest = match read_json(run_dir, &format!("publications/{recipe}/manifest.json")) {
         Ok(manifest) => manifest,
         Err(why) => return vec![why],
     };
+    crate::next_gate::leaf_gaps(
+        run_dir,
+        recipe,
+        &manifest,
+        &lent_fetches(run_dir, wants, prepared),
+    )
+}
+
+/// The fetches the flow lends the completion gate for a page whose recipe declares `wants` (leaf_gate_now): each prepared
+/// table's file, its companions' and its event chain's, and the fetch made for the recipe's wants (wanted_of) under its
+/// table's id only when the recipe declares those same wants, as the page read its rows (wanted_merged); a recipe with
+/// other wants or none is lent no such file. A file counts only under the content-addressed name its fetch gives it.
+pub(crate) fn lent_fetches(
+    run_dir: &Path,
+    wants: &[crate::next_leaf::Want],
+    prepared: &[Prepared],
+) -> Vec<crate::next_gate::Fetch> {
     let files = prepared.iter().flat_map(|p| {
-        std::iter::once((p.id.as_str(), p.file.as_str())).chain(
-            p.companions
-                .iter()
-                .map(|(id, file)| (id.as_str(), file.as_str())),
-        )
+        std::iter::once((p.id.as_str(), p.file.as_str()))
+            .chain(
+                p.companions
+                    .iter()
+                    .map(|(id, file)| (id.as_str(), file.as_str())),
+            )
+            .chain(
+                p.chain
+                    .iter()
+                    .map(|c| (c.link.id.as_str(), c.file.as_str())),
+            )
+            .chain(wanted_of(p, wants).map(|w| (p.id.as_str(), w.file.as_str())))
     });
-    let fetched: Vec<crate::next_gate::Fetch> = files
+    files
         .filter_map(|(table, file)| {
             let sha256 = crate::hash::sha256_bytes(&std::fs::read(run_dir.join(file)).ok()?);
             let named =
@@ -5236,8 +7818,7 @@ fn leaf_gate_now(run_dir: &Path, recipe: &str, prepared: &[Prepared]) -> Vec<Str
                 worldbank,
             })
         })
-        .collect();
-    crate::next_gate::leaf_gaps(run_dir, recipe, &manifest, &fetched)
+        .collect()
 }
 
 /// What the program measures on the leaf page just published, once the completion gate holds nothing back and before the
@@ -5517,6 +8098,227 @@ pub async fn run_page<R: ToolRunner + Send + ?Sized>(
 /// The page or pages of a prepared question (run_page after prepare_planned): one page as before, or for a plan whose
 /// blocks the program set tables for, each block's page and the stacked page. The sample A walk (next_drive) calls it
 /// with a finished run's prepared tables and plan.
+/// The drawn blocks of a plan whose blocks share one quantity (total to parts), in plan order, as (its block in the plan, its index
+/// in prepared, whether it reads another block's fetch): each block with its own fetch of the shared table (`shared`,
+/// next_flow Planned), and a block nothing was fetched for whose sentence asserts the total (answer_plan Focus::Total), which
+/// reads the first drawn block's fetch, no fetch of its own, when the leaf registry holds a blocks-only recipe that answers
+/// no relation and eats ONE_TOTAL (its page is picked by the rows' shape alone). Any other block is not drawn.
+fn shared_drawn(
+    plan: &crate::answer_plan::Plan,
+    shared: &[(usize, usize)],
+    recipes: &[Recipe],
+) -> Vec<(usize, usize, bool)> {
+    let lender = shared.first().map(|&(_, k)| k);
+    let by_shape = recipes
+        .iter()
+        .any(|r| r.blocks_only && r.relation.is_none() && r.eats.iter().any(|e| e == ONE_TOTAL));
+    (0..plan.blocks.len())
+        .filter_map(|b| match shared.iter().find(|(x, _)| *x == b) {
+            Some(&(_, k)) => Some((b, k, false)),
+            None => {
+                let asserts = matches!(plan.blocks[b].focus, crate::answer_plan::Focus::Total);
+                (asserts && by_shape).then_some((b, lender?, true))
+            }
+        })
+        .collect()
+}
+
+/// The companion a recipe reads beside the main (recipe_request): another table's (a by-month one, read under its own id)
+/// or the main's own sum inputs (under the main's id, next_flow composition_inputs).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Companion {
+    Other,
+    Own,
+}
+
+/// The companion `recipe` reads (Companion), by its eats: none when it eats neither.
+pub(crate) fn companion_of(recipe: &Recipe) -> Option<Companion> {
+    match (
+        recipe.eats.iter().any(|e| e == "monthly_companion"),
+        recipe.eats.iter().any(|e| e == COMPOSITION),
+    ) {
+        (true, _) => Some(Companion::Other),
+        (false, true) => Some(Companion::Own),
+        (false, false) => None,
+    }
+}
+
+/// The recipes a block of a many-block page tries by the relation it answers (`kept`, as leaf_request_of reads it for a page
+/// that is no total block): each that answers it, or may go without its condition when the table step kept it. Empty when
+/// `kept` is None or no recipe answers it (the page then tries every recipe, as with none kept).
+pub(crate) fn block_recipes(
+    catalogue: &dyn Catalogue,
+    kept: Option<Relation>,
+) -> Vec<&'static Recipe> {
+    let Some(kept) = kept.map(|r| format!("{r:?}")) else {
+        return Vec::new();
+    };
+    let tried = || recipes_tried(catalogue, (false, true)).filter(|r| for_block(r, false));
+    if !tried().any(|r| r.relation.as_deref() == Some(kept.as_str())) {
+        return Vec::new();
+    }
+    tried()
+        .filter(|r| {
+            r.relation.as_deref() == Some(kept.as_str())
+                || r.without
+                    .as_ref()
+                    .is_some_and(|w| w.relations.contains(&kept))
+        })
+        .collect()
+}
+
+/// What `recipe` reads from a block's own copy of a table and the copy lacks, known from its companions and the table's id
+/// before any page step: the companion recipe_request reads (Companion), and the registered pair official_flow reads unless
+/// the recipe may go without it. The words are the page step's own for the same miss. None when it lacks neither.
+fn lacks_up_front(recipe: &Recipe, block: &Prepared) -> Option<String> {
+    let held = |own: bool| {
+        block
+            .companions
+            .iter()
+            .any(|(id, _)| (*id == block.id) == own)
+    };
+    match companion_of(recipe) {
+        Some(Companion::Other) if !held(false) => {
+            return Some(format!(
+                "not this shape: main {} kept no companion",
+                block.id
+            ))
+        }
+        Some(Companion::Own) if !held(true) => {
+            return Some(format!(
+                "not this shape: main {} has no sum-input fetch",
+                block.id
+            ))
+        }
+        _ => {}
+    }
+    let pair = "official_flow";
+    let reads_pair = recipe.eats.iter().any(|e| e == pair)
+        && !recipe.without.as_ref().is_some_and(|w| w.condition == pair);
+    let id = block.id.strip_suffix("@2").unwrap_or(&block.id);
+    (reads_pair && next_params::flow_dims(id).is_none())
+        .then(|| format!("not this shape: main {} has no registered flow", block.id))
+}
+
+/// Why no recipe can draw a block of a shared table (pages_of), read before its page step: every recipe it tries by its
+/// relation (block_recipes) lacks what it reads (lacks_up_front), each named with its miss. None when one lacks nothing,
+/// or the block tries no recipe by its relation (its page step decides, as before).
+fn left_out_up_front(catalogue: &dyn Catalogue, block: &Prepared) -> Option<String> {
+    let tried = block_recipes(catalogue, block.relation);
+    let missed: Vec<String> = tried
+        .iter()
+        .map(|r| lacks_up_front(r, block).map(|why| format!("{}: {why}", r.name)))
+        .collect::<Option<_>>()?;
+    (!missed.is_empty()).then(|| format!("no recipe has the block's data: {}", missed.join("; ")))
+}
+
+/// A shared table's block (pages_of) takes what another block's copy of the same table holds and its recipes read: the
+/// by-month companions (another table's id) fetched once at the table step, and the sum inputs (the main's id) of a copy
+/// fetched with the same arguments (the same fetch, next_flow composition_inputs). Only files already fetched move; a copy
+/// that holds its own keeps it.
+fn routed(catalogue: &dyn Catalogue, mut block: Prepared, copies: &[&Prepared]) -> Prepared {
+    let reads: Vec<Companion> = block_recipes(catalogue, block.relation)
+        .iter()
+        .filter_map(|r| companion_of(r))
+        .collect();
+    for want in [Companion::Other, Companion::Own] {
+        let own = want == Companion::Own;
+        if !reads.contains(&want)
+            || block
+                .companions
+                .iter()
+                .any(|(id, _)| (*id == block.id) == own)
+        {
+            continue;
+        }
+        let taken: Vec<(String, String)> = copies
+            .iter()
+            .filter(|c| c.id == block.id && (!own || c.args == block.args))
+            .flat_map(|c| c.companions.iter())
+            .filter(|(id, _)| (*id == block.id) == own)
+            .fold(Vec::new(), |mut seen, c| {
+                if !seen.contains(c) {
+                    seen.push(c.clone());
+                }
+                seen
+            });
+        block.companions.extend(taken);
+    }
+    block
+}
+
+/// The block after a page's first block that says where the first block's whole goes (pages_of): `next` when the first block's
+/// table has its own sum-input fetch (a whole and its parts, next_flow composition_inputs) and `next` a table with a registered
+/// flow (next_params::flow_dims), their fetched rows holding the same places and the flow's rows the one year the sums are
+/// read at. The first block's page is then handed both tables, so a story over the parts may also tell where the whole goes
+/// (story_uses_input); the later block is still drawn as its own page. Read from the fetched files only: data shape alone, no
+/// table or picture named. None otherwise.
+fn flow_sibling<'a>(
+    run_dir: &Path,
+    catalogue: &dyn Catalogue,
+    first: &Prepared,
+    next: Option<&'a Prepared>,
+) -> Option<&'a Prepared> {
+    let next = next?;
+    let (_, sums) = first.companions.iter().find(|(id, _)| *id == first.id)?;
+    next_params::flow_dims(next.id.strip_suffix("@2").unwrap_or(&next.id))?;
+    let (sum_dims, sum_times) = dims_of(&fetched_rows(run_dir, catalogue, &first.id, sums).ok()?);
+    let (to_dims, to_times) =
+        dims_of(&fetched_rows(run_dir, catalogue, &next.id, &next.file).ok()?);
+    let places = sum_dims.get("geo").filter(|p| !p.is_empty())?;
+    (to_dims.get("geo") == Some(places)
+        && sum_times.len() == 1
+        && sum_times.iter().all(|t| to_times.contains(t)))
+    .then_some(next)
+}
+
+/// The blocks of a plan whose blocks share one table (pages_of), as their pages are built from the drawn ones (shared_drawn):
+/// each (label, its table) with whether it reads another block's fetch, its relation the plan's; a block that reads its own
+/// fetch takes what its recipes read that another copy of the table holds (routed), and one whose recipes then all lack what
+/// they read (left_out_up_front) is not among them but among the left out, as (block in the plan, table, why).
+type SharedBlocks = (
+    Vec<(String, Prepared)>,
+    Vec<bool>,
+    Vec<(usize, String, String)>,
+);
+
+fn shared_blocks_in(
+    plan: &crate::answer_plan::Plan,
+    planned: &crate::next_flow::Planned,
+    catalogue: &dyn Catalogue,
+    drawn: &[(usize, usize, bool)],
+    labels: &[String],
+) -> SharedBlocks {
+    let copies: Vec<&Prepared> = planned
+        .shared
+        .iter()
+        .filter_map(|&(_, k)| planned.prepared.get(k))
+        .collect();
+    let mut up_front = Vec::new();
+    let (blocks, lent) = drawn
+        .iter()
+        .filter_map(|&(b, k, borrowed)| {
+            let mut block = planned.prepared.get(k)?.clone();
+            let rel = plan.blocks.get(b)?.rel;
+            // a block reading another's fetch answers no relation: its recipe is picked by the rows' shape (ONE_TOTAL)
+            block.relation = crate::answer_plan::RECIPE_RELATIONS
+                .iter()
+                .find(|(r, _)| *r == rel && !borrowed)
+                .map(|(_, x)| *x);
+            // one whose recipes all lack what they read is left out here, before its page step asks anything
+            if !borrowed {
+                block = routed(catalogue, block, &copies);
+                if let Some(why) = left_out_up_front(catalogue, &block) {
+                    up_front.push((b, block.id.clone(), why));
+                    return None;
+                }
+            }
+            Some(((labels.get(b)?.clone(), block), borrowed))
+        })
+        .unzip::<_, _, Vec<_>, Vec<_>>();
+    (blocks, lent, up_front)
+}
+
 pub(crate) async fn pages_of(
     recorder: &mut Recorder<'_>,
     model: &mut (dyn Asker + '_),
@@ -5565,6 +8367,10 @@ pub(crate) async fn pages_of(
         .iter()
         .map(|(q, _)| q.clone())
         .collect();
+    // which of `blocks` reads another block's fetch (a total, below): it hands no flow sibling on
+    let mut lent: Vec<bool> = vec![false; blocks.len()];
+    // the shared table's blocks left out before their page step, as (block in the plan, table, why)
+    let mut up_front: Vec<(usize, String, String)> = Vec::new();
     if let (Some(plan), false) = (planned.plan.as_ref(), planned.shared.is_empty()) {
         labels = plan
             .blocks
@@ -5572,28 +8378,36 @@ pub(crate) async fn pages_of(
             .enumerate()
             .map(|(i, b)| format!("b{}:{:?}", i + 1, b.rel))
             .collect();
+        let drawn = shared_drawn(plan, &planned.shared, catalogue.recipes());
         for (i, label) in labels
             .iter()
             .enumerate()
-            .filter(|(i, _)| !planned.shared.iter().any(|(b, _)| b == i))
+            .filter(|(i, _)| !drawn.iter().any(|(b, _, _)| b == i))
         {
             recorder.program_event(BLOCK_LEFT_OUT_EVENT, json!({"block": i + 1, "table": null, "why": format!("no recipe draws the block {label}")}))?;
         }
-        blocks = planned
-            .shared
-            .iter()
-            .filter_map(|&(b, k)| {
-                let mut block = planned.prepared.get(k)?.clone();
-                let rel = plan.blocks.get(b)?.rel;
-                block.relation = crate::answer_plan::RECIPE_RELATIONS
-                    .iter()
-                    .find(|(r, _)| *r == rel)
-                    .map(|(_, x)| *x);
-                Some((labels[b].clone(), block))
-            })
-            .collect();
+        (blocks, lent, up_front) = shared_blocks_in(plan, planned, catalogue, &drawn, &labels);
+        for (b, table, why) in &up_front {
+            recorder.program_event(
+                BLOCK_LEFT_OUT_EVENT,
+                json!({"block": b + 1, "table": table, "why": why}),
+            )?;
+        }
+        // every drawn block left out so: the page is the shared table's one-block page, as when the last of them stops
+        if !up_front.is_empty() && blocks.is_empty() {
+            return page_from(
+                recorder,
+                model,
+                question,
+                &planned.prepared,
+                catalogue,
+                cancel,
+            )
+            .await;
+        }
     }
-    if blocks.len() < 2 {
+    // a block left out before its page step still counts as one of a many-block page: the one left is drawn as one
+    if blocks.len() < 2 && up_front.is_empty() {
         // a plan of many blocks that share one table (过线和时间, 由总到分) is drawn as its first block for now: the later
         // blocks' own fetches are not built yet, and each is kept as left out
         if let Some(plan) = planned.plan.as_ref().filter(|p| p.blocks.len() > 1) {
@@ -5624,14 +8438,20 @@ pub(crate) async fn pages_of(
     let (first, shown, leader) = loop {
         let before = manifested(recorder.run_dir());
         let name = block_quantity_name(planned.plan.as_ref(), &blocks[lead].0);
+        // the first block's tables: its own, and the next block's when that is where the first block's whole goes (flow_sibling);
+        // a block that reads another's fetch (lent) hands that on to the first block after it that reads its own
+        let next = blocks.get(lead + 1).map(|(_, t)| t).filter(|_| !lent[lead]);
+        let tables: Vec<Prepared> = std::iter::once(blocks[lead].1.clone())
+            .chain(flow_sibling(recorder.run_dir(), catalogue, &blocks[lead].1, next).cloned())
+            .collect();
         match page_of_block(
             recorder,
             model,
             question,
-            std::slice::from_ref(&blocks[lead].1),
+            &tables,
             catalogue,
             cancel,
-            (1, None, name.as_deref(), true),
+            (1, None, name.as_deref(), true, lent[lead]),
         )
         .await
         {
@@ -5664,6 +8484,12 @@ pub(crate) async fn pages_of(
         }
     };
     answers.push(first);
+    // the block a lent first block hands the flow sibling on to: the first after it that reads its own fetch
+    let sibling_at = if lent[lead] {
+        (lead + 1..blocks.len()).find(|&i| !lent[i])
+    } else {
+        None
+    };
     let mut pages = vec![shown];
     let mut drawn: Vec<&str> = vec![blocks[lead].0.as_str()];
     let mut drawn_tables: Vec<Prepared> = vec![blocks[lead].1.clone()];
@@ -5677,14 +8503,21 @@ pub(crate) async fn pages_of(
         let focus = leader.as_deref().filter(|_| asks_place);
         let before = manifested(recorder.run_dir());
         let name = block_quantity_name(planned.plan.as_ref(), label);
+        let next = blocks
+            .get(i + 1)
+            .map(|(_, t)| t)
+            .filter(|_| sibling_at == Some(i));
+        let tables: Vec<Prepared> = std::iter::once(table.clone())
+            .chain(flow_sibling(recorder.run_dir(), catalogue, table, next).cloned())
+            .collect();
         match page_of_block(
             recorder,
             model,
             question,
-            std::slice::from_ref(table),
+            &tables,
             catalogue,
             cancel,
-            (i + 1, focus, name.as_deref(), true),
+            (i + 1, focus, name.as_deref(), true, lent[i]),
         )
         .await
         {
@@ -5750,7 +8583,7 @@ pub(crate) async fn pages_of(
             &drawn_tables,
             catalogue,
             cancel,
-            (0, None, names.as_deref(), true),
+            (0, None, names.as_deref(), true, false),
         )
         .await
         {
@@ -5825,14 +8658,18 @@ fn one_place_name(fill: &Value) -> Option<&str> {
 }
 
 /// A block's label: the quantity's name in place of the registry frame's 各方 (各方的高低排名 -> 人口的高低排名), or before
-/// a frame that has none (整体的构成与份额 -> 能源来源与去向：整体的构成与份额); the name alone with no frame, or with a frame
-/// the name already says (来源与去向 in 能源来源与去向: no word twice, owner 11-16 08:4x item 3). `place`: the one place the
+/// a frame that has none ("trend over the years" -> "population: trend over the years"); the name alone with no frame, or with a frame
+/// the name already says ("sources and destinations" in "energy sources and destinations": no word twice, owner 11-16 08:4x item 3), or with a composition's
+/// frame (R1 f: a FRAMES_NAME_ALONE frame; the picture says it is a breakdown). `place`: the one place the
 /// block draws (its fill's only place name), put before the label unless the label names it already.
 fn block_kicker(name: &str, frame: &str, place: Option<&str>) -> String {
-    use crate::shape_registry::{FRAME_PARTIES, KICKER_JOIN};
+    use crate::shape_registry::{FRAMES, FRAMES_NAME_ALONE, FRAME_PARTIES, KICKER_JOIN};
+    let alone = FRAMES
+        .iter()
+        .any(|(r, v, words)| FRAMES_NAME_ALONE.contains(&(*r, *v)) && words[0] == frame.trim());
     let label = match frame.strip_prefix(FRAME_PARTIES) {
         Some(rest) => format!("{name}{rest}"),
-        None if frame.trim().is_empty() || name.contains(frame.trim()) => name.to_string(),
+        None if frame.trim().is_empty() || name.contains(frame.trim()) || alone => name.to_string(),
         None => format!("{name}{KICKER_JOIN}{frame}"),
     };
     match place
@@ -5882,7 +8719,7 @@ pub(crate) async fn page_from(
         prepared,
         catalogue,
         cancel,
-        (1, None, None, false),
+        (1, None, None, false, false),
     )
     .await?
     .0)
@@ -5899,7 +8736,7 @@ pub(crate) async fn page_of_block(
     prepared: &[Prepared],
     catalogue: &dyn Catalogue,
     cancel: &AtomicBool,
-    (block, focus, quantity, many): (usize, Option<&str>, Option<&str>, bool),
+    (block, focus, quantity, many, total): (usize, Option<&str>, Option<&str>, bool, bool),
 ) -> Result<(String, (String, f64, f64), Option<String>), Stop> {
     let page = charts(recorder, prepared, catalogue)?;
     let calls = std::sync::Mutex::new(Vec::new());
@@ -5913,18 +8750,40 @@ pub(crate) async fn page_of_block(
     // that names a change. A pick that stopped stops the run after the text step, as before.
     // block 0 is the page over the blocks (pages_of): only a recipe that eats blocks draws it; the recipes passed over
     // before the picked one go on the ring event with why (a stopped pick's why already names each)
-    let (picked, passed_over) = match leaf_request(
+    let (mut picked, passed_over) = match leaf_request_of(
         recorder.run_dir(),
         prepared,
         &drawn,
         catalogue,
         (question, ("", "", "")),
         (&calls, focus),
-        (block == 0, many),
+        (block == 0, many, total),
     ) {
         Ok((recipe, fill, passed)) => (Ok((recipe, fill)), passed),
         Err(stopped) => (Err(stopped), Vec::new()),
     };
+    // a question that asks a future year a target is set for was held, not let through, at the search step (owner 11-22
+    // 23:59): only a page that runs against that year's target answers it; any other page, or none, stops with the search
+    // step's own refusal
+    let this_year = chrono::Datelike::year(&chrono::Local::now());
+    let held = catalogue.scope_refused(question, this_year);
+    if let Err(stopped) = held_settled(held.as_ref(), picked.as_ref().ok().map(|(_, fill)| fill)) {
+        record_page_calls(recorder, catalogue, calls)?;
+        return Err(stopped);
+    }
+    // a page that runs against a target tells the findings the model picks of the program's (story_findings), before the
+    // text step words the page
+    if let Ok((recipe, fill)) = picked.as_mut() {
+        let told = story_told(recipe);
+        if let Err(stopped) =
+            story_findings(recorder, model, question, (fill, told), &calls, cancel).await
+        {
+            if recorder.resume_under_last_accepted() {
+                record_page_calls(recorder, catalogue, calls)?;
+            }
+            return Err(stopped);
+        }
+    }
     // the page over the blocks is extra: when no recipe can draw it, it stops here, before the text step asks the model
     // anything (review 11-16: a page left out must not cost a model call)
     if block == 0 {
@@ -6088,7 +8947,7 @@ pub(crate) async fn page_of_block(
                         Err(unwritten) => unwritten,
                     }
                 };
-            let gaps = leaf_gate_now(recorder.run_dir(), dir, prepared);
+            let gaps = leaf_gate_now(recorder.run_dir(), dir, &leaf.recipe.wants, prepared);
             recorder.program_event(
                 LEAF_GATE_EVENT,
                 json!({"by": RING_ACTOR, "recipe": dir, "published": published.html_ref,
@@ -6124,6 +8983,19 @@ pub(crate) async fn page_of_block(
                 notes.warning = Some(format!("{} short note(s) dropped and kept in the ledger, a third or fewer of their layer's", let_go.len()));
             }
             checks.extend(zeros_check(&leaf.zeros));
+            checks.extend(fallback_check(leaf.opening.as_ref()));
+            // what the page's opening was given, which the bake's measure of the page must find there
+            let given = match (&leaf.opening_drawn, leaf.strip.given) {
+                (Some(scene), _) => format!("picture:{scene}"),
+                (None, true) => crate::next_leaf::OPENING_STRIP.to_string(),
+                (None, false) => "none".to_string(),
+            };
+            checks.extend(layout_check(
+                leaf.intent.as_ref(),
+                published.layout_measured.as_ref(),
+                leaf.opening.is_some(),
+                &given,
+            ));
             let measured: Vec<Value> = checks
                 .iter()
                 .map(|c| json!({"name": c.name, "passed": c.passed, "warning": c.warning, "measured": c.measured}))
@@ -6131,7 +9003,8 @@ pub(crate) async fn page_of_block(
             recorder.program_event(
                 PAGE_CHECKS_EVENT,
                 json!({"by": RING_ACTOR, "recipe": dir, "published": published.html_ref,
-                    "html_sha256": read_sha256, "checks": measured}),
+                    "html_sha256": read_sha256, "checks": measured, "opening": leaf.opening.is_some(),
+                    "held_back": leaf.held, "intent": leaf.intent.is_some()}),
             )?;
             let failed: Vec<String> = checks
                 .iter()
@@ -6811,7 +9684,7 @@ pub fn ranking_page_spec(
         page.scopes
             .get(i)
             .and_then(Option::as_ref)
-            .map(|s| scope_segs(run_dir, s))
+            .map(|s| scope_segs(run_dir, s, catalogue))
             .transpose()
     };
     let kicker = scope(0)?.map_or_else(|| vec![Seg::Text(measure_name.clone())], |s| s.words);
@@ -6853,6 +9726,549 @@ pub fn ranking_page_spec(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Rows of a table for one_total's tests: each (dims, time, value) a series row.
+    type TotalRow<'a> = (&'a [(&'a str, &'a str)], &'a str, &'a str);
+    fn total_rows(table: &str, rows: &[TotalRow]) -> Vec<Value> {
+        rows.iter()
+            .enumerate()
+            .map(|(i, (dims, t, v))| {
+                let dims: Map<String, Value> =
+                    dims.iter().map(|(d, c)| (d.to_string(), json!(c))).collect();
+                json!({"src": format!("series:{table}/{i}:{t}:OBS_VALUE"), "table": table, "dims": dims, "time": t, "value": v})
+            })
+            .collect()
+    }
+
+    /// A Magnitude block's total: the table's own total row (a whole code the file holds beside its parts, q2's siec TOTAL
+    /// of one place at one year: one period, a single number), or the sum of the fetched parts (q3's member countries at
+    /// siec TOTAL over the years: one total per year); a lone series with no total code, two dimensions with no whole, or
+    /// an aggregate beside its countries with no whole named have no fact source and are not this shape.
+    #[test]
+    fn one_total_reads_a_whole_row_or_the_sum_of_the_parts() {
+        let eats = ["one_unit", "one_total"].map(String::from);
+        let fixed = [
+            ("freq", "A"),
+            ("nrg_bal", "NRGSUP"),
+            ("unit", "KTOE"),
+            ("geo", "DE"),
+        ];
+        let with = |siec: &'static str| -> Vec<(&'static str, &'static str)> {
+            let mut d = fixed.to_vec();
+            d.push(("siec", siec));
+            d
+        };
+        let (t, g, r) = (with("TOTAL"), with("G3000"), with("RA000"));
+        let main = total_rows(
+            "nrg_bal_c",
+            &[
+                (&t[..], "2024", "242424"),
+                (&g[..], "2024", "60000"),
+                (&r[..], "2024", "50000"),
+            ],
+        );
+        let shape = shape_of(&eats, &[("nrg_bal_c", &main[..])], &Hubs).unwrap();
+        let total = shape.total.expect("a total");
+        assert_eq!(
+            (total.filter, total.periods),
+            (
+                BTreeMap::from([("siec".to_string(), vec!["TOTAL".to_string()])]),
+                vec!["2024".to_string()]
+            ),
+            "the whole code's own row, at its one period"
+        );
+        let member = |geo: &'static str| -> Vec<(&'static str, &'static str)> {
+            vec![
+                ("freq", "A"),
+                ("siec", "TOTAL"),
+                ("unit", "GWH"),
+                ("geo", geo),
+            ]
+        };
+        let (de, fr, it) = (member("DE"), member("FR"), member("IT"));
+        let mut parts = Vec::new();
+        for y in ["2015", "2016", "2017"] {
+            parts.push((&de[..], y, "10"));
+            parts.push((&fr[..], y, "20"));
+            // IT has no number in 2016: that year is summed short, so it is no period of the total
+            parts.push((&it[..], y, if y == "2016" { ":" } else { "30" }));
+        }
+        let main = total_rows("nrg_bal_peh", &parts);
+        let shape = shape_of(&eats, &[("nrg_bal_peh", &main[..])], &Hubs).unwrap();
+        let total = shape.total.expect("a sum of the parts");
+        assert_eq!(
+            total.filter,
+            BTreeMap::from([(
+                "geo".to_string(),
+                vec!["DE".to_string(), "FR".to_string(), "IT".to_string()]
+            )])
+        );
+        assert_eq!(total.periods, vec!["2015".to_string(), "2017".to_string()]);
+        // the same parts in a unit that does not add up (a chain-linked level): no sum, so no total (unit_sum_refused)
+        let level = |geo: &'static str| -> Vec<(&'static str, &'static str)> {
+            vec![
+                ("freq", "A"),
+                ("siec", "TOTAL"),
+                ("unit", "PYP_MEUR"),
+                ("geo", geo),
+            ]
+        };
+        let (de, fr) = (level("DE"), level("FR"));
+        let main = total_rows(
+            "nrg_bal_peh",
+            &[(&de[..], "2024", "10"), (&fr[..], "2024", "20")],
+        );
+        let e = shape_of(&eats, &[("nrg_bal_peh", &main[..])], &Hubs).unwrap_err();
+        assert!(e.contains("does not add up"), "{e}");
+        // no fact source
+        let lone = total_rows(
+            "t",
+            &[(
+                &[("freq", "A"), ("unit", "PC"), ("geo", "DE")][..],
+                "2024",
+                "5",
+            )],
+        );
+        let e = shape_of(&eats, &[("t", &lone[..])], &Hubs).unwrap_err();
+        assert!(e.contains("no total code"), "{e}");
+        let cross = total_rows(
+            "t",
+            &[
+                (
+                    &[
+                        ("freq", "A"),
+                        ("unit", "PC"),
+                        ("geo", "DE"),
+                        ("partner", "SE"),
+                    ][..],
+                    "2024",
+                    "1",
+                ),
+                (
+                    &[
+                        ("freq", "A"),
+                        ("unit", "PC"),
+                        ("geo", "FR"),
+                        ("partner", "NO"),
+                    ][..],
+                    "2024",
+                    "2",
+                ),
+            ],
+        );
+        let e = shape_of(&eats, &[("t", &cross[..])], &Hubs).unwrap_err();
+        assert!(e.contains("no one total"), "{e}");
+        let aggregate = total_rows(
+            "t",
+            &[
+                (
+                    &[("freq", "A"), ("unit", "PC"), ("geo", "DE")][..],
+                    "2024",
+                    "1",
+                ),
+                (
+                    &[("freq", "A"), ("unit", "PC"), ("geo", "EA20")][..],
+                    "2024",
+                    "2",
+                ),
+            ],
+        );
+        let e = shape_of(&eats, &[("t", &aggregate[..])], &Hubs).unwrap_err();
+        assert!(e.contains("neither countries nor registered parts"), "{e}");
+    }
+
+    /// A main that varies on nothing is a total only through a registered total code, and its filter names that code's
+    /// dimension (never empty: held_decimals, rows_of_code and the value fact read a dimension's codes): siec TOTAL of one
+    /// place over two years, or sex T (a total of that dimension only), or both. A lone series whose codes are no total of
+    /// their dimension (sex F; T of age, which registers no T) still has no whole; a year with no number is no period, and
+    /// none with a number refuses.
+    #[test]
+    fn one_total_of_a_lone_total_series_names_its_total_code() {
+        let eats = ["one_unit", "one_total"].map(String::from);
+        fn years(dims: &[(&str, &str)], at: &[(&str, &str)]) -> Vec<Value> {
+            let rows: Vec<TotalRow> = at.iter().map(|(t, v)| (dims, *t, *v)).collect();
+            total_rows("t", &rows)
+        }
+        fn filter(pairs: &[(&str, &str)]) -> BTreeMap<String, Vec<String>> {
+            pairs
+                .iter()
+                .map(|(d, c)| (d.to_string(), vec![c.to_string()]))
+                .collect()
+        }
+        let siec: &[(&str, &str)] = &[
+            ("freq", "A"),
+            ("nrg_bal", "NRGSUP"),
+            ("unit", "KTOE"),
+            ("geo", "DE"),
+            ("siec", "TOTAL"),
+        ];
+        let main = years(siec, &[("2023", "240000"), ("2024", "242424")]);
+        let shape = shape_of(&eats, &[("t", &main[..])], &Hubs).unwrap();
+        assert_eq!(shape.year, "2024", "the total's latest period");
+        let total = shape.total.expect("a lone total");
+        assert_eq!(
+            (total.filter, total.periods),
+            (
+                filter(&[("siec", "TOTAL")]),
+                vec!["2023".to_string(), "2024".to_string()]
+            )
+        );
+        let sex: &[(&str, &str)] = &[
+            ("freq", "A"),
+            ("unit", "PC"),
+            ("geo", "DE"),
+            ("age", "Y15-64"),
+            ("sex", "T"),
+        ];
+        let main = years(sex, &[("2024", "5.5")]);
+        let total = shape_of(&eats, &[("t", &main[..])], &Hubs)
+            .unwrap()
+            .total
+            .expect("a lone total of sex");
+        assert_eq!(total.filter, filter(&[("sex", "T")]));
+        let both: &[(&str, &str)] = &[
+            ("freq", "A"),
+            ("unit", "PC"),
+            ("geo", "DE"),
+            ("siec", "TOTAL"),
+            ("sex", "T"),
+        ];
+        let main = years(both, &[("2024", "7")]);
+        let total = shape_of(&eats, &[("t", &main[..])], &Hubs)
+            .unwrap()
+            .total
+            .expect("a lone total of two dimensions");
+        assert_eq!(total.filter, filter(&[("sex", "T"), ("siec", "TOTAL")]));
+        // no total of its dimension: sex F, and T of age (a total code of sex only)
+        let lones: [&[(&str, &str)]; 2] = [
+            &[("freq", "A"), ("unit", "PC"), ("geo", "DE"), ("sex", "F")],
+            &[("freq", "A"), ("unit", "PC"), ("geo", "DE"), ("age", "T")],
+        ];
+        for lone in lones {
+            let main = years(lone, &[("2024", "5")]);
+            let e = shape_of(&eats, &[("t", &main[..])], &Hubs).unwrap_err();
+            assert!(e.contains("one series with no total code"), "{e}");
+        }
+        // a year with no number is no period of the total; none with a number refuses
+        let main = years(siec, &[("2023", ":"), ("2024", "242424")]);
+        let total = shape_of(&eats, &[("t", &main[..])], &Hubs)
+            .unwrap()
+            .total
+            .expect("a lone total at one year");
+        assert_eq!(
+            (total.filter, total.periods),
+            (filter(&[("siec", "TOTAL")]), vec!["2024".to_string()])
+        );
+        let main = years(siec, &[("2023", ":"), ("2024", ":")]);
+        let e = shape_of(&eats, &[("t", &main[..])], &Hubs).unwrap_err();
+        assert!(e.contains("no period at which every row"), "{e}");
+    }
+
+    /// A plan whose blocks share one quantity (total to parts): the block whose sentence asserts the total, which nothing was fetched
+    /// for, reads the first drawn block's fetch (no fetch of its own) once a blocks-only recipe that answers no relation eats
+    /// one_total, in plan order before the parts' and flow's blocks; with none registered, it is left out as before.
+    /// A page that is no total block (a one-table page, a block with its own fetch, a block_tables page whose table step kept
+    /// no relation) never tries the relation-less total recipe; a total block tries only it.
+    #[test]
+    fn only_a_total_block_tries_the_recipe_picked_by_its_shape() {
+        let all = Hubs.recipes();
+        let shaped: Vec<&str> = all
+            .iter()
+            .filter(|r| for_block(r, true))
+            .map(|r| r.name.as_str())
+            .collect();
+        assert_eq!(shaped, vec!["total_columns"]);
+        assert!(all
+            .iter()
+            .filter(|r| for_block(r, false))
+            .all(|r| r.relation.is_some() && !r.eats.iter().any(|e| e == ONE_TOTAL)));
+        assert_eq!(
+            all.iter().filter(|r| for_block(r, false)).count(),
+            all.len() - 1
+        );
+    }
+
+    #[test]
+    fn a_total_block_reads_the_parts_block_s_fetch() {
+        use crate::answer_plan::{Block, Focus, Plan, Rel};
+        let block = |rel: Rel, focus: Focus| Block {
+            rel,
+            focus,
+            places: Vec::new(),
+            place_words: Vec::new(),
+            years: None,
+            quantity: vec![("energy_balance".to_string(), String::new())],
+            sentence: String::new(),
+        };
+        let plan = Plan {
+            blocks: vec![
+                block(Rel::Magnitude, Focus::Total),
+                block(Rel::Composition, Focus::LargestPart),
+                block(Rel::Flow, Focus::LargestFlow),
+            ],
+            partial: false,
+        };
+        let shared = [(1, 0), (2, 1)];
+        let by_shape = Hubs
+            .recipes()
+            .iter()
+            .find(|r| r.eats.iter().any(|e| e == ONE_TOTAL))
+            .expect("a recipe eats one_total")
+            .clone();
+        assert!(by_shape.blocks_only && by_shape.relation.is_none());
+        assert_eq!(
+            shared_drawn(&plan, &shared, std::slice::from_ref(&by_shape)),
+            vec![(0, 0, true), (1, 0, false), (2, 1, false)],
+            "the total reads the parts' fetch, first"
+        );
+        let none: Vec<Recipe> = Hubs
+            .recipes()
+            .iter()
+            .filter(|r| !r.eats.iter().any(|e| e == ONE_TOTAL))
+            .cloned()
+            .collect();
+        assert_eq!(
+            shared_drawn(&plan, &shared, &none),
+            vec![(1, 0, false), (2, 1, false)],
+            "no recipe draws a total by its shape: left out"
+        );
+        let mut related = by_shape.clone();
+        related.relation = Some("Composition".into());
+        assert_eq!(
+            shared_drawn(&plan, &shared, std::slice::from_ref(&related)),
+            vec![(1, 0, false), (2, 1, false)],
+            "only a recipe that answers no relation is picked by the shape alone"
+        );
+        let mut not_total = plan.clone();
+        not_total.blocks[0].focus = Focus::Max;
+        assert_eq!(
+            shared_drawn(&not_total, &shared, std::slice::from_ref(&by_shape)),
+            vec![(1, 0, false), (2, 1, false)],
+            "a block that asserts no total is not drawn from another's fetch"
+        );
+        assert_eq!(
+            shared_drawn(&plan, &[], std::slice::from_ref(&by_shape)),
+            Vec::new(),
+            "no lender, nothing drawn"
+        );
+    }
+
+    /// A plan of three blocks on one table (q6 12-01: Magnitude, Composition, Flow on migr_asyappctza), each drawn block its
+    /// own copy of the table, and the copy the table step fetched first: it alone holds the table step's kept relation and
+    /// companions (next_flow prepare_planned).
+    fn one_table_plan(
+        id: &str,
+        first: Vec<(String, String)>,
+        later_args: Value,
+    ) -> (crate::answer_plan::Plan, crate::next_flow::Planned) {
+        use crate::answer_plan::{Block, Focus, Plan, Rel};
+        let block = |rel: Rel, focus: Focus| Block {
+            rel,
+            focus,
+            places: Vec::new(),
+            place_words: Vec::new(),
+            years: None,
+            quantity: vec![("asylum".to_string(), String::new())],
+            sentence: String::new(),
+        };
+        let plan = Plan {
+            blocks: vec![
+                block(Rel::Magnitude, Focus::Max),
+                block(Rel::Composition, Focus::LargestPart),
+                block(Rel::Flow, Focus::LargestFlow),
+            ],
+            partial: false,
+        };
+        let copy = |args: Value, companions: Vec<(String, String)>| Prepared {
+            id: id.into(),
+            title: String::new(),
+            file: "data/main.csv".into(),
+            args: args.as_object().unwrap().clone(),
+            sheet: "0123456789abcdef".into(),
+            claims: Vec::new(),
+            places_zh: Vec::new(),
+            companions,
+            chain: Vec::new(),
+            wanted: None,
+            asked: json!([]),
+            relation: None,
+        };
+        let args = json!({"dataset": id, "years": {"start": 2025, "end": 2025}});
+        let planned = crate::next_flow::Planned {
+            prepared: vec![copy(args, first), copy(later_args, Vec::new())],
+            plan: Some(plan.clone()),
+            block_tables: Vec::new(),
+            shared: vec![(1, 0), (2, 1)],
+        };
+        (plan, planned)
+    }
+
+    fn labels_of(plan: &crate::answer_plan::Plan) -> Vec<String> {
+        plan.blocks
+            .iter()
+            .enumerate()
+            .map(|(i, b)| format!("b{}:{:?}", i + 1, b.rel))
+            .collect()
+    }
+
+    /// q6 (12-01, Sonnet and Opus): the by-month companion the table step kept sits on the first copy, the Composition
+    /// block's, and the Flow block's copy held none, so every recipe of its relation stopped at "kept no companion" after
+    /// its page step (leaf-shape). The Flow block's page input now holds that companion; the Composition block, whose copy
+    /// has no sum-input fetch (its breakdown has no registered groups), is left out before any page step, with that reason.
+    #[test]
+    fn a_shared_table_s_flow_block_takes_the_by_month_companion_another_copy_holds() {
+        let monthly = (
+            "migr_asyappctzm".to_string(),
+            "data/monthly.csv".to_string(),
+        );
+        let (plan, planned) = one_table_plan(
+            "migr_asyappctza",
+            vec![monthly.clone()],
+            json!({"dataset": "migr_asyappctza", "years": {"start": 2025, "end": 2025}}),
+        );
+        let drawn = shared_drawn(&plan, &planned.shared, Hubs.recipes());
+        assert_eq!(
+            drawn,
+            vec![(1, 0, false), (2, 1, false)],
+            "Magnitude is drawn by none"
+        );
+        let (blocks, lent, up_front) =
+            shared_blocks_in(&plan, &planned, &Hubs, &drawn, &labels_of(&plan));
+        let labels: Vec<&str> = blocks.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(labels, vec!["b3:Flow"]);
+        assert_eq!(lent, vec![false]);
+        let flow = &blocks[0].1;
+        assert_eq!(flow.relation, Some(Relation::Flow));
+        assert_eq!(
+            flow.companions,
+            vec![monthly],
+            "the Flow block's page reads the by-month companion"
+        );
+        assert_eq!(up_front.len(), 1, "{up_front:?}");
+        let (b, table, why) = &up_front[0];
+        assert_eq!((*b, table.as_str()), (1, "migr_asyappctza"));
+        for name in ["composition_story", "composition_steps", "composition"] {
+            assert!(
+                why.contains(&format!(
+                    "{name}: not this shape: main migr_asyappctza has no sum-input fetch"
+                )),
+                "{why}"
+            );
+        }
+        // the Composition block's copy keeps what it held: the by-month companion moves by copy, not away from it
+        assert_eq!(planned.prepared[0].companions.len(), 1);
+    }
+
+    /// q3 (12-01, Opus): the Flow block's table has no by-month companion fetched by any copy and no registered flow, so
+    /// every recipe of its relation lacks what it reads: it is left out before its page step, each recipe named with the
+    /// page step's own words for its miss. The Composition block keeps its sum inputs and is drawn.
+    #[test]
+    fn a_shared_table_s_flow_block_with_no_companion_and_no_registered_flow_is_left_out_up_front() {
+        assert!(next_params::flow_dims("nrg_bal_peh").is_none());
+        let sums = ("nrg_bal_peh".to_string(), "data/sums.csv".to_string());
+        let (plan, planned) = one_table_plan(
+            "nrg_bal_peh",
+            vec![sums.clone()],
+            json!({"dataset": "nrg_bal_peh", "years": {"start": 2025, "end": 2025}}),
+        );
+        let drawn = shared_drawn(&plan, &planned.shared, Hubs.recipes());
+        let (blocks, lent, up_front) =
+            shared_blocks_in(&plan, &planned, &Hubs, &drawn, &labels_of(&plan));
+        let labels: Vec<&str> = blocks.iter().map(|(l, _)| l.as_str()).collect();
+        assert_eq!(labels, vec!["b2:Composition"]);
+        assert_eq!(lent, vec![false]);
+        assert_eq!(
+            blocks[0].1.companions,
+            vec![sums.clone()],
+            "the Composition block keeps its sum inputs"
+        );
+        assert_eq!(up_front.len(), 1, "{up_front:?}");
+        let (b, table, why) = &up_front[0];
+        assert_eq!((*b, table.as_str()), (2, "nrg_bal_peh"));
+        for (name, miss) in [
+            ("scmp", "kept no companion"),
+            ("ring", "kept no companion"),
+            ("flow", "has no registered flow"),
+        ] {
+            assert!(
+                why.contains(&format!("{name}: not this shape: main nrg_bal_peh {miss}")),
+                "{why}"
+            );
+        }
+        assert!(left_out_up_front(&Hubs, &blocks[0].1).is_none());
+        // the Flow block takes no sum inputs: no recipe of its relation reads them
+        let flow = routed(
+            &Hubs,
+            Prepared {
+                relation: Some(Relation::Flow),
+                ..planned.prepared[1].clone()
+            },
+            &planned.prepared.iter().collect::<Vec<_>>(),
+        );
+        assert!(flow.companions.is_empty(), "{:?}", flow.companions);
+    }
+
+    /// A Composition block keeps its own sum inputs and the table's is fetched once (q3 12-01 fetched the same sum-input
+    /// file twice, once for the Flow block's copy): only the main and a later copy whose block's recipes read sum inputs ask
+    /// for them, and a later copy fetched with the main's arguments takes the main's instead of a second identical fetch; one
+    /// fetched with other arguments asks its own and takes none of another's.
+    #[test]
+    fn a_shared_table_s_sum_inputs_are_fetched_once_and_the_composition_block_keeps_them() {
+        use crate::answer_plan::Rel;
+        let same = json!({"dataset": "nrg_bal_peh", "years": {"start": 2025, "end": 2025}});
+        let sums = ("nrg_bal_peh".to_string(), "data/sums.csv".to_string());
+        let (_, q3) = one_table_plan("nrg_bal_peh", vec![sums.clone()], same.clone());
+        let rels = [(1, Rel::Composition), (2, Rel::Flow)];
+        assert_eq!(
+            crate::next_flow::sums_fetched(&q3.prepared, &q3.shared, &rels, &Hubs),
+            vec![0],
+            "the Flow block's copy asks no sum inputs"
+        );
+        let both = [(1, Rel::Composition), (2, Rel::Composition)];
+        assert_eq!(
+            crate::next_flow::sums_fetched(&q3.prepared, &q3.shared, &both, &Hubs),
+            vec![0],
+            "a copy fetched as the main was is not fetched again"
+        );
+        let copies: Vec<&Prepared> = q3.prepared.iter().collect();
+        let later = Prepared {
+            relation: Some(Relation::Composition),
+            ..q3.prepared[1].clone()
+        };
+        assert_eq!(
+            routed(&Hubs, later.clone(), &copies).companions,
+            vec![sums.clone()],
+            "it takes the main's sum inputs"
+        );
+        let other = json!({"dataset": "nrg_bal_peh", "years": {"start": 2024, "end": 2024}});
+        let (_, apart) = one_table_plan("nrg_bal_peh", vec![sums.clone()], other);
+        assert_eq!(
+            crate::next_flow::sums_fetched(&apart.prepared, &apart.shared, &both, &Hubs),
+            vec![0, 1],
+            "a copy fetched with other arguments asks its own"
+        );
+        let copies: Vec<&Prepared> = apart.prepared.iter().collect();
+        assert!(
+            routed(
+                &Hubs,
+                Prepared {
+                    relation: Some(Relation::Composition),
+                    ..apart.prepared[1].clone()
+                },
+                &copies
+            )
+            .companions
+            .is_empty(),
+            "another fetch's sum inputs are not its own"
+        );
+        // a copy holding its own keeps it, nothing added
+        let own = ("nrg_bal_peh".to_string(), "data/own.csv".to_string());
+        let held = Prepared {
+            companions: vec![own.clone()],
+            ..later
+        };
+        assert_eq!(routed(&Hubs, held, &copies).companions, vec![own]);
+    }
     use crate::shape_registry::{Finding, DEK_FINDINGS, HEADLINES};
 
     /// What `published` and `group_published` read back: the page, its request's ledger, refs, spec, rows and facts.
@@ -6943,9 +10359,10 @@ mod tests {
             block_kicker("人均GDP", frame(Relation::Ranking), None),
             "人均GDP的高低排名"
         );
+        // a composition's block is named by its quantity alone (R1 f)
         assert_eq!(
-            block_kicker("能源来源与去向", frame(Relation::Composition), None),
-            "能源来源与去向：整体的构成与份额"
+            block_kicker("发电结构", frame(Relation::Composition), None),
+            "发电结构"
         );
         assert_eq!(block_kicker("人口", "", None), "人口");
         // a frame the name already says is not said twice, and the one place a block draws is named (owner 11-16 08:4x item 3)
@@ -6955,7 +10372,7 @@ mod tests {
         );
         assert_eq!(
             block_kicker("能源来源与去向", frame(Relation::Composition), Some("德国")),
-            "德国能源来源与去向：整体的构成与份额"
+            "德国能源来源与去向"
         );
         assert_eq!(block_kicker("德国人口", "", Some("德国")), "德国人口");
         // the one place among a flow's labels (its fuels and sectors are no place); two places, none
@@ -7646,7 +11063,8 @@ mod tests {
     }
 
     /// The rewording refused in both rounds: the field that passes alone keeps the model's wording, the one with a typed
-    /// number goes back to its draft, and every number left on the page is a placeholder over the rows or an allowed time.
+    /// number goes back to its draft, and every number left on the page is a placeholder over the rows or an allowed time. The kept
+    /// title has no colon: a colon label over this frame's dek, which prints no fact, goes back to its draft too (colon_label).
     #[tokio::test]
     async fn a_refused_rewording_keeps_the_fields_that_pass_and_drafts_the_rest() {
         let _command = crate::group_guard::command_for_test("investigate");
@@ -7668,7 +11086,7 @@ mod tests {
         }];
         let numbers = vec!["2025".to_string()];
         let drafts = next_page::draft(&claims, &charts, numbers);
-        let refused = json!({"step": "text", "text": {"1": "欧盟各国可再生能源占比：北欧领先", "3": "27国由高到低"}, "names": {}});
+        let refused = json!({"step": "text", "text": {"1": "欧盟各国可再生能源占比北欧领先", "3": "27国由高到低"}, "names": {}});
         let mut model = ScriptedAsker(
             vec![
                 call("s1", json!({"step": "search", "query": "renewable share"})),
@@ -7696,7 +11114,7 @@ mod tests {
         .await
         .unwrap();
         drop(recorder);
-        assert_eq!(page[&Target::PageTitle], "欧盟各国可再生能源占比：北欧领先");
+        assert_eq!(page[&Target::PageTitle], "欧盟各国可再生能源占比北欧领先");
         let heading = &drafts
             .fields
             .iter()
@@ -7910,6 +11328,7 @@ mod tests {
         .with_scopes(&[Some(Scope {
             text: "在人口最多的7个经济体中".into(),
             record: "data/origins/c.json".into(),
+            table: "t".into(),
         })]);
         assert!(drafts.has_scope);
         let mut replies = vec![call("s1", json!({"step": "search", "query": "gdp growth"}))];
@@ -8034,6 +11453,7 @@ mod tests {
             places_drawn: None,
             members: Vec::new(),
             unasked: Vec::new(),
+            terms: Vec::new(),
         }
     }
 
@@ -8190,6 +11610,8 @@ mod tests {
                     claims: details["claims"].as_array().cloned().unwrap_or_default(),
                     places_zh: Vec::new(),
                     companions: Vec::new(),
+                    chain: Vec::new(),
+                    wanted: None,
                     asked: json!([]),
                     relation: None,
                 };
@@ -8766,10 +12188,10 @@ mod tests {
         }
     }
 
-    /// P6 step 8: the q1 column page's tree holds the circles' extent the visual group declares, the one their leaf data and
-    /// the notes' hold (rule extent over the page input in both, next_tree_gen with_values), and the flow hands in none: an
-    /// extent set on the page input changes nothing, a moved map point moves the tree's extent (and it is no longer the
-    /// leaf's). The column recipe has had no map since v5 item 2 (11-13); the rule is the change recipe's circles' still, so
+    /// P6 step 8: the q1 column page's tree holds the circles' extent the visual group declares, the one their leaf data
+    /// holds (rule extent over the page input, next_tree_gen with_values; the notes name none since 11-22, at the bars), and
+    /// the flow hands in none: an extent set on the page input changes nothing, a moved map point moves the tree's extent
+    /// (and it is no longer the leaf's). The column recipe has had no map since v5 item 2 (11-13); the rule is the change recipe's circles' still, so
     /// the q1 page is laid out here with the circles it had (the bindings and the recipe's layers as before).
     #[test]
     fn the_trees_extent_is_the_leaf_data_s_and_the_flow_hands_in_none() {
@@ -8786,7 +12208,7 @@ mod tests {
                 "leader_notes".into(),
             ],
             external: vec!["bars".into(), "bubbles".into(), "leader_notes".into()],
-            points: vec!["bubbles".into(), "leader_notes".into()],
+            points: vec!["bubbles".into()],
             ..recipe_like(column)
         };
         let (_, fill, _) = q1_fills_as(&overlay, with_map);
@@ -8809,7 +12231,8 @@ mod tests {
         let leaves = &fill["knobs"]["spec"]["hero"]["leaves"];
         let leaf = leaves["bubbles"]["ext"].clone();
         assert_eq!(leaf.as_array().map(Vec::len), Some(4));
-        assert_eq!(leaves["leader_notes"]["ext"], leaf);
+        // the notes stand at the bars (11-22): they name no extent of their own
+        assert!(leaves["leader_notes"].get("ext").is_none());
         assert_eq!(tree_ext(&page_in), vec![leaf.clone()]);
         let mut handed = page_in.clone();
         handed["page"] = json!({"ext": [0.0, 0.0, 1.0, 1.0]});
@@ -9335,6 +12758,71 @@ mod tests {
         }
     }
 
+    /// A hub page totals its origins and prints each as a share of that total, so over a unit the unit table marks not
+    /// additive (a chain-linked level, owner decision 11-25) its shape is refused, the refusal naming what a page over that
+    /// unit may do, with an example; the same rows in an amount that adds up read as before.
+    #[test]
+    fn a_hub_page_over_a_unit_that_does_not_add_up_is_refused_with_what_it_may_do() {
+        let partners: &[&str] = &["RU", "NO", "US", "DE", "TOTAL", "AFR_OTH"];
+        let tables = |unit: &str| {
+            let fixed = [("siec", "G3000"), ("unit", unit), ("geo", "EU27_2020")];
+            (
+                ring_rows("imp", &fixed, ("partner", partners), &["2021", "2024"]),
+                ring_rows(
+                    "impm",
+                    &fixed,
+                    ("partner", &["RU", "NO"]),
+                    &["2024-01", "2024-02"],
+                ),
+            )
+        };
+        let (main, monthly) = tables("MIO_M3");
+        assert!(ring_shape(&[("imp", &main), ("impm", &monthly)], &Hubs).is_ok());
+        for unit in ["CLV10_MEUR", "CLV20_EUR_HAB", "PYP_MEUR"] {
+            let (main, monthly) = tables(unit);
+            let why = ring_shape(&[("imp", &main), ("impm", &monthly)], &Hubs).unwrap_err();
+            assert_eq!(
+                Some(why.clone()),
+                unit_sum_refused(unit).map(|w| format!("not this shape: {w}"))
+            );
+            assert!(
+                why.contains("the last value, a difference, a ratio or a rank")
+                    && why.contains("e.g."),
+                "{why}"
+            );
+        }
+        // a rate or an index the table marks not additive (pct_family, pct_change, index_base) is no level: a hub page over
+        // it is not refused for its sum, as before
+        for unit in ["PC_GDP", "PCH_M1_SA"] {
+            let (main, monthly) = tables(unit);
+            let got = ring_shape(&[("imp", &main), ("impm", &monthly)], &Hubs);
+            assert!(
+                !matches!(&got, Err(e) if e.contains("does not add up")),
+                "{unit}: {:?}",
+                got.err()
+            );
+        }
+        // the unit table's own word decides: an amount that adds up, a not-additive rate or index, or a code it has no row
+        // for, is not refused here; a not-additive level (amount, amount_own_currency, per_capita) is
+        assert_eq!(
+            [
+                "MIO_M3",
+                "PER",
+                "GWH",
+                "NO_SUCH_UNIT",
+                "PC_GDP",
+                "PCH_M1_SA",
+                "CLV_I20",
+                "PD10_EUR"
+            ]
+            .map(unit_sum_refused),
+            [None, None, None, None, None, None, None, None]
+        );
+        for unit in ["CLV10_MEUR", "CLV10_MNAC", "CLV20_EUR_HAB", "PYP_MEUR"] {
+            assert!(unit_sum_refused(unit).is_some(), "{unit}");
+        }
+    }
+
     /// The ring page's fill on Hubs rows: its rows (no total or aggregate row), facts, unit format, share words, top list
     /// and window; the visual group's LeafFill computes it into one ring layer per name; a unit with no short form refuses.
     #[test]
@@ -9569,6 +13057,66 @@ mod tests {
         );
     }
 
+    /// A composition story names the codes its main holds a dimension at, but the parts' and the places', when the name table names
+    /// them (parts.held_named and each one's name row in the knobs: q2's nrg_bal NRGSUP); a code it names none is left out. Not
+    /// compiled when written (11-27, no build token): run before merging.
+    #[test]
+    fn a_composition_story_names_the_main_s_held_codes_the_name_table_names() {
+        let filter =
+            json!({"freq": "A", "nrg_bal": "NRGSUP", "siec": "TOTAL", "unit": "KTOE", "geo": "DE"});
+        let asked = || json!({"main": {"filter": filter.clone()}, "parts": {"dim": "siec"}});
+        let (mut input, mut knobs) = (asked(), json!({}));
+        story_held_names(&mut input, &mut knobs, &["siec", "geo"], &Hubs);
+        assert_eq!(
+            input["parts"]["held_named"],
+            json!({"freq": "A", "nrg_bal": "NRGSUP", "unit": "KTOE"})
+        );
+        assert_eq!(
+            knobs["named"][format!("{LABEL_SRC}zh_names:nrg_bal:NRGSUP")],
+            json!("名NRGSUP")
+        );
+        assert!(knobs["named"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .all(|k| !k.contains(":siec:") && !k.contains(":geo:")));
+        // a table that names none of them (NoAggregateNames names two-letter codes only): nothing held, no name row
+        let (mut input, mut knobs) = (asked(), json!({}));
+        story_held_names(&mut input, &mut knobs, &["siec", "geo"], &NoAggregateNames);
+        assert_eq!(input["parts"]["held_named"], json!({}));
+        assert!(knobs.get("named").is_none());
+    }
+
+    /// A place's uses name the whole they split by the registered total of their dimension (to.held_named and its name row in
+    /// the knobs: q2's nrg_bal FC_E) only when every registered leaf use is held and the name table names the total; a use not
+    /// held, a table with no total registered, or a total the table names none: nothing. Not compiled when written (11-27, no
+    /// build token): run before merging.
+    #[test]
+    fn a_place_s_uses_name_their_whole_by_the_registered_total_when_every_use_is_held() {
+        let all: Vec<String> = next_params::flow_parts("nrg_bal_c", "nrg_bal")
+            .into_iter()
+            .map(|p| p.code)
+            .collect();
+        assert_eq!(all.len(), 7, "{all:?}");
+        let whole = uses_whole("nrg_bal_c", "nrg_bal", &all, &all);
+        assert_eq!(Value::Object(whole.clone()), json!({"nrg_bal": "FC_E"}));
+        let mut knobs = json!({});
+        let named = held_names(&whole, &mut knobs, &[], &Hubs);
+        assert_eq!(Value::Object(named), json!({"nrg_bal": "FC_E"}));
+        assert_eq!(
+            knobs["named"][format!("{LABEL_SRC}zh_names:nrg_bal:FC_E")],
+            json!("名FC_E")
+        );
+        // one use not held: the uses are no longer the whole
+        assert!(uses_whole("nrg_bal_c", "nrg_bal", &all[1..], &all).is_empty());
+        // no total registered for the table
+        assert!(uses_whole("no_such_table", "nrg_bal", &all, &all).is_empty());
+        // a name table that names no aggregate code: nothing held, no name row
+        let mut knobs = json!({});
+        assert!(held_names(&whole, &mut knobs, &[], &NoAggregateNames).is_empty());
+        assert!(knobs.get("named").is_none());
+    }
+
     /// Hubs, but the name table names no aggregate code: only two-letter codes have a name.
     struct NoAggregateNames;
     impl Catalogue for NoAggregateNames {
@@ -9653,7 +13201,1393 @@ mod tests {
 
     /// The unit line's scope is the data's aggregate that holds every place drawn (EU27_2020; the euro area misses IT), named
     /// only through the name table and counted by the drawn fact: nothing the question says is printed, so a question
-    /// naming Germany beside the EU (places_zh 德国, 欧盟) still scopes the page by EU27_2020 alone. With no reviewed name
+    /// Owner 11-22 (a story page runs against the target the law sets): has_target takes the latest target row the
+    /// knowledge group handed in for this main, at a place the main holds and after its last year; a target for another
+    /// table, for a place the main lacks, or at or before the last year does not count, and with none the shape fails.
+    #[test]
+    fn a_target_counts_only_for_this_main_at_a_held_place_after_the_last_year() {
+        let mut main = ring_rows(
+            "ren",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", &["DE", "FR", "EU27_2020"]),
+            &["2005", "2024"],
+        );
+        for r in main.iter_mut() {
+            r["value"] = json!("20");
+        }
+        let target = |main_id: &str, geo: &str, t: &str| json!({"src": format!("target:{main_id}-{geo}-{t}"), "main": main_id, "dims": {"geo": geo}, "slice": {"unit": "PC"}, "time": t, "value": "42.5"});
+        let eats: Vec<String> = ["annual", "one_place", "last_year", "two_ends", "has_target"]
+            .map(String::from)
+            .to_vec();
+        let ok = [
+            target("ren", "EU27_2020", "2030"),
+            target("ren", "EU27_2020", "2040"),
+            target("other", "EU27_2020", "2050"),
+            target("ren", "US", "2060"),
+        ];
+        let shape = shape_of(
+            &eats,
+            &[("ren", &main[..]), ("targets", &ok[..])],
+            &Scoped(true),
+        )
+        .unwrap();
+        assert_eq!(
+            shape.target,
+            Some((
+                "targets".to_string(),
+                "EU27_2020".to_string(),
+                "2040".to_string()
+            ))
+        );
+        let none = [
+            target("ren", "EU27_2020", "2024"),
+            target("other", "EU27_2020", "2030"),
+        ];
+        let e = shape_of(
+            &eats,
+            &[("ren", &main[..]), ("targets", &none[..])],
+            &Scoped(true),
+        )
+        .unwrap_err();
+        assert!(e.contains("no target row after 2024"), "{e}");
+    }
+
+    /// I8: the EU renewable-share main reaches a target through the knowledge group's own command (the call GroupCatalogue's
+    /// `targets` makes), the registry's row is the table has_target reads, and the shape ends with that target, its place and
+    /// its year; a main with no target (a gas table) gets no row and the shape fails by name. The call leaves its event.
+    #[test]
+    fn the_registrys_target_row_reaches_a_renewable_main_s_shape() {
+        let calls = std::sync::Mutex::new(Vec::new());
+        let rows_for = |main: &str| match crate::next_flow::knowledge_call(
+            &calls,
+            "targets",
+            json!({"main": main}),
+            crate::next_knowledge::Request::Targets { main },
+        )
+        .unwrap()
+        {
+            crate::next_knowledge::Reply::Targets(rows) => rows,
+            _ => panic!("another reply"),
+        };
+        let eats: Vec<String> = ["annual", "one_place", "last_year", "two_ends", "has_target"]
+            .map(String::from)
+            .to_vec();
+        for main_id in ["nrg_ind_ren", "sdg_07_40"] {
+            let main = ring_rows(
+                main_id,
+                &[("freq", "A"), ("nrg_bal", "REN"), ("unit", "PC")],
+                ("geo", &["DE", "FR", "EU27_2020"]),
+                &["2005", "2023"],
+            );
+            let target = rows_for(main_id);
+            assert_eq!(target.len(), 1, "{main_id}");
+            let by_table = target[0]["table"].as_str().unwrap().to_string();
+            assert_eq!(by_table, format!("target_{main_id}"));
+            let shape = shape_of(
+                &eats,
+                &[(main_id, &main[..]), (by_table.as_str(), &target[..])],
+                &Scoped(true),
+            )
+            .unwrap();
+            assert_eq!(
+                shape.target,
+                Some((by_table, "EU27_2020".to_string(), "2030".to_string()))
+            );
+        }
+        // A table no target is read against: no rows, so no shape with a target.
+        let gas = ring_rows(
+            "nrg_ti_gas",
+            &[("siec", "G3000"), ("unit", "MIO_M3")],
+            ("geo", &["DE", "FR", "EU27_2020"]),
+            &["2005", "2023"],
+        );
+        assert!(rows_for("nrg_ti_gas").is_empty());
+        let e = shape_of(&eats, &[("nrg_ti_gas", &gas[..])], &Scoped(true)).unwrap_err();
+        assert!(e.contains("no target row"), "{e}");
+        let events = calls.lock().unwrap();
+        assert_eq!(events.len(), 3);
+        assert!(events
+            .iter()
+            .all(|e| e["group"] == "knowledge" && e["request"] == "targets" && e["ok"] == true));
+    }
+
+    /// Every recipe's name with its verdict, in registry order.
+    type Verdicts<'a, T> = Vec<(&'a str, Result<T, String>)>;
+
+    /// The first recipe, in registry order, whose conditions the tables meet (what the pick tries one after the other), with
+    /// every recipe's verdict beside it.
+    fn first_shape<'a>(
+        tables: &[(&str, &[Value])],
+        catalogue: &dyn Catalogue,
+    ) -> (Option<&'a str>, Verdicts<'a, ()>) {
+        // a page that is no total block never tries the total block's recipe (for_block), as the pick does
+        let all: Vec<(&str, Result<(), String>)> = Hubs
+            .recipes()
+            .iter()
+            .filter(|r| for_block(r, false))
+            .map(|r| {
+                (
+                    r.name.as_str(),
+                    shape_of(&r.eats, tables, catalogue).map(|_| ()),
+                )
+            })
+            .collect();
+        (all.iter().find(|(_, v)| v.is_ok()).map(|(n, _)| *n), all)
+    }
+
+    /// The story page is tried before the one-line page and is chosen only for a request that carries a target row (has_target
+    /// after the page's last year, at a held place), in both data shapes: a Eurostat table across places over twenty years with
+    /// the law's target at 2030 is the story page, the same table with no target row is not (it says so), and a World Bank
+    /// table of one economy over the years, which has no target to hand in and no places to compare, is the one-line page, the
+    /// story page refused.
+    #[test]
+    fn the_story_page_is_chosen_only_for_a_request_with_a_target_row() {
+        let years: Vec<String> = (2005..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let mut eu = ring_rows(
+            "ren",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", &["DE", "FR", "EU27_2020"]),
+            &years,
+        );
+        for r in eu.iter_mut() {
+            r["value"] = json!("20");
+        }
+        let target = json!({"src": "target:ren-EU27_2020-2030", "main": "ren", "dims": {"geo": "EU27_2020"}, "slice": {"unit": "PC"}, "time": "2030", "value": "42.5"});
+        let with = [target];
+        let (first, all) = first_shape(&[("ren", &eu[..]), ("targets", &with[..])], &Scoped(true));
+        assert_eq!(first, Some("page_story"), "{all:?}");
+        let (first, all) = first_shape(&[("ren", &eu[..])], &Scoped(true));
+        assert_ne!(first, Some("page_story"), "{all:?}");
+        let why = all
+            .iter()
+            .find(|(n, _)| *n == "page_story")
+            .unwrap()
+            .1
+            .clone()
+            .unwrap_err();
+        assert!(why.contains("no target row after 2024"), "{why}");
+        // a target for another table does not make the main a story
+        let other = [
+            json!({"src": "target:x-EU27_2020-2030", "main": "x", "dims": {"geo": "EU27_2020"}, "slice": {"unit": "PC"}, "time": "2030", "value": "42.5"}),
+        ];
+        let (first, _) = first_shape(&[("ren", &eu[..]), ("targets", &other[..])], &Scoped(true));
+        assert_ne!(first, Some("page_story"));
+        // review 11-22: a target set on another slice of the table (renewables overall, the main renewables in transport),
+        // or a main holding more than one code of a slice's dimension, takes no target
+        for (slice, why) in [
+            (json!({"unit": "PC", "nrg_bal": "REN"}), "nrg_bal absent"),
+            (json!({"unit": "KTOE"}), "other unit"),
+        ] {
+            let t = [
+                json!({"src": "target:ren-EU27_2020-2030", "main": "ren", "dims": {"geo": "EU27_2020"}, "slice": slice, "time": "2030", "value": "42.5"}),
+            ];
+            let (first, _) = first_shape(&[("ren", &eu[..]), ("targets", &t[..])], &Scoped(true));
+            assert_ne!(first, Some("page_story"), "{why}");
+        }
+        let mut two = eu.clone();
+        two.extend(eu.iter().map(|r| {
+            let mut r = r.clone();
+            r["dims"]["unit"] = json!("KTOE");
+            r["src"] = json!(format!("{}k", r["src"].as_str().unwrap()));
+            r
+        }));
+        let t = [
+            json!({"src": "target:ren-EU27_2020-2030", "main": "ren", "dims": {"geo": "EU27_2020"}, "slice": {"unit": "PC"}, "time": "2030", "value": "42.5"}),
+        ];
+        let (first, _) = first_shape(&[("ren", &two[..]), ("targets", &t[..])], &Scoped(true));
+        assert_ne!(first, Some("page_story"), "two units");
+
+        let id = "NY.GDP.PCAP.CD@2";
+        let wb: Vec<Value> = ["2000", "2005", "2010", "2015", "2020", "2022"]
+            .iter()
+            .map(|t| json!({"src": format!("series:{id}/IND:{t}:value"), "table": id, "dims": {"country": "IND"}, "time": t, "value": "1000"}))
+            .collect();
+        let (first, all) = first_shape(&[(id, &wb[..])], &WbRanked(Vec::new()));
+        assert_eq!(first, Some("one_line"), "{all:?}");
+        assert!(all
+            .iter()
+            .find(|(n, _)| *n == "page_story")
+            .unwrap()
+            .1
+            .is_err());
+    }
+
+    /// Owner 11-22 19:0x (the sample's story put into the program): what a story page's findings step hands the findings child
+    /// (story_input) is read from the shape, and every fact the child declares for the picks is one layer 1 computes from the
+    /// rows (next_facts), its axis ticks the ones the leaf names. Two data shapes: a share over eight places and the whole with
+    /// the law's target above every pace (the path finds even the best year short), and the same table with a target the
+    /// past pace already reaches (no gap, the path says which pace gets there).
+    #[test]
+    fn a_story_pages_findings_are_facts_layer_1_computes_from_the_rows() {
+        let years: Vec<String> = (2005..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let places = ["DE", "FR", "IT", "PL", "SE", "FI", "MT", "LU", "EU27_2020"];
+        let mut rows = ring_rows(
+            "ren",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", &places[..]),
+            &years,
+        );
+        let pace = |g: &str| match g {
+            "MT" | "LU" => -0.05,
+            "SE" => 0.9,
+            "EU27_2020" => 0.75,
+            _ => 0.5,
+        };
+        for r in rows.iter_mut() {
+            let g = r["dims"]["geo"].as_str().unwrap().to_string();
+            let y: f64 = r["time"].as_str().unwrap().parse().unwrap();
+            let start = match g.as_str() {
+                "EU27_2020" => 10.0,
+                _ => 5.0 + 4.0 * places.iter().position(|p| *p == g).unwrap() as f64,
+            };
+            // the whole's best single year (2020) stands out, as the sample's does
+            let jump = if g == "EU27_2020" && y >= 2020.0 {
+                1.5
+            } else {
+                0.0
+            };
+            r["value"] = json!(format!("{:.1}", start + pace(&g) * (y - 2005.0) + jump));
+        }
+        let child = crate::next_leaf::Runner::python(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime/leaves_py/findings.py"),
+        );
+        let story = recipe("page_story");
+        // the story pages place an opening picture over their header (IllusHero, the strip standing in): this one and the
+        // composition's story (the short field's three-section page_short3, 12-05, has neither strip nor opening); no other page does
+        assert!(story.opening && story.strip);
+        let opening: Vec<&str> = Hubs
+            .recipes()
+            .iter()
+            .filter(|r| r.opening)
+            .map(|r| r.name.as_str())
+            .collect();
+        assert_eq!(opening, ["composition_story", "page_story"]);
+        for (goal, short) in [("60", true), ("35", false)] {
+            let target = json!({"src": "target:ren-EU27_2020-2030", "main": "ren", "table": "target_ren",
+                "dims": {"geo": "EU27_2020"}, "slice": {"freq": "A", "unit": "PC"}, "time": "2030", "value": goal});
+            let targets: BTreeMap<String, Vec<Value>> =
+                [("target_ren".to_string(), vec![target.clone()])].into();
+            let with = [target];
+            let shape = shape_of(
+                &story.eats,
+                &[("ren", &rows[..]), ("target_ren", &with[..])],
+                &Scoped(true),
+            )
+            .unwrap();
+            let at = shape.target.clone().unwrap();
+            assert_eq!(at, ("target_ren".into(), "EU27_2020".into(), "2030".into()));
+            let input = story_input(
+                &shape,
+                Some(&at),
+                None,
+                (&rows, &targets),
+                ("可再生能源占比", &[]),
+                &Scoped(true),
+            )
+            .unwrap();
+            // owner 11-22 23:59: a forecast held for the target year 2030 is settled by this page and by no other; held for
+            // another year, or with no page picked, it stops with the refusal's own words
+            let held = |year| crate::l5geo::ScopeRefusal {
+                class: "forecast".into(),
+                reason_zh: "将来".into(),
+                hit: format!("{year}年"),
+                target_year: Some(year),
+            };
+            // the main's event chain (chain_input), two shapes of link left out: a half-year price and two fuels a year
+            let mut input = input;
+            let chain_years: Vec<String> = (2010..=2024).map(|y| y.to_string()).collect();
+            let chain_years: Vec<&str> = chain_years.iter().map(String::as_str).collect();
+            let link = |id: &str, unit: &str, filter: &[(&str, &str)]| {
+                crate::next_knowledge::ChainCompanion {
+                    id: id.into(),
+                    tag: id.into(),
+                    position: String::new(),
+                    kind: crate::next_companion::LinkKind::Flow,
+                    measure_zh: "测量".into(),
+                    unit: unit.into(),
+                    slice: BTreeMap::new(),
+                    filter: filter
+                        .iter()
+                        .map(|(d, c)| (d.to_string(), c.to_string()))
+                        .collect(),
+                    overlap: crate::next_companion::ChainOverlap {
+                        places: 3,
+                        years: 10,
+                        first: 2010,
+                        last: 2024,
+                    },
+                    axis: crate::next_companion::Axis::Own,
+                }
+            };
+            let valued = |mut rows: Vec<Value>, at: f64| {
+                for (i, r) in rows.iter_mut().enumerate() {
+                    // a step at 2020 in each series, the band the chain finds
+                    let y: f64 = r["time"].as_str().unwrap()[..4].parse().unwrap();
+                    r["value"] = json!(format!(
+                        "{:.0}",
+                        at + if y >= 2020.0 {
+                            at / 3.0
+                        } else {
+                            i as f64 % 2.0
+                        }
+                    ));
+                }
+                rows
+            };
+            let gas = [("siec", "G3000"), ("unit", "MIO_M3")];
+            let air = [("airpol", "GHG"), ("unit", "MIO_T")];
+            let mut chain = ChainIn::default();
+            let geos = ["EU27_2020", "DE"];
+            chain_add(
+                &mut chain,
+                &link("gas_t", "MIO_M3", &gas),
+                valued(
+                    ring_rows("gas_t", &gas, ("geo", &geos), &chain_years),
+                    300000.0,
+                ),
+                "geo",
+                "EU27_2020",
+            );
+            let half: Vec<&str> = ["2020-S1", "2020-S2", "2021-S1"].into();
+            chain_add(
+                &mut chain,
+                &link("price_t", "EUR_KWH", &[("unit", "KWH")]),
+                ring_rows("price_t", &[("unit", "KWH")], ("geo", &geos), &half),
+                "geo",
+                "EU27_2020",
+            );
+            let mut two = ring_rows(
+                "solar_t",
+                &[("unit", "MW"), ("siec", "RA420")],
+                ("geo", &geos),
+                &chain_years,
+            );
+            two.extend(ring_rows(
+                "solar_t",
+                &[("unit", "MW"), ("siec", "RA300")],
+                ("geo", &geos),
+                &chain_years,
+            ));
+            chain_add(
+                &mut chain,
+                &link("solar_t", "MW", &[("unit", "MW")]),
+                two,
+                "geo",
+                "EU27_2020",
+            );
+            chain_add(
+                &mut chain,
+                &link("air_t", "MIO_T", &air),
+                valued(
+                    ring_rows("air_t", &air, ("geo", &geos), &chain_years),
+                    2000.0,
+                ),
+                "geo",
+                "EU27_2020",
+            );
+            assert_eq!(chain.tables, ["gas_t", "air_t"]);
+            assert_eq!(
+                chain.items[0]["filter"],
+                json!({"siec": "G3000", "unit": "MIO_M3", "geo": "EU27_2020"})
+            );
+            assert_eq!(
+                chain.items[0]["words"],
+                json!({"measure": "测量", "unit": "百万立方米"})
+            );
+            assert_eq!(
+                chain.rows.len(),
+                2 * chain_years.len(),
+                "the whole's rows only"
+            );
+            with_chain(&mut input, chain);
+            assert_eq!(input["fmt_defs"]["gas_t_d0"]["suffix"], " 百万立方米");
+            let input = input;
+            let story_fill = json!({STORY_IN: input.clone()});
+            assert!(held_settled(Some(&held(2030)), Some(&story_fill)).is_ok());
+            assert!(held_settled(None, Some(&json!({}))).is_ok());
+            for (r, fill) in [
+                (held(2050), Some(&story_fill)),
+                (held(2030), None),
+                (held(2030), Some(&rows[0])),
+            ] {
+                match held_settled(Some(&r), fill) {
+                    Err(Stop::NoTable(why)) => {
+                        assert!(why.contains("out of scope (forecast"), "{why}")
+                    }
+                    other => panic!("{other:?}"),
+                }
+            }
+            // the places the page names are the shape's members (fill_of names them): every place, the whole among them
+            assert_eq!(shape.members.len(), places.len());
+            assert_eq!(input["main"]["whole"], "EU27_2020");
+            assert_eq!(input["main"]["filter"], json!({"freq": "A", "unit": "PC"}));
+            assert!(!input["main"]["members"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|m| m == "EU27_2020"));
+            // the members' map points, as recipe_request gives the findings' map angle: one inside each member's country
+            let members: Vec<String> = input["main"]["members"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m.as_str().unwrap().to_string())
+                .collect();
+            let points = Scoped(true).place_points(&members).unwrap();
+            assert_eq!(points.len(), members.len());
+            assert!(
+                points["DE"][0] > 5.0
+                    && points["DE"][0] < 15.0
+                    && points["DE"][1] > 47.0
+                    && points["DE"][1] < 55.0,
+                "{points:?}"
+            );
+            assert_eq!(input["target"]["filter"], json!({"geo": "EU27_2020"}));
+            assert_eq!(input["fmt_defs"]["pc"]["dec"], 1);
+            // a pace or a difference of a share prints in percentage points
+            assert_eq!(input["fmt_defs"]["story_delta"]["suffix"], POINTS.1);
+            let mut asked = input.clone();
+            asked["mode"] = json!("candidates");
+            let found = crate::next_leaf::story(&child, &asked).unwrap();
+            let ids: Vec<&str> = found["candidates"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|c| c["id"].as_str())
+                .collect();
+            assert!(ids.contains(&"path") && ids.contains(&"spread"), "{found}");
+            assert!(ids.contains(&"chain"), "{found}");
+            let picks: Vec<&str> = ["path", "need", "chain"]
+                .into_iter()
+                .filter(|p| ids.contains(p))
+                .collect();
+            asked["mode"] = json!("compose");
+            asked["picks"] = json!(picks);
+            let page = crate::next_leaf::story(&child, &asked).unwrap();
+            // the fill as story_page leaves it over a fill that holds none of it yet
+            let mut fill = json!({"knobs": {"spec": {"facts": {}, "fmts": {"time": {}}, "hero": {}}}, "rows": []});
+            story_page(&mut fill, &input, &page).unwrap();
+            assert_eq!(fill["rows"], input["rows"]);
+            let request = fill.clone();
+            let (spec, read, _) = crate::next_facts::stored_request(&request);
+            let facts: BTreeMap<String, crate::next_facts::Fact> =
+                crate::next_facts::compute(&spec, &read)
+                    .unwrap_or_else(|e| panic!("goal {goal}: {e}"))
+                    .into_iter()
+                    .map(|f| (f.key.clone(), f))
+                    .collect();
+            // st1 11-23: the header's big numbers print each one's year from the request's ledger
+            let all: Vec<crate::next_facts::Fact> = facts.values().cloned().collect();
+            let ledger = crate::next_facts::leaf_ledger(&spec, &read, &all).unwrap();
+            // every fact or period entry the child's sections and leaves name is one the ledger holds (a value the program
+            // reads at a year has no .t.y of its own: its year is its table's period entry)
+            fn named(v: &Value, out: &mut Vec<String>) {
+                match v {
+                    Value::String(s) if s.starts_with("fact:") || s.starts_with("period:") => {
+                        out.push(s.clone())
+                    }
+                    Value::Array(a) => a.iter().for_each(|x| named(x, out)),
+                    Value::Object(o) => o.values().for_each(|x| named(x, out)),
+                    _ => {}
+                }
+            }
+            let mut srcs = Vec::new();
+            named(&page["knobs"]["spec"]["sections"], &mut srcs);
+            named(&page["knobs"]["spec"]["hero"], &mut srcs);
+            let missing: Vec<&String> = srcs
+                .iter()
+                .filter(|s| !ledger.contains_key(s.as_str()))
+                .collect();
+            assert!(
+                missing.is_empty(),
+                "goal {goal}: not in the ledger {missing:?}"
+            );
+            assert_eq!(facts["best"].t.as_deref(), Some("2020"));
+            assert_eq!(
+                (facts["best"].fmt.as_str(), facts["p_best"].fmt.as_str()),
+                ("story_delta", "pc")
+            );
+            assert_eq!(facts["p_best"].v < facts["goal"].v, short, "goal {goal}");
+            assert_eq!(facts.contains_key("gap"), short);
+            // every tick the path's leaf names is one next_facts gives its axis fact
+            let leaves = &page["knobs"]["spec"]["hero"]["leaves"];
+            for (layer, axis) in [("target_path", "path_top"), ("gap_axis", "need_top")] {
+                let named = leaves[layer]["axis"]["ticks"].as_array().unwrap().len();
+                assert_eq!(
+                    crate::next_facts::ticks(&facts[axis], &input["fmt_defs"])
+                        .unwrap()
+                        .len(),
+                    named,
+                    "{layer}"
+                );
+            }
+            let layers: Vec<&str> = page["knobs"]["spec"]["sections"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|s| s["layer"].as_str())
+                .collect();
+            // the header's three big numbers open the story, the thesis right after (76 11-23)
+            assert_eq!(layers.get(..2), Some(&["bignums", "thesis_claims"][..]));
+            assert_eq!(layers.last(), Some(&"risk_notes"));
+            // I28: the lead finding's conclusion is the page's headline and its text the dek, written over the draft the fill
+            // held and kept by page_words over the text step's (the kicker is the text step's); each number in them is a fact
+            // the page declares, and no section prints the headline's sentence again
+            let mut drafted = json!({"knobs": {"spec": {"title": "draft", "dek": "draft", "end": "draft", "kicker": "k", "facts": {}, "hero": {}}}, "rows": []});
+            story_page(&mut drafted, &input, &page).unwrap();
+            let words = |f: &Value, k: &str| f["knobs"]["spec"][k].as_str().unwrap().to_string();
+            let (title, dek) = (words(&drafted, "title"), words(&drafted, "dek"));
+            // the arc's closing line replaces a draft the same way (I34), and prints no sentence the headline or dek printed
+            assert_eq!(
+                words(&drafted, "end"),
+                page["knobs"]["spec"]["end"].as_str().unwrap(),
+                "goal {goal}"
+            );
+            assert!(
+                !words(&drafted, "end").is_empty()
+                    && words(&drafted, "end") != title
+                    && words(&drafted, "end") != dek
+            );
+            assert_eq!(
+                title,
+                page["knobs"]["spec"]["title"].as_str().unwrap(),
+                "goal {goal}"
+            );
+            assert_eq!(
+                dek,
+                page["knobs"]["spec"]["dek"].as_str().unwrap(),
+                "goal {goal}"
+            );
+            page_words(
+                &mut drafted,
+                ("text step title", "text step dek", "text step kicker"),
+            );
+            assert_eq!(
+                (words(&drafted, "title"), words(&drafted, "dek")),
+                (title.clone(), dek.clone()),
+                "goal {goal}"
+            );
+            assert_eq!(words(&drafted, "kicker"), "text step kicker");
+            let facts_declared = page["knobs"]["spec"]["facts"].as_object().unwrap();
+            for (what, text) in [("title", &title), ("dek", &dek)] {
+                assert!(
+                    text.contains('{'),
+                    "goal {goal}: the {what} prints no number: {text}"
+                );
+                for ph in text
+                    .split('{')
+                    .skip(1)
+                    .filter_map(|t| t.split_once('}'))
+                    .map(|(k, _)| k)
+                {
+                    let key = ph.split('.').next().unwrap();
+                    assert!(
+                        key == "name" || facts_declared.contains_key(key),
+                        "goal {goal}: the {what}'s {{{ph}}} is no fact"
+                    );
+                }
+            }
+            for sec in page["knobs"]["spec"]["sections"].as_array().unwrap() {
+                for part in ["title", "text"] {
+                    assert!(
+                        sec[part].as_str() != Some(title.as_str())
+                            && sec[part].as_str() != Some(dek.as_str()),
+                        "goal {goal}: {} {part} repeats the headline",
+                        sec["id"]
+                    );
+                }
+            }
+            // a headline that is no wording refuses
+            let mut f = json!({"knobs": {"spec": {"facts": {}, "hero": {}}}, "rows": []});
+            let mut empty = page.clone();
+            empty["knobs"]["spec"]["title"] = json!("  ");
+            assert!(
+                story_page(&mut f, &input, &empty)
+                    .unwrap_err()
+                    .contains("knobs.spec.title"),
+                "goal {goal}"
+            );
+            // review 11-22: the child gives facts, sections and leaf data only; rows, formats or any other key it adds refuse,
+            // and a fact the fill holds another way is never overwritten
+            for (bad, why) in [
+                (
+                    json!({"knobs": page["knobs"], "rows": [{"src": "target:x", "value": "99"}]}),
+                    "reply.rows",
+                ),
+                (
+                    json!({"knobs": {"spec": page["knobs"]["spec"], "labels": {"DE": "x"}}}),
+                    "knobs.labels",
+                ),
+                (
+                    json!({"knobs": {"spec": {"fmts": {"pc": {"scale": 100}}}}}),
+                    "knobs.spec.fmts",
+                ),
+            ] {
+                let mut f = json!({"knobs": {"spec": {"facts": {}, "hero": {}}}, "rows": []});
+                let got = story_page(&mut f, &input, &bad).unwrap_err();
+                assert!(got.contains(why), "{got}");
+            }
+            let mut f = json!({"knobs": {"spec": {"facts": {"goal": {"table": "x"}}, "hero": {}}}, "rows": []});
+            let got = story_page(&mut f, &input, &page).unwrap_err();
+            assert!(got.contains("knobs.spec.facts.goal"), "{got}");
+        }
+    }
+
+    /// st1 11-23: a story page as the flow builds it (the fill, the findings child's candidates and composition over the
+    /// rows, story_page) is drawn by the real leaf child and published through the whole-page check, every layer's texts
+    /// sourced and inside their panels. The gate the story leaves are held to; the python tests do not run layer 1's checks.
+    #[test]
+    fn a_story_page_is_drawn_by_the_real_child_and_published() {
+        story_page_through_the_gate(None, false, true);
+    }
+
+    /// st1 11-23 run 3: the model picked need, path, rank and ends; the target path's first time on a page. The same page checks.
+    #[test]
+    fn a_story_page_with_the_path_picked_is_drawn_by_the_real_child_and_published() {
+        story_page_through_the_gate(Some(&["need", "path", "rank", "ends"]), false, true);
+    }
+
+    /// I33: the dumbbell, the rank slope and the tile map (movers, overtake, tiles), each leaf's first time through the gate, on a
+    /// shape of twelve members and the whole (the tile map wants ten members with a point). The same page checks.
+    #[test]
+    fn a_story_page_with_the_three_new_charts_picked_is_drawn_by_the_real_child_and_published() {
+        story_page_through_the_gate(Some(&["movers", "overtake", "tiles"]), true, true);
+    }
+
+    /// pj004-23: the same page with no target row (has_target passed over, shape_for): the "lagging" arc's picks lead, and the
+    /// page, its header, notes and closing line say nothing of a target. The same page checks.
+    #[test]
+    fn a_story_page_with_no_target_is_drawn_by_the_real_child_and_published() {
+        let html = story_page_through_the_gate(Some(&["rank", "spread", "ends"]), false, false);
+        assert!(!html.contains("目标"), "a page with no target names none");
+    }
+
+    /// A candidates reply that declares its order fixed (fixed_order: true, the findings child's skeleton page) is taken whole and
+    /// in order by the program, the model asked nothing; one with no such field is the model's to pick; any other value, a
+    /// candidate with no id, or more candidates than the page tells or the model is shown stops the step.
+    #[test]
+    fn a_fixed_order_is_every_candidate_in_order_and_no_cut() {
+        let reply = |ids: &[&str], fixed: Value| {
+            let cands: Vec<Value> = ids.iter().map(|i| json!({"id": i})).collect();
+            let mut r = json!({"candidates": cands});
+            if !fixed.is_null() {
+                r["fixed_order"] = fixed;
+            }
+            r
+        };
+        let five = [
+            "sk_field",
+            "sk_ribbon",
+            "sk_movers",
+            "sk_strip",
+            "sk_context",
+        ];
+        let ids: Vec<String> = five.iter().map(|s| s.to_string()).collect();
+        assert_eq!(
+            fixed_picks(&reply(&five, json!(true)), &ids, 5),
+            Ok(Some(ids.clone()))
+        );
+        assert_eq!(fixed_picks(&reply(&five, Value::Null), &ids, 5), Ok(None));
+        for bad in [json!(false), json!("yes"), json!(1)] {
+            assert!(fixed_picks(&reply(&five, bad), &ids, 5).is_err());
+        }
+        // more than the page tells (a recipe that declares no picks_max tells STORY_TOLD), a candidate with no id
+        assert!(fixed_picks(&reply(&five, json!(true)), &ids, STORY_TOLD).is_err());
+        assert!(fixed_picks(&reply(&five, json!(true)), &ids[..4], 5).is_err());
+        let nine: Vec<String> = (0..9).map(|i| format!("c{i}")).collect();
+        let nine_ref: Vec<&str> = nine.iter().map(String::as_str).collect();
+        assert!(fixed_picks(&reply(&nine_ref, json!(true)), &nine, usize::MAX).is_err());
+    }
+
+    /// The real findings child over two or three asked places (sm1, 12-06: Japan, South Korea and Singapore, the World Bank
+    /// fixture of scripts/fixtures/skel): with the field held beside the asked (main.members every economy of the rows) the
+    /// candidates are the skeleton's five sections, the reply declares their order fixed, the page_short3 recipe tells every
+    /// one, and the compose takes exactly them (a cut or another order refuses); over the asked alone (the run's own fetch)
+    /// no skeleton stands and the reply declares no fixed order: the model picks among today's findings.
+    #[test]
+    fn a_skeleton_reply_of_the_real_child_is_taken_whole_and_composes() {
+        let csv = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/fixtures/skel/wb-gdp-pc.csv"),
+        )
+        .unwrap();
+        let table = "NY.GDP.PCAP.CD@2";
+        let asked = ["JPN", "KOR", "SGP"];
+        let rows: Vec<Value> = csv
+            .lines()
+            .skip(1)
+            .filter_map(|l| {
+                let code = l.split(',').next()?;
+                let mut back = l.rsplitn(3, ',');
+                let (value, year) = (back.next()?, back.next()?);
+                (!value.is_empty()).then(|| {
+                    json!({"src": format!("series:{table}/{code}:{year}:value"), "table": table,
+                        "dims": {"country": code}, "time": year, "value": value})
+                })
+            })
+            .collect();
+        let request = |rows: &[Value]| {
+            let members: BTreeSet<&str> = rows
+                .iter()
+                .filter_map(|r| r["dims"]["country"].as_str())
+                .collect();
+            json!({"mode": "candidates", "rows": rows,
+                "main": {"table": table, "by": "country", "named": asked, "members": members},
+                "fmts": {"value": "usd", "delta": "story_delta", "year": "story_year", "times": "story_times", "share1": "story_share1"},
+                "fmt_defs": {"usd": {"scale": 1, "dec": 0, "suffix": " 美元"}, "story_delta": {"scale": 1, "dec": 0, "suffix": " 美元"},
+                    "story_year": {"scale": 1, "dec": 0, "suffix": ""}, "story_times": {"scale": 1, "dec": 1, "suffix": ""},
+                    "story_share1": {"scale": 100, "dec": 1, "suffix": "%"}},
+                "words": {"measure": "人均GDP", "unit": "美元"}})
+        };
+        let child = crate::next_leaf::Runner::python(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime/leaves_py/findings.py"),
+        );
+        let ids_of = |found: &Value| -> Vec<String> {
+            found["candidates"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|c| c["id"].as_str().map(str::to_string))
+                .collect()
+        };
+        let mut asked_req = request(&rows);
+        let found = crate::next_leaf::story(&child, &asked_req).unwrap();
+        let ids = ids_of(&found);
+        assert_eq!(
+            ids,
+            [
+                "sk_field",
+                "sk_ribbon",
+                "sk_movers",
+                "sk_strip",
+                "sk_context"
+            ]
+        );
+        let told = story_told(recipe("page_short3"));
+        assert_eq!(fixed_picks(&found, &ids, told), Ok(Some(ids.clone())));
+        asked_req["mode"] = json!("compose");
+        for cut in [ids[..3].to_vec(), ids.iter().rev().cloned().collect()] {
+            asked_req["picks"] = json!(cut);
+            assert!(crate::next_leaf::story(&child, &asked_req).is_err());
+        }
+        asked_req["picks"] = json!(ids);
+        let page = crate::next_leaf::story(&child, &asked_req).unwrap();
+        let sections: Vec<&str> = page["knobs"]["spec"]["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["id"].as_str())
+            .collect();
+        assert_eq!(&sections[..5], &ids[..]);
+        // the run's own fetch: the asked alone, 2016 to 2025
+        let own: Vec<Value> = rows
+            .iter()
+            .filter(|r| {
+                asked.contains(&r["dims"]["country"].as_str().unwrap())
+                    && ("2016"..="2025").contains(&r["time"].as_str().unwrap())
+            })
+            .cloned()
+            .collect();
+        let found = crate::next_leaf::story(&child, &request(&own)).unwrap();
+        let ids = ids_of(&found);
+        assert!(found.get("fixed_order").is_none(), "{found}");
+        assert!(ids.iter().all(|i| !i.starts_with("sk_")), "{ids:?}");
+        assert_eq!(fixed_picks(&found, &ids, told), Ok(None));
+    }
+
+    /// A recipe's findings step tells as many findings as its registry entry declares (knobs.json recipes[].picks_max: a page
+    /// whose findings child tells five sections in one order declares five), every other recipe the flow's own STORY_TOLD;
+    /// none more than the claims step lets the model list, nor fewer than it asks for.
+    #[test]
+    fn a_recipe_tells_as_many_findings_as_its_registry_entry_declares() {
+        let mut more = Vec::new();
+        for r in Hubs.recipes() {
+            let told = story_told(r);
+            assert!(
+                (crate::next_flow::CLAIMS_MIN..=crate::next_flow::CLAIMS_MAX).contains(&told),
+                "{}: {told}",
+                r.name
+            );
+            assert_eq!(told, r.picks_max.unwrap_or(STORY_TOLD), "{}", r.name);
+            if told > STORY_TOLD {
+                more.push(r.name.as_str());
+            }
+        }
+        assert_eq!(more, ["page_short3", "page_named"]);
+        assert_eq!(story_told(recipe("page_story")), STORY_TOLD);
+        assert_eq!(story_told(recipe("page_short3")), 5);
+    }
+
+    /// The findings child's domain is the knowledge group's quantity (Prepared::asked) that holds the main table: the one that
+    /// offered it first, else the one whose table prefixes hold it; none read, none given.
+    #[test]
+    fn the_findings_domain_is_the_asked_quantity_that_holds_the_main() {
+        let main = |id: &str, asked: Value| Prepared {
+            id: id.to_string(),
+            title: String::new(),
+            file: String::new(),
+            args: Map::new(),
+            sheet: String::new(),
+            claims: Vec::new(),
+            places_zh: Vec::new(),
+            companions: Vec::new(),
+            asked,
+            relation: None,
+            chain: Vec::new(),
+            wanted: None,
+        };
+        let asked = json!([
+            {"id": "gdp", "zh": "", "tables": ["NY.GDP.MKTP."], "offered": ["NY.GDP.MKTP.CD@2"]},
+            {"id": "gdp_pc", "zh": "", "tables": ["NY.GDP.PCAP."], "offered": ["NY.GDP.PCAP.CD@2"]},
+            {"id": "unemployment", "zh": "", "tables": ["une_rt_"], "offered": []}
+        ]);
+        assert_eq!(
+            asked_domain(&main("NY.GDP.PCAP.CD@2", asked.clone())),
+            Some("gdp_pc")
+        );
+        assert_eq!(
+            asked_domain(&main("une_rt_a", asked.clone())),
+            Some("unemployment")
+        );
+        assert_eq!(asked_domain(&main("nrg_bal_peh", asked)), None);
+        assert_eq!(asked_domain(&main("une_rt_a", json!([]))), None);
+    }
+
+    /// The page of the tests above: `told` are the findings the model picked, none: the first STORY_TOLD candidates; `wide` adds four
+    /// members to the shape's eight (twelve and the whole); `targeted`: the request carries the law's target row, else none
+    /// (the recipe goes without has_target, its whole the data's aggregate). The published page's html.
+    fn story_page_through_the_gate(told: Option<&[&str]>, wide: bool, targeted: bool) -> String {
+        let years: Vec<String> = (2005..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let narrow = ["DE", "FR", "IT", "PL", "SE", "FI", "MT", "LU", "EU27_2020"];
+        let wider = [
+            "DE",
+            "FR",
+            "IT",
+            "PL",
+            "SE",
+            "FI",
+            "MT",
+            "LU",
+            "ES",
+            "NL",
+            "AT",
+            "BE",
+            "EU27_2020",
+        ];
+        let places: &[&str] = if wide { &wider } else { &narrow };
+        let mut rows = ring_rows(
+            "ren",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", places),
+            &years,
+        );
+        for r in rows.iter_mut() {
+            let g = r["dims"]["geo"].as_str().unwrap().to_string();
+            let y: f64 = r["time"].as_str().unwrap().parse().unwrap();
+            let k = places.iter().position(|p| *p == g).unwrap() as f64;
+            let pace = if g == "MT" || g == "LU" {
+                -0.05
+            } else if wide {
+                0.2 + (k * 3.0) % 5.0 / 2.0
+            } else {
+                0.4 + k / 20.0
+            }; // wide: paces that make the places swap
+            r["value"] = json!(format!("{:.1}", 5.0 + 4.0 * k + pace * (y - 2005.0)));
+        }
+        let story = recipe("page_story");
+        let target = json!({"src": "target:ren-EU27_2020-2030", "main": "ren", "table": "target_ren",
+            "dims": {"geo": "EU27_2020"}, "slice": {"freq": "A", "unit": "PC"}, "time": "2030", "value": "60"});
+        let targets: BTreeMap<String, Vec<Value>> =
+            [("target_ren".to_string(), vec![target.clone()])].into();
+        let with = [target];
+        let shape = match targeted {
+            true => shape_of(
+                &story.eats,
+                &[("ren", &rows[..]), ("target_ren", &with[..])],
+                &Scoped(true),
+            )
+            .unwrap(),
+            false => shape_for(story, &[("ren", &rows[..])], &EuWide).unwrap(),
+        };
+        assert_eq!(shape.target.is_some(), targeted);
+        let picks = picks_of(&story.picks, &shape, &rows, &[]).unwrap();
+        let mut fill = test_fill(
+            story,
+            &shape,
+            &picks,
+            (&rows, &[]),
+            &Scoped(true),
+            ("标题", "导语"),
+            false,
+        )
+        .unwrap();
+        let mut input = story_input(
+            &shape,
+            shape.target.as_ref(),
+            shape.whole.as_deref(),
+            (&rows, &targets),
+            ("可再生能源占比", &[]),
+            &EuWide,
+        )
+        .unwrap();
+        // the members' points, as recipe_request gives them the findings' map and tile angles
+        let members: Vec<String> = input["main"]["members"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m.as_str().unwrap().to_string())
+            .collect();
+        if wide {
+            input["points"] = json!(Scoped(true).place_points(&members).unwrap());
+        }
+        let child = crate::next_leaf::Runner::python(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime/leaves_py/findings.py"),
+        );
+        let mut asked = input.clone();
+        asked["mode"] = json!("candidates");
+        let found = crate::next_leaf::story(&child, &asked).unwrap();
+        let ids: Vec<Value> = match told {
+            Some(p) => {
+                let have: Vec<&str> = found["candidates"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|c| c["id"].as_str())
+                    .collect();
+                assert!(
+                    p.iter().all(|id| have.contains(id)),
+                    "the candidates {have:?} lack one of {p:?}"
+                );
+                p.iter().map(|id| json!(id)).collect()
+            }
+            None => found["candidates"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .take(STORY_TOLD)
+                .map(|c| c["id"].clone())
+                .collect(),
+        };
+        asked["mode"] = json!("compose");
+        asked["picks"] = json!(ids);
+        let page = crate::next_leaf::story(&child, &asked).unwrap();
+        fill.as_object_mut().unwrap().remove(STORY_IN);
+        // the target's table names its law's clause in the footer, as recipe_request sets it
+        if targeted {
+            fill["knobs"]["spec"]["tables"]["target_ren"] = json!({"id": "target_ren"});
+        }
+        story_page(&mut fill, &input, &page).unwrap();
+        let no_end = fill["knobs"]["spec"]["end"].is_null();
+        let (html, ..) = published("page_story", fill, "story page");
+        // no closing line, no closing band (ontopic 12-04)
+        if no_end {
+            assert!(
+                !html.contains("<div class=close><p class=end>"),
+                "a closing band with no line"
+            );
+        }
+        let on_page = |id: &str| {
+            html.contains(&format!("data-module-id=\"{id}\""))
+                || html.contains(&format!("desc-{id}"))
+        };
+        // the layout is the data's shape, not the output's: with a target the arcs tell the page (the thesis block, the picks); with
+        // none, eight members or more and two periods or more it is the single column (the findings the model picked do not
+        // choose it): the level, the rank and the movers, the thesis claims being the arcs' own block; the fixture's eight
+        // members over twenty years (fewer than 12, five shared periods or more) draw their small multiples in the movers'
+        // place (P2 12-01 b), so the page repeats one chart at most
+        assert_eq!(
+            html.contains("data-layout=\"column\""),
+            !targeted,
+            "the layout follows the target"
+        );
+        if targeted {
+            assert!(html.contains("thesis_claims"), "the thesis is on the page");
+            for id in told.unwrap_or(&[]) {
+                assert!(on_page(id), "{id} is on the page");
+            }
+        } else {
+            for id in ["rank", "members"] {
+                assert!(on_page(id), "{id} is on the column page");
+            }
+            // the plain average only stands for an average thesis (ontopic 12-04): this question's thesis is a rank
+            assert!(!on_page("level"), "level is off the column page");
+            assert!(
+                !on_page("movers"),
+                "eight members: the small multiples stand in the movers' place"
+            );
+        }
+        html
+    }
+
+    /// A catalogue whose EU27_2020 member list holds every member a story test draws (Scoped's holds four), so shape_for finds
+    /// the whole; everything else Scoped's.
+    struct EuWide;
+    impl Catalogue for EuWide {
+        fn top5(
+            &self,
+            _: &str,
+            _: &[String],
+            _: bool,
+            _: Option<i32>,
+            _: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            unreachable!()
+        }
+        fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+            unreachable!()
+        }
+        fn source(&self) -> &Value {
+            &Value::Null
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            Scoped(true).countries(codes)
+        }
+        fn zh_names(
+            &self,
+            scheme: &str,
+            codes: &[String],
+        ) -> Result<BTreeMap<String, String>, Vec<String>> {
+            Scoped(true).zh_names(scheme, codes)
+        }
+        fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+            match aggregate {
+                "EU27_2020" => Ok([
+                    "AT", "BE", "DE", "ES", "FI", "FR", "IT", "LU", "MT", "NL", "PL", "SE",
+                ]
+                .map(String::from)
+                .to_vec()),
+                _ => Scoped(true).members(aggregate),
+            }
+        }
+    }
+
+    /// The first recipe, in registry order, whose shape stands as the pick reads it (shape_for: a recipe may go without one
+    /// condition behind its minimums), with every recipe's verdict beside it.
+    fn first_recipe<'a>(
+        tables: &[(&str, &[Value])],
+        catalogue: &dyn Catalogue,
+    ) -> (Option<&'a str>, Verdicts<'a, Shape>) {
+        let all: Vec<(&str, Result<Shape, String>)> = Hubs
+            .recipes()
+            .iter()
+            .map(|r| (r.name.as_str(), shape_for(r, tables, catalogue)))
+            .collect();
+        (all.iter().find(|(_, v)| v.is_ok()).map(|(n, _)| *n), all)
+    }
+
+    /// pj004-23: with no target row the story page still comes first, behind the registry's minimums (knobs.json page_story
+    /// without: has_target, eight members, three findings). An EU table of eight members and the whole over twenty years is
+    /// the story page (its whole the data's aggregate, the findings child's candidates three or more, none needing a target, and
+    /// a first pick of a comparison tells the "lagging" arc); the same table of five members goes on to the change page, saying
+    /// why. A World Bank table of eight economies (no whole row) is the story page with no whole, of seven it is not. With a
+    /// target the pick is shape_of's (nothing passed over); fewer findings than the minimum is not this shape.
+    #[test]
+    fn the_story_page_goes_without_a_target_over_eight_members_and_three_findings() {
+        let story = recipe("page_story");
+        let w = story.without.clone().unwrap();
+        assert_eq!(
+            (w.condition.as_str(), w.members, w.findings),
+            (HAS_TARGET, 8, 3)
+        );
+        let child = crate::next_leaf::Runner::python(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime/leaves_py/findings.py"),
+        );
+        let years: Vec<String> = (2005..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let valued = |places: &[&str], by: &str, table: &str, fixed: &[(&str, &str)]| {
+            let mut rows = ring_rows(table, fixed, (by, places), &years);
+            for r in rows.iter_mut() {
+                let g = r["dims"][by].as_str().unwrap().to_string();
+                let y: f64 = r["time"].as_str().unwrap().parse().unwrap();
+                let k = places.iter().position(|p| *p == g).unwrap() as f64;
+                let pace = if k as usize % 4 == 3 {
+                    -0.05
+                } else {
+                    0.2 + (k * 3.0) % 5.0 / 2.0
+                };
+                r["value"] = json!(format!("{:.1}", 5.0 + 4.0 * k + pace * (y - 2005.0)));
+            }
+            rows
+        };
+        let eu8 = ["DE", "FR", "IT", "PL", "SE", "FI", "MT", "LU", "EU27_2020"];
+        let rows = valued(&eu8[..], "geo", "ren", &[("freq", "A"), ("unit", "PC")][..]);
+        let (first, all) = first_recipe(&[("ren", &rows[..])], &EuWide);
+        assert_eq!(
+            first,
+            Some("page_story"),
+            "{:?}",
+            all.iter()
+                .map(|(n, r)| (n, r.as_ref().err()))
+                .collect::<Vec<_>>()
+        );
+        let shape = all[all.iter().position(|(n, _)| *n == "page_story").unwrap()]
+            .1
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            (
+                shape.target.as_ref(),
+                shape.passed_over.as_deref(),
+                shape.whole.as_deref()
+            ),
+            (None, Some(HAS_TARGET), Some("EU27_2020"))
+        );
+        assert_eq!(
+            shape.members.len(),
+            eu8.len(),
+            "the page names the members and the whole"
+        );
+        let input = story_input(
+            shape,
+            None,
+            shape.whole.as_deref(),
+            (&rows, &BTreeMap::new()),
+            ("可再生能源占比", &[]),
+            &EuWide,
+        )
+        .unwrap();
+        assert!(
+            input.get("target").is_none() && input["main"]["whole"] == "EU27_2020",
+            "{}",
+            input["main"]
+        );
+        // (12-06) the members are countries only (place_members), and a member list holding EU27_2020 is refused, naming it
+        assert_eq!(
+            input["main"]["members"],
+            json!(["DE", "FI", "FR", "IT", "LU", "MT", "PL", "SE"])
+        );
+        members_held_off(shape, &input, &EuWide).unwrap();
+        let mut bad = input.clone();
+        bad["main"]["members"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("EU27_2020"));
+        let why = members_held_off(shape, &bad, &EuWide).unwrap_err();
+        assert!(why.contains("EU27_2020"), "{why}");
+        assert_eq!(
+            input["rows"].as_array().unwrap().len(),
+            rows.len(),
+            "the main's rows alone"
+        );
+        // the candidates as recipe_request asks them (through the visual group), at the registry's minimum or above
+        let calls = std::sync::Mutex::new(Vec::new());
+        let found =
+            story_candidates(&calls, Path::new(env!("CARGO_MANIFEST_DIR")), &input).unwrap();
+        findings_minimum(HAS_TARGET, &w, &found).unwrap();
+        let ids: Vec<&str> = found["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|c| c["id"].as_str())
+            .collect();
+        assert!(
+            ids.len() >= 3 && !ids.contains(&"need") && !ids.contains(&"path"),
+            "{ids:?}"
+        );
+        let mut asked = input.clone();
+        asked["mode"] = json!("compose");
+        asked["picks"] = json!(["rank", "spread", "ends"]
+            .into_iter()
+            .filter(|p| ids.contains(p))
+            .collect::<Vec<_>>());
+        let page = crate::next_leaf::story(&child, &asked).unwrap();
+        let spec = &page["knobs"]["spec"];
+        // this shape (eight members, twenty years, no target) is the single column's, whatever the model picked: the level opens
+        // it, the rank and the members' small multiples follow (fewer than 12 members: in the movers' place, P2 12-01 b)
+        assert_eq!(
+            spec["hero"]["style"]["story_layout"]["layout"], "column",
+            "{spec}"
+        );
+        let ids: Vec<&str> = spec["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|x| x["id"].as_str())
+            .collect();
+        assert_eq!(
+            ids.first(),
+            Some(&"rank"),
+            "the column opens on the lead finding's section (R14, 12-03: the section that holds the lead goes first, the level, a plain average, goes last): {ids:?}"
+        );
+        // 12-07: skel-1206's column_extra (layer 2) adds grey sections up to COLUMN_MIN_SECTIONS (4) after these two: the pair stays first,
+        // the extras are only the ones that keep the colour rule (below, spread, tiles, map, unit grid), never a target or an accent chart
+        assert_eq!(&ids[..2], ["rank", "members"], "{ids:?}");
+        assert!(ids.len() <= 4, "{ids:?}");
+        assert!(
+            ids[2..]
+                .iter()
+                .all(|id| ["below", "spread", "tiles", "map", "grid"].contains(id)),
+            "{ids:?}"
+        );
+        assert!(
+            spec["facts"].get("goal").is_none() && !spec.to_string().contains("目标"),
+            "{spec}"
+        );
+        for key in ["title", "dek"] {
+            assert!(
+                spec[key]
+                    .as_str()
+                    .is_some_and(|t| !t.trim().is_empty() && !t.contains("{}")),
+                "{key}: {}",
+                spec[key]
+            );
+        }
+        // the closing line is optional (ontopic 12-04: nothing to say that the page has not said, no closing band); when there is
+        // one it is a real sentence that is neither the headline nor the dek (the extremes' restatement is metered in
+        // scripts/test_ontopic.py, closing = 0)
+        if !spec["end"].is_null() {
+            let end = spec["end"].as_str().unwrap_or("");
+            assert!(
+                !end.trim().is_empty()
+                    && !end.contains("{}")
+                    && Some(end) != spec["title"].as_str()
+                    && Some(end) != spec["dek"].as_str(),
+                "end: {}",
+                spec["end"]
+            );
+        }
+        // two findings are under the minimum: not this shape, the count said
+        let two = json!({"candidates": [{"id": "rank"}, {"id": "ends"}]});
+        let e = findings_minimum(HAS_TARGET, &w, &two).unwrap_err();
+        assert!(
+            e.starts_with("not this shape") && e.contains("2 findings, fewer than 3"),
+            "{e}"
+        );
+
+        // five members: the ordinary page, the story page's why naming the count
+        let eu5 = ["DE", "FR", "IT", "PL", "SE", "EU27_2020"];
+        let rows5 = valued(&eu5[..], "geo", "ren", &[("freq", "A"), ("unit", "PC")][..]);
+        let (first, all) = first_recipe(&[("ren", &rows5[..])], &EuWide);
+        assert_eq!(first, Some("change"));
+        let why = all
+            .iter()
+            .find(|(n, _)| *n == "page_story")
+            .unwrap()
+            .1
+            .as_ref()
+            .err()
+            .unwrap()
+            .clone();
+        assert!(
+            why.contains("no target row") && why.contains("holds 5 countries, fewer than 8"),
+            "{why}"
+        );
+
+        // a World Bank table of eight economies, no whole row: the story page, no whole; of seven, not
+        let id = "EG.FEC.RNEW.ZS@2";
+        let wb8: Vec<&str> = WB_RANKED.iter().map(|(c, _, _)| *c).collect();
+        let wb_rows = valued(&wb8[..], "country", id, &[][..]);
+        let (first, all) = first_recipe(&[(id, &wb_rows[..])], &WbRanked(Vec::new()));
+        assert_eq!(
+            first,
+            Some("page_story"),
+            "{:?}",
+            all.iter()
+                .map(|(n, r)| (n, r.as_ref().err()))
+                .collect::<Vec<_>>()
+        );
+        let shape = all[all.iter().position(|(n, _)| *n == "page_story").unwrap()]
+            .1
+            .as_ref()
+            .unwrap();
+        assert_eq!((shape.whole.as_ref(), shape.countries.len()), (None, 8));
+        let input = story_input(
+            shape,
+            None,
+            None,
+            (&wb_rows, &BTreeMap::new()),
+            ("人均值", &[]),
+            &WbRanked(Vec::new()),
+        )
+        .unwrap();
+        assert!(
+            input["main"].get("whole").is_none() && input.get("target").is_none(),
+            "{}",
+            input["main"]
+        );
+        // the places the question names (the named field's, 12-06): only members of the main, each once; none named leaves
+        // the key out
+        assert!(input["main"].get("named").is_none(), "{}", input["main"]);
+        let asked = [wb8[1].to_string(), "XXX".to_string(), wb8[1].to_string()];
+        let named = story_input(
+            shape,
+            None,
+            None,
+            (&wb_rows, &BTreeMap::new()),
+            ("人均值", &asked),
+            &WbRanked(Vec::new()),
+        )
+        .unwrap();
+        assert_eq!(named["main"]["named"], json!([wb8[1]]));
+        let found =
+            story_candidates(&calls, Path::new(env!("CARGO_MANIFEST_DIR")), &input).unwrap();
+        findings_minimum(HAS_TARGET, &w, &found).unwrap();
+        // (12-06) a World Bank table's places hold World and regions too, so that a question may name them: the request's
+        // members are the economies alone (place_members), as many as without them, and a member list holding WLD is refused
+        let (_, again) = first_recipe(&[(id, &wb_rows[..])], &WbRanked(Vec::new()));
+        let mut wide = again
+            .into_iter()
+            .find(|(n, _)| *n == "page_story")
+            .unwrap()
+            .1
+            .unwrap();
+        let mut wide_rows = wb_rows.clone();
+        wide_rows.extend(valued(&["WLD", "EAS"], "country", id, &[][..]));
+        for c in ["WLD", "EAS"] {
+            wide.countries.push(c.into());
+            wide.dims.get_mut("country").unwrap().insert(c.into());
+        }
+        let wide_in = story_input(
+            &wide,
+            None,
+            None,
+            (&wide_rows, &BTreeMap::new()),
+            ("人均值", &[]),
+            &WbRanked(Vec::new()),
+        )
+        .unwrap();
+        assert_eq!(wide_in["main"]["members"], input["main"]["members"]);
+        assert_eq!(wide_in["main"]["members"].as_array().unwrap().len(), 8);
+        members_held_off(&wide, &wide_in, &WbRanked(Vec::new())).unwrap();
+        let mut bad = wide_in.clone();
+        bad["main"]["members"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("WLD"));
+        let why = members_held_off(&wide, &bad, &WbRanked(Vec::new())).unwrap_err();
+        assert!(why.contains("WLD"), "{why}");
+        let wb7: Vec<Value> = wb_rows
+            .iter()
+            .filter(|r| r["dims"]["country"] != wb8[7])
+            .cloned()
+            .collect();
+        let (first, _) = first_recipe(&[(id, &wb7[..])], &WbRanked(Vec::new()));
+        assert_ne!(first, Some("page_story"));
+
+        // with a target nothing is passed over: shape_for is shape_of
+        let target = [
+            json!({"src": "target:ren-EU27_2020-2030", "main": "ren", "dims": {"geo": "EU27_2020"}, "slice": {"unit": "PC"}, "time": "2030", "value": "42.5"}),
+        ];
+        let tables: [(&str, &[Value]); 2] = [("ren", &rows[..]), ("targets", &target[..])];
+        let (a, b) = (
+            shape_for(story, &tables, &EuWide).unwrap(),
+            shape_of(&story.eats, &tables, &EuWide).unwrap(),
+        );
+        assert_eq!(
+            (
+                a.target.clone(),
+                a.passed_over.clone(),
+                a.whole.clone(),
+                a.members.clone()
+            ),
+            (b.target, None, None, b.members)
+        );
+        assert!(a.target.is_some());
+    }
+
+    /// naming Germany beside the EU (places_zh Germany, EU) still scopes the page by EU27_2020 alone. With no reviewed name
     /// for the aggregate there is no scope at all, never a raw word.
     #[test]
     fn the_scope_is_the_datas_aggregate_by_its_reviewed_name_or_none() {
@@ -9691,6 +14625,17 @@ mod tests {
         );
         assert_eq!(fill["knobs"]["labels"]["EU27_2020"], "名EU27_2020");
         assert_eq!(spec["title"], "标题");
+        // owner 11-22 23:59: a ranking page never settles a forecast held for a target year
+        let held = crate::l5geo::ScopeRefusal {
+            class: "forecast".into(),
+            reason_zh: "将来".into(),
+            hit: "2030年".into(),
+            target_year: Some(2030),
+        };
+        assert!(matches!(
+            held_settled(Some(&held), Some(&fill)),
+            Err(Stop::NoTable(_))
+        ));
         let unnamed = test_fill(
             column,
             &shape,
@@ -9738,6 +14683,12 @@ mod tests {
         )
         .unwrap();
         without_the_map(&mut rust);
+        // the declared count of the places drawn names them (the ranked codes, 11-21: a page drawing the first n of a ranking
+        // counts only those n); the frozen rust fill counted every row it kept, the same places here
+        let place = rust["knobs"]["spec"]["facts"]["drawn"]["by"].clone();
+        if let Some(place) = place.as_str() {
+            rust["knobs"]["spec"]["facts"]["drawn"]["filter"] = json!({ place: picks.ranked });
+        }
         let page_in = page_input(&external, &shape, &picks, (&main, &[]));
         let calls = std::sync::Mutex::new(Vec::new());
         let asked = Asked {
@@ -9778,6 +14729,33 @@ mod tests {
             .as_array_mut()
             .unwrap()
             .retain(|l| l != "bubbles" && l != "bubble_key");
+        notes_off_the_map(rust);
+    }
+
+    /// The frozen fill less the map points its notes stood on: the notes stand at the bars since 11-22 (an aggregate with no
+    /// map point gets them too), so the points kept with the request, the notes' extent and each note's point go.
+    fn notes_off_the_map(rust: &mut Value) {
+        rust["knobs"]
+            .as_object_mut()
+            .unwrap()
+            .remove("points")
+            .expect("the frozen fill's map points");
+        notes_at_the_bars(&mut rust["knobs"]["spec"]["hero"]["leaves"]["leader_notes"]);
+    }
+
+    /// Frozen leader notes less their extent and each note's map point (the notes stand at the bars since 11-22).
+    fn notes_at_the_bars(notes: &mut Value) {
+        notes
+            .as_object_mut()
+            .unwrap()
+            .remove("ext")
+            .expect("the frozen notes' extent");
+        for n in notes["notes"].as_array_mut().unwrap() {
+            n.as_object_mut()
+                .unwrap()
+                .remove("at")
+                .expect("a frozen note's point");
+        }
     }
 
     /// The frozen fill's facts and formats with what the generator raised so the page's printed differences agree
@@ -9867,18 +14845,32 @@ mod tests {
         (facts, fmts, raised)
     }
 
-    /// The production bindings less form A's notes (the extreme against the mean of the places drawn, 11-03), which the
-    /// frozen rust notes never had: the parity with them holds on every other branch.
+    /// The production bindings less form A's notes (the extreme against the mean of the places drawn, 11-03; the lowest
+    /// of a column page against that mean, 11-23) and their multiples (R1 a: "N times the average in the chart"), which the frozen rust notes
+    /// never had: the parity with them holds on every other branch.
     fn without_mean_notes() -> crate::next_tree::J {
         let mut v = crate::next_tree::bindings().to_value();
-        for (recipe, end) in [("column", "hi"), ("change", "first")] {
+        for (recipe, end, fact) in [
+            ("column", "hi", "fact:vs_mean"),
+            ("column", "lo", "fact:lo_vs_mean"),
+            ("change", "first", "fact:vs_mean"),
+            ("column", "hi", "fact:hi_x_mean"),
+            ("column", "lo", "fact:mean_x_lo"),
+            ("change", "first", "fact:x_mean_chg"),
+        ] {
             let list = v["nodes"]["leader_notes"]["declares_by_recipe"][recipe]["candidates"][end]
                 .as_array_mut()
                 .unwrap();
             let before = list.len();
-            list.retain(|c| c["value_text"] != "fact:vs_mean");
+            list.retain(|c| c["value_text"] != fact);
             assert_eq!(list.len(), before - 1, "{recipe} {end}: one form A note");
         }
+        // the change page's times format serves only its multiple note
+        v["nodes"]["leader_notes"]["declares_by_recipe"]["change"]
+            .as_object_mut()
+            .unwrap()
+            .remove("formats")
+            .expect("the change notes' times format");
         crate::next_tree::J::from_value(&v)
     }
 
@@ -9917,8 +14909,8 @@ mod tests {
             .unwrap()
             .remove("page_in")
             .expect("the page input kept for draw_nodes");
-        // the circles were declared over the map points the flow keeps (knobs.points), their extent the visual group's
-        assert_eq!(page_in["points"], fill["knobs"]["points"]);
+        // no layer stands on a map point (the notes stand at the bars): the flow reads and keeps none
+        assert!(page_in.get("points").is_none() && fill["knobs"].get("points").is_none());
         assert!(
             page_in.get("page").is_none(),
             "the extent is the visual group's (rule extent), not handed in"
@@ -9987,8 +14979,10 @@ mod tests {
     /// their change page declaration: both ends read, the change in percentage points, the measure the page's lead reads)
     /// merge into the q1 ten-year change fill exactly as the rust bubbles_fill and change_bars_fill did
     /// (scripts/fixtures/p4a2/change-rust-fill.json, frozen from them before they were deleted): equal key by key, no key
-    /// more, the circles asked first as the recipe draws them. A ranked place with no map point stops the fill as the rust
-    /// circles did, before any node is asked (F1).
+    /// more. Since 11-22 the change recipe draws no map: the frozen fill is compared less its circles (their leaf data,
+    /// their level fact val, their place in the order with their key, their drawn rows) and the map points its notes stood
+    /// on, the rest key by key as before. A ranked place with no map point no longer stops the fill (F1): the notes stand
+    /// at the bars.
     #[test]
     fn declare_equals_rust_fill_on_a_change_page() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -9997,17 +14991,30 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
+        // the frozen fill less its circles (11-22: the change page has no map), nothing else taken out
+        rust["knobs"]["spec"]["hero"]["leaves"]
+            .as_object_mut()
+            .unwrap()
+            .remove("bubbles")
+            .expect("the frozen fill's circles");
+        rust["knobs"]["spec"]["facts"]
+            .as_object_mut()
+            .unwrap()
+            .remove("val")
+            .expect("the frozen circles' level fact");
+        rust["order"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|l| l != "bubbles" && l != "bubble_key");
+        rust["drawn"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|d| d["layer"] != "bubbles");
+        notes_off_the_map(&mut rust);
         let change = recipe("change");
         assert_eq!(
             (change.external.clone(), change.points.clone()),
-            (
-                vec![
-                    "bubbles".to_string(),
-                    "bars".to_string(),
-                    "leader_notes".to_string()
-                ],
-                vec!["bubbles".to_string(), "leader_notes".to_string()]
-            )
+            (vec!["bars".to_string(), "leader_notes".to_string()], vec![])
         );
         let main = q1_ten_years();
         let shape = shape_of(&change.eats, &[("sdg", &main[..])], &Hubs).unwrap();
@@ -10055,6 +15062,15 @@ mod tests {
             rust["knobs"]["spec"]["facts"],
             rust["knobs"]["spec"]["fmts"],
         ) = (json!(facts), json!(fmts));
+        // the same rows, row for row: the frozen fill took the circles' t1 rows first, the bars alone read each place's two
+        // ends together (11-22), so the rows are compared in one order (by src)
+        let by_src = |v: &mut Value| {
+            v.as_array_mut()
+                .unwrap()
+                .sort_by(|a, b| a["src"].as_str().cmp(&b["src"].as_str()))
+        };
+        by_src(&mut rust["rows"]);
+        by_src(&mut fill["rows"]);
         let mut differs = Vec::new();
         fill_diff(&rust, &fill, "fill", &mut differs);
         assert!(
@@ -10067,16 +15083,9 @@ mod tests {
             .filter(|e| e["request"] == "node_declare")
             .map(|e| e["node"].as_str())
             .collect();
-        assert_eq!(
-            asked,
-            [
-                Some("bubbles"),
-                Some("bars"),
-                Some("leader_notes"),
-                Some("finding")
-            ]
-        );
-        // F1: a ranked place the map point table has no point for (an aggregate) stops the fill, no node asked
+        assert_eq!(asked, [Some("bars"), Some("leader_notes"), Some("finding")]);
+        // F1: a ranked place the map point table has no point for (an aggregate) no longer stops the fill (11-22: the notes
+        // stand at the bars, no layer on a map point): the bars, the notes and the finding are each declared
         let mut picks = picks;
         picks.ranked.push("EU27_2020".into());
         let calls = std::sync::Mutex::new(Vec::new());
@@ -10084,7 +15093,7 @@ mod tests {
             calls: &calls,
             page_in: Some(&page_in),
         };
-        let why = fill_of(
+        fill_of(
             change,
             &shape,
             &picks,
@@ -10094,12 +15103,18 @@ mod tests {
             false,
             Some(&asked),
         )
-        .unwrap_err();
-        assert!(
-            why.starts_with("not this shape: ") && why.contains("EU27_2020"),
-            "{why}"
+        .unwrap_or_else(|e| panic!("an aggregate ranked: {e}"));
+        let calls = calls.into_inner().unwrap();
+        let asked: Vec<Option<&str>> = calls
+            .iter()
+            .filter(|e| e["request"] == "node_declare")
+            .map(|e| e["node"].as_str())
+            .collect();
+        assert_eq!(
+            asked,
+            [Some("bars"), Some("leader_notes"), Some("finding")],
+            "{calls:#?}"
         );
-        assert!(calls.into_inner().unwrap().is_empty());
     }
 
     /// S3 (P4a): the q1 column page with its bars bound external over the production bindings, the whole path: fill_of
@@ -10231,6 +15246,8 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -10321,6 +15338,8 @@ mod tests {
             claims: picked["claims"].as_array().unwrap().clone(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -10537,59 +15556,54 @@ mod tests {
     /// The column recipe takes one frequency throughout (one_freq): years, half years (2026-S1) or months (2026-09), kept as
     /// the shape's freq; a quarterly main or one that mixes is not this shape, named. Every other recipe still asks for
     /// annual, so a half-yearly main reaches column alone.
-    /// A place the map has no point for (the EU named beside countries) is not the column page's shape, whose circles and
-    /// notes stand on map points, and goes to the bars alone (ranked_bars), on a World Bank page (iso3: EUU) as on a Eurostat
-    /// one (EU27_2020); countries alone stay on the column page.
+    /// A place the map has no point for (the EU named beside countries) is the column page's shape as countries are (11-22:
+    /// its notes stand at the bars, no layer on a map point), on a World Bank page (iso3: EUU) as on a Eurostat one
+    /// (EU27_2020). The bars alone (ranked_bars) eat, pick and answer as column does, take no chart it does not, and are
+    /// tried after it, so no page reaches them: they stay registered, a fallback.
     #[test]
-    fn a_place_off_the_map_goes_to_the_bars_alone() {
+    fn a_place_off_the_map_stays_on_the_column_page() {
         let s = |c: &[&str]| c.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         let (column, bars) = (recipe("column"), recipe("ranked_bars"));
-        assert!(!column.points.is_empty() && bars.points.is_empty() && bars.layers == ["bars"]);
-        for (ranked, off) in [
-            (s(&["USA", "EUU", "CHN"]), "EUU"),
-            (s(&["US", "EU27_2020", "CN"]), "EU27_2020"),
+        assert!(column.points.is_empty() && column.layers.iter().any(|l| l == "leader_notes"));
+        assert_eq!(
+            (&bars.eats, &bars.picks, &bars.relation),
+            (&column.eats, &column.picks, &column.relation)
+        );
+        assert!(bars.charts.iter().all(|c| column.charts.contains(c)));
+        for ranked in [
+            s(&["USA", "EUU", "CHN"]),
+            s(&["US", "EU27_2020", "CN"]),
+            s(&["USA", "CHN"]),
+            s(&["US", "DE", "CN"]),
         ] {
-            let (stage, why) = on_the_map(column, &ranked, &Hubs).unwrap_err();
-            assert!(
-                stage == "shape" && why.starts_with("not this shape: ") && why.contains(off),
-                "{why}"
-            );
-            assert_eq!(on_the_map(bars, &ranked, &Hubs), Ok(()));
-        }
-        for ranked in [s(&["USA", "CHN"]), s(&["US", "DE", "CN"])] {
             assert_eq!(on_the_map(column, &ranked, &Hubs), Ok(()), "{ranked:?}");
         }
         let names: Vec<&str> = Hubs.recipes().iter().map(|r| r.name.as_str()).collect();
         let at = |n: &str| names.iter().position(|x| *x == n).unwrap();
         assert!(
             at("column") < at("ranked_bars"),
-            "the bars alone are tried after the column page"
+            "the column page is tried first"
         );
     }
 
     /// The same for a change (owner 11-19 23:1x): a place the map has no point for (World Bank's regions and the world, the
-    /// EU) is not the change page's shape, whose circles and notes stand on map points, and goes to the change bars alone
-    /// (change_bars: the change page's bars, its eats and picks, no layer on the map), which answers Change as the change
-    /// page does and is tried right after it; countries alone stay on the change page.
+    /// EU) is the change page's shape (11-22: its notes stand at the bars). The change bars alone (change_bars) eat, pick and
+    /// answer as change does, take no chart it does not, and are tried right after it, so no page reaches them.
     #[test]
-    fn a_change_with_a_place_off_the_map_goes_to_the_change_bars_alone() {
+    fn a_change_with_a_place_off_the_map_stays_on_the_change_page() {
         let s = |c: &[&str]| c.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         let (change, bars) = (recipe("change"), recipe("change_bars"));
-        assert!(!change.points.is_empty() && bars.points.is_empty() && bars.layers == ["bars"]);
-        assert_eq!((&bars.eats, &bars.picks), (&change.eats, &change.picks));
-        assert_eq!(bars.relation.as_deref(), Some("Change"));
-        for (ranked, off) in [
-            (s(&["WLD", "SSF", "SAS"]), "WLD"),
-            (s(&["DE", "EU27_2020", "FR"]), "EU27_2020"),
+        assert!(change.points.is_empty() && change.layers.iter().any(|l| l == "leader_notes"));
+        assert_eq!(
+            (&bars.eats, &bars.picks, &bars.relation),
+            (&change.eats, &change.picks, &change.relation)
+        );
+        assert!(bars.charts.iter().all(|c| change.charts.contains(c)));
+        for ranked in [
+            s(&["WLD", "SSF", "SAS"]),
+            s(&["DE", "EU27_2020", "FR"]),
+            s(&["USA", "CHN"]),
         ] {
-            let (stage, why) = on_the_map(change, &ranked, &Hubs).unwrap_err();
-            assert!(
-                stage == "shape" && why.starts_with("not this shape: ") && why.contains(off),
-                "{why}"
-            );
-            assert_eq!(on_the_map(bars, &ranked, &Hubs), Ok(()));
-        }
-        for ranked in [s(&["USA", "CHN"]), s(&["SE", "DE", "FR"])] {
             assert_eq!(on_the_map(change, &ranked, &Hubs), Ok(()), "{ranked:?}");
         }
         let names: Vec<&str> = Hubs.recipes().iter().map(|r| r.name.as_str()).collect();
@@ -10597,17 +15611,405 @@ mod tests {
         assert_eq!(at("change_bars"), at("change") + 1);
     }
 
+    /// 11-22, end to end on two data shapes: a ranking of one year and a change over two whose places hold an aggregate with
+    /// no map point (the EU beside four countries, at the top end so a note names it) are a column and a change page with
+    /// notes, as countries alone are. No map point is asked (the catalogue would panic), each note names a ranked place and
+    /// holds no point, the page input carries the ranked places' names (the EU's among them), and the real leaf child draws
+    /// the notes at the bars; the page is published (the whole-page check passes) and checked clean.
+    #[test]
+    fn an_aggregate_page_is_a_column_or_change_page_with_notes() {
+        struct Aggregates;
+        impl Catalogue for Aggregates {
+            fn top5(
+                &self,
+                _: &str,
+                _: &[String],
+                _: bool,
+                _: Option<i32>,
+                _: Option<i32>,
+            ) -> crate::l5geo::Ranking {
+                unreachable!()
+            }
+            fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+                unreachable!()
+            }
+            fn source(&self) -> &Value {
+                &Value::Null
+            }
+            // the aggregate is kept among the places, as a question naming it beside countries keeps it
+            fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+                Ok(codes.to_vec())
+            }
+            fn zh_names(
+                &self,
+                scheme: &str,
+                codes: &[String],
+            ) -> Result<BTreeMap<String, String>, Vec<String>> {
+                Hubs.zh_names(scheme, codes)
+            }
+            fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+                Hubs.members(aggregate)
+            }
+            fn place_points(&self, codes: &[String]) -> Result<BTreeMap<String, [f64; 2]>, String> {
+                panic!("a map point asked for {codes:?}")
+            }
+        }
+        let places = ["EU27_2020", "DE", "FR", "IT", "SE"];
+        let value = |code: &str, t: &str| {
+            let (base, delta) = match code {
+                "EU27_2020" => (30.0, 9.5),
+                "DE" => (25.0, 3.0),
+                "FR" => (20.0, 1.0),
+                "IT" => (15.0, -2.0),
+                _ => (10.0, -4.5),
+            };
+            format!("{:.1}", if t == "2024" { base + delta } else { base })
+        };
+        for (name, years) in [("column", &["2024"][..]), ("change", &["2015", "2024"][..])] {
+            let r = recipe(name);
+            let mut main = ring_rows(
+                "sdg_07_40",
+                &[("freq", "A"), ("unit", "PC")],
+                ("geo", &places),
+                years,
+            );
+            for row in main.iter_mut() {
+                let v = value(
+                    row["dims"]["geo"].as_str().unwrap(),
+                    row["time"].as_str().unwrap(),
+                );
+                row["value"] = json!(v);
+            }
+            let shape = shape_of(&r.eats, &[("sdg_07_40", &main[..])], &Aggregates)
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
+            let picks = picks_of(&r.picks, &shape, &main, &[]).unwrap();
+            assert_eq!(
+                picks.ranked.first().map(String::as_str),
+                Some("EU27_2020"),
+                "{name}"
+            );
+            assert_eq!(on_the_map(r, &picks.ranked, &Aggregates), Ok(()), "{name}");
+            let mut fill = test_fill(
+                r,
+                &shape,
+                &picks,
+                (&main, &[]),
+                &Aggregates,
+                ("标题", "导语"),
+                false,
+            )
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(
+                fill["order"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("leader_notes")),
+                "{name}"
+            );
+            assert!(
+                fill["knobs"].get("points").is_none(),
+                "{name}: no map point kept"
+            );
+            assert_eq!(
+                fill["page_in"]["names"]["EU27_2020"], "名EU27_2020",
+                "{name}: the notes' names"
+            );
+            assert_eq!(fill["page_in"]["scoped"], json!(false), "{name}");
+            let notes = fill["knobs"]["spec"]["hero"]["leaves"]["leader_notes"].clone();
+            assert!(notes.get("ext").is_none(), "{name}: {notes}");
+            let named: Vec<&str> = notes["notes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|n| {
+                    assert!(n.get("at").is_none(), "{name}: {n}");
+                    n["name"].as_str().unwrap()
+                })
+                .collect();
+            assert!(named.contains(&"EU27_2020"), "{name}: {named:?}");
+            assert!(
+                named.iter().all(|c| picks.ranked.iter().any(|r| r == c)),
+                "{name}"
+            );
+            let dek = dek_finding(&fill).map_or_else(|| "导语".to_string(), |d| d.0);
+            page_words(&mut fill, ("标题", &dek, "栏目"));
+            let (html, ledger, refs, spec, rows, facts) = published_page(name, fill);
+            assert_eq!(
+                crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows, &facts),
+                Vec::<String>::new(),
+                "{name}"
+            );
+            assert!(
+                html.contains(r#"data-layer="leader_notes""#),
+                "{name}: the notes drawn"
+            );
+            assert!(
+                html.contains(r#"<span data-src="name:zh_names:iso3:EU27_2020">"#)
+                    || html.contains("名EU27_2020"),
+                "{name}: the EU named"
+            );
+        }
+    }
+
+    /// v8 (rounds 17-18): a column page of ten members whose first two bars all but tie (the first bar's end was reached only
+    /// past the second bar's value, so its note found no free place and the page stopped at notes_dropped). Drawn by the
+    /// real leaf child on two data shapes (a Eurostat-coded page and a World Bank iso3 page), both its notes are laid and
+    /// nothing is dropped.
+    #[test]
+    fn a_column_page_whose_first_two_bars_all_but_tie_keeps_both_its_notes() {
+        // Eurostat-coded rows
+        let codes = ["CN", "IN", "ZA", "JP", "US", "DE", "FR", "BR", "RU", "TR"];
+        let life = [
+            78.02, 77.85, 74.53, 74.37, 73.44, 72.53, 72.40, 72.24, 71.93, 67.80,
+        ];
+        let mut main = group_rows(&codes, &["2025"]);
+        for (row, v) in main.iter_mut().zip(life) {
+            row["value"] = json!(format!("{v:.2}"));
+        }
+        let (fill, _) = group_request_by(
+            "2025 年各国人均预期寿命谁最长？",
+            main,
+            json!([]),
+            ("column", "horizontal_bar"),
+        );
+        let fill = fill.unwrap_or_else(|e| panic!("eurostat: {e:?}"));
+        let notes = fill["knobs"]["spec"]["hero"]["leaves"]["leader_notes"]["notes"]
+            .as_array()
+            .map_or(0, Vec::len);
+        assert_eq!(notes, 2, "the page declares its first and last note");
+        let (html, ..) = group_published_by(fill, "column", "eurostat near tie");
+        assert!(html.contains(r#"data-layer="leader_notes""#));
+        LAST_DROPPED.with(|d| assert!(d.borrow().is_empty(), "eurostat: dropped {:?}", d.borrow()));
+        // World Bank rows (iso3), the same two bars all but tied
+        let id = "SP.DYN.LE00.IN@2";
+        let tied = [
+            ("CHN", "78.02"),
+            ("IND", "77.85"),
+            ("USA", "74.53"),
+            ("IDN", "74.37"),
+            ("PAK", "73.44"),
+            ("NGA", "72.53"),
+            ("BRA", "72.40"),
+            ("BGD", "67.80"),
+        ];
+        let rows: Vec<Value> = tied
+            .iter()
+            .map(|(c, v)| {
+                json!({"src": format!("series:{id}/{c}:2024:value"), "table": id,
+                    "dims": {"country": c}, "time": "2024", "value": v})
+            })
+            .collect();
+        let run = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(run.path().join("shadow")).unwrap();
+        std::fs::write(run.path().join("claims.jsonl"), "").unwrap();
+        std::fs::write(
+            run.path().join("shadow/candidate_sheet-s1.json"),
+            json!({"candidates": []}).to_string(),
+        )
+        .unwrap();
+        std::fs::write(run.path().join("le.csv"), "").unwrap();
+        let prepared = Prepared {
+            id: id.into(),
+            title: String::new(),
+            file: "le.csv".into(),
+            args: Map::new(),
+            sheet: "s1".into(),
+            claims: Vec::new(),
+            places_zh: Vec::new(),
+            companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
+            asked: json!([]),
+            relation: None,
+        };
+        let calls = std::sync::Mutex::new(Vec::new());
+        let cat = WbRanked(rows);
+        let fill = recipe_request(
+            run.path(),
+            &[prepared],
+            &["horizontal_bar"],
+            recipe("column"),
+            &cat,
+            (
+                "2024 年各国人均预期寿命谁最长？",
+                ("标题", "导语", "栏目"),
+                &[],
+            ),
+            (&calls, None),
+        )
+        .unwrap_or_else(|e| panic!("world bank: {e:?}"));
+        let (html, ..) = group_published_by(fill, "column", "wb near tie");
+        assert!(html.contains(r#"data-layer="leader_notes""#));
+        LAST_DROPPED.with(|d| {
+            assert!(
+                d.borrow().is_empty(),
+                "world bank: dropped {:?}",
+                d.borrow()
+            )
+        });
+    }
+
+    /// A World Bank change page over three regions (aggregates, iso3 codes with no map point): the change page, not the
+    /// bars alone, so its notes stand at the bars; the first one compares (with the mean of the places drawn or with the
+    /// second) and the last, in the same words, with the one before it, on a rise and on a fall.
+    #[test]
+    fn a_three_region_world_bank_change_page_notes_compare_its_ends() {
+        let id = "SH.H2O.SMDW.ZS@2";
+        const REGIONS: [(&str, &str); 3] = [("SAS", "8S"), ("SSF", "ZF"), ("LCN", "ZJ")];
+        struct Regions;
+        impl Catalogue for Regions {
+            fn top5(
+                &self,
+                _: &str,
+                _: &[String],
+                _: bool,
+                _: Option<i32>,
+                _: Option<i32>,
+            ) -> crate::l5geo::Ranking {
+                unreachable!()
+            }
+            fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+                unreachable!()
+            }
+            fn source(&self) -> &Value {
+                &Value::Null
+            }
+            fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+                Ok(codes.to_vec())
+            }
+            fn zh_names(
+                &self,
+                scheme: &str,
+                codes: &[String],
+            ) -> Result<BTreeMap<String, String>, Vec<String>> {
+                Hubs.zh_names(scheme, codes)
+            }
+            fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+                Hubs.members(aggregate)
+            }
+            fn place_points(&self, codes: &[String]) -> Result<BTreeMap<String, [f64; 2]>, String> {
+                panic!("a map point asked for {codes:?}")
+            }
+            fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+                Some(crate::l5geo::TableMeta {
+                    id: id.into(),
+                    worldbank: true,
+                    dims: Vec::new(),
+                    end_year: None,
+                    places: REGIONS
+                        .iter()
+                        .map(|(c, i)| (i.to_string(), c.to_string()))
+                        .collect(),
+                    place_members: Vec::new(),
+                    freqs: Vec::new(),
+                    unit: Some(crate::l5geo::Unit {
+                        code: "PC_POP".into(),
+                        label: String::new(),
+                        kind: Some("rate"),
+                    }),
+                })
+            }
+        }
+        // a rise (the shares of the population with safe water) and a fall (a rate per thousand), three regions each
+        for (label, start, end) in [
+            (
+                "rise",
+                [("SAS", 50.0), ("SSF", 20.0), ("LCN", 60.0)],
+                [("SAS", 83.3), ("SSF", 33.6), ("LCN", 68.1)],
+            ),
+            (
+                "fall",
+                [("SAS", 90.0), ("SSF", 100.0), ("LCN", 40.0)],
+                [("SAS", 60.5), ("SSF", 59.3), ("LCN", 15.1)],
+            ),
+        ] {
+            let r = recipe("change");
+            let mut main = Vec::new();
+            for (code, _) in REGIONS {
+                for (t, vals) in [("2000", start), ("2022", end)] {
+                    let v = vals.iter().find(|(c, _)| *c == code).unwrap().1;
+                    main.push(
+                        json!({"src": format!("series:{id}/{code}:{t}:value"), "table": id,
+                        "dims": {"country": code}, "time": t, "value": format!("{v:.1}")}),
+                    );
+                }
+            }
+            let shape = shape_of(&r.eats, &[(id, &main[..])], &Regions)
+                .unwrap_or_else(|e| panic!("{label}: {e}"));
+            let picks = picks_of(&r.picks, &shape, &main, &[]).unwrap();
+            assert_eq!(picks.ranked.len(), 3, "{label}");
+            assert_eq!(on_the_map(r, &picks.ranked, &Regions), Ok(()), "{label}");
+            let fill = test_fill(
+                r,
+                &shape,
+                &picks,
+                (&main, &[]),
+                &Regions,
+                ("标题", "导语"),
+                false,
+            )
+            .unwrap_or_else(|e| panic!("{label}: {e}"));
+            let notes = fill["knobs"]["spec"]["hero"]["leaves"]["leader_notes"]["notes"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{label}: no notes"))
+                .clone();
+            let said: Vec<(String, Vec<String>)> = notes
+                .iter()
+                .map(|n| {
+                    (
+                        n["name"].as_str().unwrap().to_string(),
+                        n["text"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .filter_map(|t| t["word"].as_str().map(String::from))
+                            .collect(),
+                    )
+                })
+                .collect();
+            // the first end's note and the last's, as the cases pick them: the mean for a leader of three, the one before the last
+            let want: [&[&str]; 2] = if label == "rise" {
+                [
+                    &["column.note.rise_most", "column.note.x_mean_after"],
+                    &["column.note.rise_least", "column.note.vs_prev"],
+                ]
+            } else {
+                [
+                    &["column.note.fall_least", "column.note.vs_next"],
+                    &["column.note.fall_most", "column.note.vs_prev"],
+                ]
+            };
+            for ((_, words), want) in said.iter().zip(want) {
+                assert_eq!(words, want, "{label}");
+            }
+            assert_eq!(said.len(), 2, "{label}: {said:?}");
+            // each end's note carries a comparison word beside its own change, not its own change alone
+            for (code, words) in &said {
+                assert!(
+                    words
+                        .iter()
+                        .any(|w| w.contains("vs_") || w.contains("x_mean")),
+                    "{label}: the note of {code} compares nothing: {words:?}"
+                );
+            }
+        }
+    }
+
     /// on_the_map tells "try the next recipe" from "stop the page" by the refusal's words alone, so the words (NO_POINT),
     /// the place that writes them (next_flow place_points_reply, reached here through the catalogue's own place_points and
     /// the two groups' doors) and that reading are held together: a reworded refusal fails here instead of quietly turning
-    /// the EU page from the bars alone into a stopped page. A refusal that only quotes the words, or any other, stops.
+    /// the EU page from the next recipe into a stopped page. A refusal that only quotes the words, or any other, stops. No
+    /// recipe stands a layer on a map point since 11-22, so the column page with its circles is the one that does here.
     #[test]
     fn the_no_point_words_tie_the_map_refusal_to_the_recipe_switch() {
         assert_eq!(
             crate::next_flow::NO_POINT,
             "the map point table has no point for"
         );
-        let column = recipe("column");
+        let column = &Recipe {
+            points: vec!["bubbles".into()],
+            ..recipe("column").clone()
+        };
         for code in ["EUU", "EU27_2020"] {
             let why = Hubs.place_points(&[code.to_string()]).unwrap_err();
             assert_eq!(
@@ -10707,7 +16109,14 @@ mod tests {
         let half = at(&["2026-S1"]);
         let main = period_rows("nrg_pc_204", false, &[("SE", &half), ("DE", &half)]);
         for r in Hubs.recipes().iter().filter(|r| {
-            !["column", "ranked_bars", "flow", "block_ranks"].contains(&r.name.as_str())
+            ![
+                "column",
+                "ranked_bars",
+                "flow",
+                "block_ranks",
+                "total_columns",
+            ]
+            .contains(&r.name.as_str())
         }) {
             assert_eq!(
                 shape_of(&r.eats, &[("nrg_pc_204", &main[..])], &Hubs).unwrap_err(),
@@ -10925,7 +16334,23 @@ mod tests {
             vec![("2026-09".to_string(), places[14..].to_vec())]
         );
         assert_eq!(LATEST_PERIOD_PCT, 80);
-        // an annual main: its last year, whatever the count, and no record
+        // an annual main: its last year when at least half as many hold it as the best year (three of four), else the latest
+        // year that many hold, the later one recorded with the countries it misses (dev g10: one of seven)
+        assert_eq!(LATEST_YEAR_PCT, 50);
+        let mut most = ring_rows(
+            "sdg",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", &["SE", "BE", "DE", "FR"]),
+            &["2024"],
+        );
+        most.extend(ring_rows(
+            "sdg",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", &["SE", "BE", "DE"]),
+            &["2025"],
+        ));
+        let shape = shape_of(&column.eats, &[("sdg", &most[..])], &Hubs).unwrap();
+        assert_eq!((shape.year.as_str(), shape.passed.len()), ("2025", 0));
         let mut annual = ring_rows(
             "sdg",
             &[("freq", "A"), ("unit", "PC")],
@@ -10939,13 +16364,43 @@ mod tests {
             &["2025"],
         ));
         let shape = shape_of(&column.eats, &[("sdg", &annual[..])], &Hubs).unwrap();
-        assert_eq!((shape.year.as_str(), shape.passed.len()), ("2025", 0));
+        assert_eq!(shape.year, "2024", "one of four at 2025 is 25%");
+        assert_eq!(
+            shape.passed,
+            vec![(
+                "2025".to_string(),
+                vec!["BE".to_string(), "DE".into(), "FR".into()]
+            )]
+        );
         let picks = picks_of(&column.picks, &shape, &annual, &[]).unwrap();
-        assert!(test_fill(
+        let ends = test_fill(
             column,
             &shape,
             &picks,
             (&annual, &[]),
+            &Hubs,
+            ("标题", "导语"),
+            false,
+        )
+        .unwrap()["ends"]
+            .clone();
+        assert_eq!(ends["t1"], "2024");
+        assert_eq!(ends["later"][0]["period"], "2025");
+        assert_eq!(ends["later"][0]["missing"], json!(["BE", "DE", "FR"]));
+        // a year most hold keeps no record, as before
+        let picks = picks_of(
+            &column.picks,
+            &shape_of(&column.eats, &[("sdg", &most[..])], &Hubs).unwrap(),
+            &most,
+            &[],
+        )
+        .unwrap();
+        let shape = shape_of(&column.eats, &[("sdg", &most[..])], &Hubs).unwrap();
+        assert!(test_fill(
+            column,
+            &shape,
+            &picks,
+            (&most, &[]),
             &Hubs,
             ("标题", "导语"),
             false
@@ -11014,8 +16469,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": "column"});
         let published =
@@ -11029,7 +16487,7 @@ mod tests {
     #[allow(clippy::type_complexity)]
     fn published_page(
         name: &str,
-        mut fill: Value,
+        fill: Value,
     ) -> (
         String,
         BTreeMap<String, String>,
@@ -11038,6 +16496,30 @@ mod tests {
         Vec<crate::next_facts::Row>,
         Vec<crate::next_facts::Fact>,
     ) {
+        let (html, ledger, refs, spec, rows, facts, _) =
+            published_page_asked(name, fill, "").unwrap_or_else(|e| panic!("{e}"));
+        (html, ledger, refs, spec, rows, facts)
+    }
+
+    /// published_page for the run's question `question` (the page's request constants are held to it, as the flow's
+    /// leaf_page publishes it), with the request's knobs beside the rest; Err says which step refused.
+    #[allow(clippy::type_complexity)]
+    fn published_page_asked(
+        name: &str,
+        mut fill: Value,
+        question: &str,
+    ) -> Result<
+        (
+            String,
+            BTreeMap<String, String>,
+            Vec<String>,
+            crate::next_facts::Spec,
+            Vec<crate::next_facts::Row>,
+            Vec<crate::next_facts::Fact>,
+            Value,
+        ),
+        String,
+    > {
         fill["knobs"]["shapes"] = json!("runtime/pi/assets/naturalearth-admin0-50m.geojson");
         fill["knobs"]["spec"]["kicker"] = json!("栏目");
         fill["knobs"]["spec"]["source"] = json!("来源");
@@ -11057,8 +16539,8 @@ mod tests {
         };
         let page = match crate::next_flow::visual_call(&calls, "leaf_fill", request) {
             Ok(crate::next_visual::Reply::Filled(page)) => page,
-            Ok(_) => panic!("{name}: not a filled page"),
-            Err(e) => panic!("{name}: leaf fill: {e}"),
+            Ok(_) => return Err(format!("{name}: not a filled page")),
+            Err(e) => return Err(format!("{name}: leaf fill: {e}")),
         };
         let dir = tempfile::tempdir().unwrap();
         let bundle = {
@@ -11079,13 +16561,16 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question,
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": name});
         let published =
             crate::next_flow::publish_leaf_page(&calls, &bundle.dir, name, (&leaf, &plan), &qa)
-                .unwrap_or_else(|e| panic!("{name}: publish: {e}"));
+                .map_err(|e| format!("{name}: publish: {e}"))?;
         let html = std::fs::read_to_string(bundle.dir.join(&published.html_ref)).unwrap();
         let text = std::fs::read_to_string(
             bundle
@@ -11096,17 +16581,18 @@ mod tests {
         )
         .unwrap();
         let mut back: Value = serde_json::from_str(&text).unwrap();
-        (
+        Ok((
             html,
             serde_json::from_value(back["ledger"].take()).unwrap(),
             serde_json::from_value(back["refs"].take()).unwrap(),
             serde_json::from_value(back["spec"].take()).unwrap(),
             serde_json::from_value(back["rows"].take()).unwrap(),
             serde_json::from_value(back["facts"].take()).unwrap(),
-        )
+            back["knobs"].take(),
+        ))
     }
 
-    /// 东亚 (owner 11-13): a question naming East Asia by its near word gets EAS drawn under its own label and the near note on
+    /// East Asia (owner 11-13): a question naming East Asia by its near word gets EAS drawn under its own label and the near note on
     /// the unit line, as words; named by the aggregate's own words, or not drawn, the line stays; no unit line refuses.
     #[test]
     fn a_near_word_puts_its_note_on_the_unit_line() {
@@ -11142,7 +16628,7 @@ mod tests {
         assert!(near_noted(&mut no_unit, "南亚、东亚的通电率", &read)
             .unwrap_err()
             .starts_with("not this shape"));
-        // 东亚 not read as a place (东亚国家), the table's EAS row drawn all the same: no note
+        // "East Asia" not read as a place ("East Asian countries"), the table's EAS row drawn all the same: no note
         let mut unread = page();
         near_noted(&mut unread, "东亚国家的通电率谁最高？", &[]).unwrap();
         assert_eq!(unread, page());
@@ -11407,7 +16893,7 @@ mod tests {
     }
 
     /// "No data" is said only of a named place the fetch asked the source for (n37, 11-09: the EU named, the World Bank
-    /// fetch for the United States and China only, the page said 欧盟无数据 where the source holds 2.227). On both shapes:
+    /// fetch for the United States and China only, the page said "no data for the EU" where the source holds 2.227). On both shapes:
     /// a place filter listing other codes stops the page (a fill stop, no other recipe tried) and says nothing; a filter
     /// listing the place, or no filter, says it as before; a named place with a row is printed whatever the filter.
     #[test]
@@ -11798,7 +17284,7 @@ mod tests {
             let (html, ledger, refs, spec, rows, facts) = published_page(name, fill);
             let check =
                 |page: &str, s: &crate::next_facts::Spec, rows: &[crate::next_facts::Row]| {
-                    crate::next_leaf::check_leaf_page(page, &ledger, &refs, s, rows, &facts)
+                    crate::next_leaf::check_leaf_page(page, &ledger, &refs, "", s, rows, &facts)
                 };
             assert_eq!(check(&html, &spec, &rows), Vec::<String>::new(), "{name}");
             assert_eq!(
@@ -11882,9 +17368,9 @@ mod tests {
     }
 
     /// A half-yearly ranking (nrg_pc_204's shape, latest period 2026-S1) is published as a column page that names its period
-    /// honestly: the year line under the bars and the dek's period both print "2026 年上半年", the year and the half each
+    /// honestly: the year line under the bars and the dek's period both print "2026 nian shang-bannian" (2026, first half), the year and the half each
     /// from its ledger entry (period:<t>:2026-S1.y and .h; fact:lead1.t.y and .t.h), and the year is never printed as a year
-    /// of its own ("2026 年" with no half after it).
+    /// of its own ("2026 nian", the year word, with no half after it).
     #[test]
     fn a_half_yearly_ranking_is_published_naming_its_half_year() {
         let at = |v: &'static str| -> Vec<(&'static str, &'static str)> {
@@ -11911,7 +17397,7 @@ mod tests {
     }
 
     /// A monthly ranking (une_rt_m's shape) is published at the month nearly every place holds: its year line and the dek print
-    /// "2026 年 8 月", the year and the month each from its ledger entry.
+    /// "2026 nian 8 yue" (August 2026), the year and the month each from its ledger entry.
     #[test]
     fn a_monthly_ranking_is_published_naming_its_month() {
         let full: &[(&str, &str)] = &[("2026-08", "6.2"), ("2026-09", "6.1")];
@@ -11934,8 +17420,8 @@ mod tests {
         );
     }
 
-    /// The counter-case: on a half-yearly page a title the model types "2026 年" into is refused (a year is typed only
-    /// through a placeholder, and the leaf prints the period with its half), and so is "{lead1.t}年", a year written after
+    /// The counter-case: on a half-yearly page a title the model types "2026 nian" (2026, year word) into is refused (a year is typed only
+    /// through a placeholder, and the leaf prints the period with its half), and so is "{lead1.t}" followed by the year word, a year written after
     /// the period placeholder.
     #[test]
     fn a_bare_year_title_on_a_half_yearly_page_is_refused() {
@@ -12058,8 +17544,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": "column"});
         let published =
@@ -12225,8 +17714,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: Some(&strip),
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": "column"});
         let published =
@@ -12258,10 +17750,15 @@ mod tests {
         assert_eq!(
             names,
             [
+                "total_columns",
                 "scmp",
                 "ring",
+                "composition_story",
                 "composition_steps",
                 "composition",
+                "page_story",
+                "page_short3",
+                "page_named",
                 "one_line",
                 "change",
                 "change_bars",
@@ -12341,7 +17838,7 @@ mod tests {
         );
         let spec = &fill["knobs"]["spec"];
         // no big numbers: the bars' and bubbles' family val and the count of places they draw (the unit line's scope), and
-        // the leader notes' hi, lo, gap and times, and the highest's note's mean of the places drawn, in no hero.data key
+        // the leader notes' hi, lo, gap and times, and the mean of the places drawn the highest's and the lowest's notes read, in no hero.data key
         assert_eq!(
             spec["facts"]
                 .as_object()
@@ -12349,13 +17846,24 @@ mod tests {
                 .keys()
                 .collect::<Vec<_>>(),
             [
-                "drawn", "gap", "hi", "lead1", "lo", "mean", "mean_n", "mean_sum", "times", "val",
-                "vs_mean"
+                "drawn",
+                "gap",
+                "hi",
+                "hi_x_mean",
+                "lead1",
+                "lo",
+                "mean",
+                "mean_n",
+                "mean_sum",
+                "mean_x_lo",
+                "times",
+                "val"
             ]
         );
+        // the count names the ranked places it counts (a page drawing the first n of a ranking counts those n)
         assert_eq!(
             spec["facts"]["drawn"],
-            json!({"op": "n", "by": "geo", "table": "sdg", "time": "2025", "fmt": "n"})
+            json!({"op": "n", "by": "geo", "table": "sdg", "time": "2025", "filter": {"geo": ["SE", "DE", "FR", "BE"]}, "fmt": "n"})
         );
         // the dek's finding: the highest place against the lowest, on the extremes the notes declare, each place a name
         // placeholder the labels name, the year the period of its own fact lead1 (the highest's value at the year)
@@ -12407,7 +17915,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             yfill[HEADLINE],
-            json!({"title": "{name.SE}最高", "scoped": "{name.SE}居首"})
+            json!({"title": "{name.SE}居首，为{hi}", "scoped": "{name.SE}居首"})
         );
         assert_eq!(
             spec["facts"]["lead1"],
@@ -12423,38 +17931,18 @@ mod tests {
             spec["fmts"]["pp"],
             json!({"scale": 1, "dec": 1, "suffix": " 个百分点"})
         );
-        // no circles; the notes' extent is still the visual group's over each ranked country's Natural Earth label point, the
-        // points' box MAP_PAD past it (a box this small holds every label at that), the pinned table named (the leaf points
-        // them at the bars, by name)
+        // no circles, and no map point read or kept: the notes stand at the bars (the leaf points them there, by name), with
+        // no extent and no point of their own (11-22)
         assert!(spec["hero"]["leaves"].get("bubbles").is_none());
         let notes = &spec["hero"]["leaves"]["leader_notes"];
-        let ext = notes["ext"]
+        assert!(notes.get("ext").is_none() && fill["knobs"].get("points").is_none());
+        assert!(notes["notes"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|v| v.as_f64().unwrap())
-            .collect::<Vec<_>>();
-        let lon: Vec<f64> = fill["knobs"]["points"]["at"]
-            .as_object()
-            .unwrap()
-            .values()
-            .map(|p| p[0].as_f64().unwrap())
-            .collect();
-        assert_eq!(
-            ext[0],
-            lon.iter().copied().fold(f64::INFINITY, f64::min) - MAP_PAD
-        );
-        // each point kept with the request, with the pinned table it was read from
-        assert_eq!(
-            fill["knobs"]["points"]["sha256"],
-            crate::next_flow::NE_POINTS_SHA256
-        );
-        assert_eq!(
-            fill["knobs"]["points"]["at"]["DE"],
-            json!([9.678348, 50.961733])
-        );
-        assert_eq!(fill["knobs"]["points"]["at"].as_object().unwrap().len(), 4);
-        // the two notes: the highest (SE) how far above the mean of the places drawn (form A), the lowest (BE) the times
+            .all(|n| n.get("at").is_none()));
+        // the two notes: the highest (SE) how far above the mean of the places drawn (form A), the lowest (BE) how far below it
+        // (the times the dek prints is no second card, 11-23)
         let said: Vec<(&str, &str, &str)> = notes["notes"]
             .as_array()
             .unwrap()
@@ -12470,8 +17958,8 @@ mod tests {
         assert_eq!(
             said,
             [
-                ("SE", "column.note.vs_mean", "fact:vs_mean"),
-                ("BE", "column.note.lo", "fact:times")
+                ("SE", "column.note.x_mean", "fact:hi_x_mean"),
+                ("BE", "column.note.mean_x", "fact:mean_x_lo")
             ]
         );
         assert_eq!(spec["hero"]["unit"], "单位：%");
@@ -12585,7 +18073,7 @@ mod tests {
             "not this shape: main sdg has no year before 2024 at which every country with a value at 2024 has one"
         );
         assert_eq!(first(&gappy).as_deref(), Some("column"));
-        // a first year further back than ten (a question's "2000 年以来") is the earlier end when every country has it
+        // a first year further back than ten (a question's "since 2000") is the earlier end when every country has it
         let mut long = main.clone();
         for g in ["SE", "BE", "DE", "FR"] {
             long.push(
@@ -12598,7 +18086,7 @@ mod tests {
     }
 
     /// q1's and q6's stand-in pages: the change recipe won by shape and its bars drew each place's change, but the title was
-    /// drafted for the lead ranking ("谁领先，谁垫底") and reworded to who is highest. The recipe that wins now decides the
+    /// drafted for the lead ranking ("who leads, who is last") and reworded to who is highest. The recipe that wins now decides the
     /// page-level frame (page_lead): a table with two ends (q1's ten years, q6's applicants by the country applied in over
     /// the ring window) drafts the first-to-last change's title and refuses a level reword; the same table at one year is
     /// the column page, drafted for its lead ranking, where a title saying who is highest passes. Either way a title that
@@ -12695,9 +18183,11 @@ mod tests {
             );
             assert_eq!(refused.allowed["text"]["1"], json!(change[0]), "{table}");
             assert!(title(&drafts, "北欧国家的数值升得最多").is_ok(), "{table}");
+            // a question states no finding: it passes only over a dek that compares and prints a number from the data
+            // (the recipe's dek does), so the ask stays honest; the thesis then lives in the lead
             assert!(
-                title(&drafts, "欧盟哪国的数值升得最多").is_err(),
-                "{table}: a title that asks"
+                title(&drafts, "欧盟哪国的数值升得最多").is_ok(),
+                "{table}: a title that asks, over a dek that states the finding"
             );
         }
         let one_year: Vec<Value> = q1_ten_years()
@@ -12719,8 +18209,8 @@ mod tests {
         assert!(dek(&drafts).is_ok());
         assert!(title(&drafts, "瑞典可再生能源占比在欧盟最高").is_ok());
         assert!(
-            title(&drafts, "欧盟哪国可再生能源占比最高").is_err(),
-            "a title that asks"
+            title(&drafts, "欧盟哪国可再生能源占比最高").is_ok(),
+            "a title that asks, over a dek that compares and prints a number from the data"
         );
         // no fill (no recipe picked): the lead chart's, as before
         assert_eq!(
@@ -12729,7 +18219,7 @@ mod tests {
         );
     }
 
-    /// e3: the dek printed "{name}最高" or "{name}增幅最大" for one of two places with the same value or change. Two places
+    /// e3: the dek printed "{name} is the highest" or "{name} rose the most" for one of two places with the same value or change. Two places
     /// tied at the highest or the lowest value of a column page, or at the largest rise or fall of a change page, give no
     /// finding (the dek stays the frame's), a tie as the page prints them, not as floats; one place alone at either end
     /// still gives its own.
@@ -12826,7 +18316,7 @@ mod tests {
         assert!(fill["knobs"]["spec"]["hero"]["data"]
             .get("accent")
             .is_none());
-        // e3: up 16 both, as the page prints them (16.00 个百分点), though 66.6 - 50.6 is 15.999999999999993 and 24.6 - 8.6 is 16
+        // e3: up 16 both, as the page prints them (16.00 percentage points), though 66.6 - 50.6 is 15.999999999999993 and 24.6 - 8.6 is 16
         assert_ne!(66.6_f64 - 50.6, 24.6 - 8.6);
         let alike = [
             ("SE", "2016", "50.6"),
@@ -12915,8 +18405,8 @@ mod tests {
 
     /// M8 (P4a-2): a change page whose largest change is 0 and the rest fall ends where and in the words it ended before its
     /// bars were external: the leaf prints that 0's value past the bars' right edge and layer 1 stops the page on it. The
-    /// generator leaves the bars to their leaf (leaf_draws), the circles laid out by their node; the page drawn with no
-    /// layer bound external (as before P4a-2) stops in the same words.
+    /// generator leaves the bars to their leaf (leaf_draws) (and asks no circles: the change page has no map since 11-22);
+    /// the page drawn with no layer bound external (as before P4a-2) stops in the same words.
     #[test]
     fn a_change_page_whose_largest_change_is_0_stops_where_the_leaf_stopped() {
         // SE, BE and DE fall, FR flat: the largest change is 0, its value printed past the bars' right edge
@@ -12947,12 +18437,12 @@ mod tests {
             false,
         )
         .unwrap();
-        // the generator asked the circles' node and left the bars to their leaf, to stop there
+        // the generator left the bars to their leaf, to stop there; no circles are asked (no map since 11-22)
         assert_eq!(
             fill["knobs"]["placed"]["bars"],
             json!({"leaf_stop": "zero_end_past_frame"})
         );
-        assert!(fill["knobs"]["placed"]["bubbles"]["order"].is_array());
+        assert!(fill["knobs"]["placed"].get("bubbles").is_none());
         let dek = dek_finding(&fill).unwrap().0;
         page_words(&mut fill, ("标题", &dek, "栏目"));
         fill["knobs"]["shapes"] = json!("runtime/pi/assets/naturalearth-admin0-50m.geojson");
@@ -12995,8 +18485,11 @@ mod tests {
                 layers,
                 ledger: &page.ledger,
                 refs: &page.refs,
+                question: "",
                 facts: (&page.spec, &page.rows, &page.facts),
                 strip: None,
+                hero: None,
+                bands: &[],
             };
             let plan = json!({"kind": "leaf_plan", "recipe": "change"});
             crate::next_flow::publish_leaf_page(&calls, &bundle.dir, "change", (&leaf, &plan), &qa)
@@ -13113,7 +18606,7 @@ mod tests {
         assert_eq!(
             said,
             [
-                ("SE", "column.note.rise_most", "fact:vs_mean"),
+                ("SE", "column.note.rise_most", "fact:x_mean_chg"),
                 ("FR", "column.note.fall_most", "fact:vs_lo")
             ]
         );
@@ -13122,16 +18615,17 @@ mod tests {
             .unwrap();
         assert_eq!(
             notes[0]["text"][1],
-            json!({"word": "column.note.vs_mean_after"})
+            json!({"word": "column.note.x_mean_after"})
         );
         assert_eq!(notes[1]["text"][1], json!({"word": "column.note.vs_prev"}));
-        // SE's rise less the mean rise of the places drawn (the mean at 2024 less the mean at 2016)
+        // SE's rise over the mean rise of the places drawn (the mean at 2024 less the mean at 2016), as a multiple
         assert_eq!(
             (
-                &spec["facts"]["vs_mean"]["a"],
-                &spec["facts"]["vs_mean"]["b"]
+                &spec["facts"]["x_mean_chg"]["op"],
+                &spec["facts"]["x_mean_chg"]["a"],
+                &spec["facts"]["x_mean_chg"]["b"]
             ),
-            (&json!("vs_mean_a"), &json!("mean_chg"))
+            (&json!("times"), &json!("vs_mean_a"), &json!("mean_chg"))
         );
         assert_eq!(spec["facts"]["mean_chg"]["op"], "minus");
         let year = |code: &str, t: &str| json!({"op": "last", "table": "sdg", "filter": {"geo": code}, "from": t, "to": t, "fmt": "pc"});
@@ -13157,14 +18651,10 @@ mod tests {
                 );
             }
         }
-        // only the bubbles print a row's own value; the bars and notes print changes
+        // no layer prints a row's own value: the bars and notes print changes (the circles that printed the level at 2024
+        // are gone with the map, 11-22)
         let drawn = fill["drawn"].as_array().unwrap().clone();
-        assert!(
-            drawn
-                .iter()
-                .all(|d| d["layer"] == "bubbles" && d["time"] == "2024"),
-            "{drawn:?}"
-        );
+        assert!(drawn.is_empty(), "{drawn:?}");
 
         // the page's words as the text step leaves them when the model keeps the drafts: the finding, its name's placeholder
         // kept for the leaf, which prints the name marked with its name row
@@ -13216,12 +18706,12 @@ mod tests {
             Some("16.0 个百分点"),
             "the dek's rise, as SE's bar"
         );
-        // the notes' numbers from the rows: SE's 16 above the mean rise 6.6875 (form A), and BE's 5.5 less FR's -2.25 from the
-        // raw values, 7.75 printed 7.8 to the even digit (owner 11-06), not 7.7 of the bars as printed
+        // the notes' numbers from the rows: SE's 16 over the mean rise 6.6875 (R1 a, 2.39 times), and BE's 5.5 less FR's
+        // -2.25 from the raw values, 7.75 printed 7.8 to the even digit (owner 11-06), not 7.7 of the bars as printed
         assert_eq!(
-            page.ledger.get("fact:vs_mean").map(String::as_str),
-            Some("9.3 个百分点"),
-            "the first note's gap to the mean"
+            page.ledger.get("fact:x_mean_chg").map(String::as_str),
+            Some("2.4倍"),
+            "the first note's multiple of the mean rise"
         );
         assert_eq!(
             page.ledger.get("fact:vs_lo").map(String::as_str),
@@ -13247,8 +18737,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": "change"});
         let published =
@@ -13261,12 +18754,12 @@ mod tests {
             "the bars print the changes"
         );
         assert!(
-            html.contains(r#"data-src="fact:vs_mean""#)
+            html.contains(r#"data-src="fact:x_mean_chg""#)
                 && html.contains(r#"data-src="fact:vs_lo""#),
-            "the notes print the gaps"
+            "the notes print the multiple and the gap"
         );
         assert!(
-            html.contains("升幅最大，比图中平均高") && html.contains("降幅最大，比倒数第二低"),
+            html.contains("升幅最大，是图中平均升幅的") && html.contains("降幅最大，比倒数第二低"),
             "and say whom they compare with"
         );
         // the accent marks the dek's place (SE's rise) alone, the other note's place (FR's fall) the dark grey; DE's and BE's
@@ -13286,7 +18779,7 @@ mod tests {
             "the other end's bar in the dark grey"
         );
         assert!(!html.contains(r#"class="ak"#), "no legend line of the inks (review 11-08): the marked places are named by their labels");
-        assert!(html.contains(r#"text-anchor="end" dominant-baseline="middle" font-size="13" fill="var(--t-title)" font-weight="700"><tspan data-src="fact:chg.FR""#), "the fall's value on its side, bold in the title ink: a noted place");
+        assert!(html.contains(r#"text-anchor="end" dominant-baseline="middle" font-size="14" fill="var(--t-title)" font-weight="700"><tspan data-src="fact:chg.FR""#), "the fall's value on its side, bold in the title ink: a noted place");
         assert!(
             html.contains(r#"data-src="period:sdg:2016""#),
             "the year line names the earlier end"
@@ -13314,6 +18807,211 @@ mod tests {
             "{:?}",
             checks[2]
         );
+    }
+
+    /// 11-22: the change page has no map, so its notes stand in the bars' picture, each leader ending just past its place's
+    /// printed change on the side the value stands (a rise's right of its value, a fall's left), as the level bars' notes do.
+    /// On two data shapes, q1's (rises and a fall) and the same with every place rising: the page publishes with no note
+    /// dropped, one leader end per note, each at its own bar's value.
+    #[test]
+    fn a_change_page_s_notes_point_at_their_bars_values_on_two_shapes() {
+        let mixed = q1_ten_years();
+        let mut rising = q1_ten_years();
+        rising
+            .iter_mut()
+            .find(|r| r["dims"]["geo"] == "FR" && r["time"] == "2024")
+            .unwrap()["value"] = json!("17.25");
+        // the numbers of an svg attribute after `key="` in `s`
+        let attr = |s: &str, key: &str| -> Option<f64> {
+            let at = s.find(&format!(" {key}=\""))? + key.len() + 3;
+            s[at..].split('"').next()?.parse().ok()
+        };
+        for (shape_name, main, falls) in [("mixed", mixed, 1), ("rising", rising, 0)] {
+            let change = recipe("change");
+            let shape = shape_of(&change.eats, &[("sdg", &main[..])], &Hubs).unwrap();
+            let picks = picks_of(&change.picks, &shape, &main, &[]).unwrap();
+            let mut fill = test_fill(
+                change,
+                &shape,
+                &picks,
+                (&main, &[]),
+                &Hubs,
+                ("标题", "导语"),
+                false,
+            )
+            .unwrap();
+            let noted: Vec<String> = fill["knobs"]["spec"]["hero"]["leaves"]["leader_notes"]
+                ["notes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|n| n["name"].as_str().unwrap().to_string())
+                .collect();
+            assert_eq!(noted.len(), 2, "{shape_name}");
+            let dek = dek_finding(&fill).unwrap().0;
+            page_words(&mut fill, ("标题", &dek, "栏目"));
+            fill["knobs"]["shapes"] = json!("runtime/pi/assets/naturalearth-admin0-50m.geojson");
+            fill["knobs"]["spec"]["kicker"] = json!("栏目");
+            fill["knobs"]["spec"]["source"] = json!("来源");
+            let order: Vec<String> = fill["order"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|l| l.as_str().map(str::to_string))
+                .collect();
+            assert_eq!(order, ["bars", "leader_notes"], "{shape_name}");
+            let calls = std::sync::Mutex::new(Vec::new());
+            let request = crate::next_visual::Request::LeafFill {
+                recipe: "change",
+                rows: fill["rows"].as_array().unwrap(),
+                knobs: &fill["knobs"],
+                order: &order,
+                runtime: Path::new("runtime"),
+            };
+            let page = match crate::next_flow::visual_call(&calls, "leaf_fill", request) {
+                Ok(crate::next_visual::Reply::Filled(page)) => page,
+                Ok(_) => panic!("{shape_name}: not a filled page"),
+                Err(e) => panic!("{shape_name}: leaf fill: {e}"),
+            };
+            let dir = tempfile::tempdir().unwrap();
+            let bundle = {
+                let _command = crate::group_guard::command_for_test("investigate");
+                crate::artifact::InvestigationBundle::create(dir.path(), "leaf page").unwrap()
+            };
+            let _command = crate::group_guard::command_for_test("investigate");
+            let _doors = crate::group_guard::doors_for_test(true);
+            let bake =
+                crate::next_leaf::Runner::python(Path::new("fixtures/next_leaf/bake_twin.py"));
+            let mut qa =
+                crate::next_leaf::Runner::python(Path::new("fixtures/next_visual/qa_twin.py"));
+            qa.args.push("pass".into());
+            let leaf = crate::next_visual::LeafPage {
+                draw: &page.draw,
+                bake: &bake,
+                w: page.w,
+                h: page.h,
+                frame: page.frame.clone(),
+                layers: &page.layers,
+                ledger: &page.ledger,
+                refs: &page.refs,
+                question: "",
+                facts: (&page.spec, &page.rows, &page.facts),
+                strip: None,
+                hero: None,
+                bands: &[],
+            };
+            let plan = json!({"kind": "leaf_plan", "recipe": "change"});
+            let published = crate::next_flow::publish_leaf_page(
+                &calls,
+                &bundle.dir,
+                "change",
+                (&leaf, &plan),
+                &qa,
+            )
+            .unwrap_or_else(|e| panic!("{shape_name}: {e}"));
+            assert!(
+                published.dropped.is_empty(),
+                "{shape_name}: {:?}",
+                published.dropped
+            );
+            let html = std::fs::read_to_string(bundle.dir.join(&published.html_ref)).unwrap();
+            assert!(!html.contains(r#"class="cmap""#), "{shape_name}: no map");
+            let notes = html
+                .split(r#"<g data-layer="leader_notes">"#)
+                .nth(1)
+                .unwrap_or_else(|| panic!("{shape_name}: no notes layer"));
+            // the leader ends: one dot per note
+            let ends: Vec<(f64, f64)> = notes
+                .split("<circle")
+                .skip(1)
+                .filter(|c| c.contains(r#"r="2.5""#))
+                .map(|c| (attr(c, "cx").unwrap(), attr(c, "cy").unwrap()))
+                .collect();
+            assert_eq!(ends.len(), noted.len(), "{shape_name}: {ends:?}");
+            let mut seen_falls = 0;
+            let mut under = 0;
+            for code in &noted {
+                // the place's printed change: its text's x, y, size and anchor
+                let at = html
+                    .find(&format!(r#"<tspan data-src="fact:chg.{code}""#))
+                    .unwrap_or_else(|| panic!("{shape_name}: no value of {code}"));
+                let text = &html[html[..at].rfind("<text").unwrap()..at];
+                let (x, y) = (attr(text, "x").unwrap(), attr(text, "y").unwrap());
+                let fall = text.contains(r#"text-anchor="end""#);
+                seen_falls += usize::from(fall);
+                // beside the value on its row; or, for the longest rise only (its value ends at the picture's edge, where a point
+                // would stand off the chart), under the number's middle: the value box's bottom edge, 0.6 of its size below the row
+                let below = attr(text, "font-size").map(|s| s * 0.6);
+                let end = match ends.iter().find(|e| (e.1 - y).abs() <= 1.0) {
+                    Some(end) => end,
+                    None => {
+                        let end = ends
+                            .iter()
+                            .find(|e| below.is_some_and(|b| !fall && (e.1 - y - b).abs() <= 1.0))
+                            .unwrap_or_else(|| {
+                                panic!("{shape_name}: no leader ends at {code}'s row ({y}) or under its number ({below:?} below): {ends:?}")
+                            });
+                        under += 1;
+                        end
+                    }
+                };
+                assert!(
+                    if fall { end.0 < x } else { end.0 > x },
+                    "{shape_name}: {code}'s leader ends at {end:?}, its value at {x} ({})",
+                    if fall {
+                        "a fall: left of it"
+                    } else {
+                        "a rise: right of it"
+                    }
+                );
+            }
+            assert_eq!(
+                seen_falls, falls,
+                "{shape_name}: the falls the notes point at"
+            );
+            assert!(
+                under <= 1,
+                "{shape_name}: only the longest bar's leader ends under its number"
+            );
+        }
+    }
+
+    /// A change page's bars print each place's change and no row of their own, so no drawn row holds a place: the count
+    /// of places it draws is the places its bars draw, on the text step (places_drawn) and in the core's words check
+    /// alike. q1's four places pass a four-country kicker and refuse a three-country one; the same table less FR, three
+    /// places, passes the three-country kicker and refuses the four-country one.
+    #[test]
+    fn a_change_page_s_kicker_counts_the_places_its_bars_draw() {
+        let four = q1_ten_years();
+        let three: Vec<Value> = four
+            .iter()
+            .filter(|r| r["dims"]["geo"] != "FR")
+            .cloned()
+            .collect();
+        let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime");
+        for (main, n, good, bad) in [
+            (four, 4, "四国对比", "三国对比"),
+            (three, 3, "三国对比", "四国对比"),
+        ] {
+            let change = recipe("change");
+            let shape = shape_of(&change.eats, &[("sdg", &main[..])], &Hubs).unwrap();
+            let picks = picks_of(&change.picks, &shape, &main, &[]).unwrap();
+            let fill = fill_undrawn(change, &shape, &picks, &main);
+            assert!(fill["drawn"].as_array().unwrap().is_empty(), "{n}");
+            assert_eq!(places_drawn(&fill), Some(n));
+            for (kicker, passes) in [(good, true), (bad, false)] {
+                let mut f = fill.clone();
+                page_words(&mut f, ("标题", "导语", kicker));
+                let calls = std::sync::Mutex::new(Vec::new());
+                let got = draw_nodes(&mut f, &change.external, &calls, &runtime);
+                if passes {
+                    got.unwrap_or_else(|e| panic!("{n} places, {kicker}: {e}"));
+                } else {
+                    let e = got.expect_err(kicker);
+                    assert!(e.contains("C3 $.texts.kicker"), "{n} places, {kicker}: {e}");
+                }
+            }
+        }
     }
 
     /// The q5-shaped change page (a World Bank share by iso3 country, CHN, IND, USA), the second shape beside q1's Eurostat
@@ -13423,8 +19121,8 @@ mod tests {
             [
                 (
                     "CHN",
-                    &json!([{"word": "column.note.rise_most"}, {"word": "column.note.vs_mean_after"}]),
-                    "fact:vs_mean"
+                    &json!([{"word": "column.note.rise_most"}, {"word": "column.note.x_mean_after"}]),
+                    "fact:x_mean_chg"
                 ),
                 (
                     "USA",
@@ -13464,10 +19162,10 @@ mod tests {
             Ok(_) => panic!("not a filled page"),
             Err(e) => panic!("leaf fill: {e}"),
         };
-        // 3.75 less the mean rise (3.75 + 1 + 0.5) / 3 = 1.75 is 2, 1 - 0.5 = 0.5; CHN's own change 3.75 prints 3.8 on its bar
+        // 3.75 over the mean rise (3.75 + 1 + 0.5) / 3 = 1.75 is 2.1 times, 1 - 0.5 = 0.5; CHN's own change 3.75 prints 3.8 on its bar
         assert_eq!(
-            filled.ledger.get("fact:vs_mean").map(String::as_str),
-            Some("2.0 个百分点")
+            filled.ledger.get("fact:x_mean_chg").map(String::as_str),
+            Some("2.1倍")
         );
         assert_eq!(
             filled.ledger.get("fact:vs_lo").map(String::as_str),
@@ -13627,8 +19325,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": "change"});
         let published =
@@ -13658,7 +19359,7 @@ mod tests {
             serde_json::from_value(back["ledger"].take()).unwrap();
         let refs: Vec<String> = serde_json::from_value(back["refs"].take()).unwrap();
         assert_eq!(
-            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, &spec, &rows, &facts),
+            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows, &facts),
             Vec::<String>::new()
         );
     }
@@ -13715,6 +19416,23 @@ mod tests {
         ) -> Result<Vec<Value>, String> {
             Fetched(self.0.clone(), "").series_rows(table, csv)
         }
+        fn asks_top(&self, question_zh: &str) -> Option<(usize, bool)> {
+            crate::answer_plan::asks_top(question_zh)
+        }
+        fn level_line(&self, question_zh: &str) -> Option<crate::answer_plan::LevelLine> {
+            crate::answer_plan::level_line(question_zh)
+        }
+        fn asks_position(&self, question_zh: &str) -> bool {
+            crate::answer_plan::asks_position(question_zh)
+        }
+        fn targets(&self, _main: &str) -> Vec<Value> {
+            REGISTERED_TARGETS.with(|t| t.borrow().clone())
+        }
+    }
+
+    thread_local! {
+        /// The target rows the Groups catalogue's `targets` answers with (none unless a test sets them).
+        static REGISTERED_TARGETS: std::cell::RefCell<Vec<Value>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
     /// A change page's (or a column page's) rows of sdg_07_40 over `places` at `years`, a value each.
@@ -13729,6 +19447,11 @@ mod tests {
             row["value"] = json!(format!("{}.5", 10 + (i * 7) % 23));
         }
         main
+    }
+
+    thread_local! {
+        /// The notes the last page `published` laid out dropped, as the publication lists them.
+        static LAST_DROPPED: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
     /// A fill drawn by the real leaf child, baked, checked by the twins and published, then read back: the page and its
@@ -13775,13 +19498,17 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": name});
         let published =
             crate::next_flow::publish_leaf_page(&calls, &bundle.dir, name, (&leaf, &plan), &qa)
                 .unwrap_or_else(|e| panic!("{at}: publish: {e}"));
+        LAST_DROPPED.with(|d| *d.borrow_mut() = published.dropped.clone());
         let html = std::fs::read_to_string(bundle.dir.join(&published.html_ref)).unwrap();
         let text = std::fs::read_to_string(
             bundle
@@ -13899,7 +19626,7 @@ mod tests {
             );
             let (html, ledger, refs, spec, rows, facts) = published(name, fill, &at);
             assert_eq!(
-                crate::next_leaf::check_leaf_page(&html, &ledger, &refs, &spec, &rows, &facts),
+                crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows, &facts),
                 Vec::<String>::new(),
                 "{at}"
             );
@@ -13927,9 +19654,11 @@ mod tests {
                 let mut fewer = spec.clone();
                 fewer.basis.as_mut().unwrap().members.push("KR".into());
                 assert!(
-                    crate::next_leaf::check_leaf_page(&html, &ledger, &refs, &fewer, &rows, &facts)
-                        .iter()
-                        .any(|f| f.contains("does not draw")),
+                    crate::next_leaf::check_leaf_page(
+                        &html, &ledger, &refs, "", &fewer, &rows, &facts
+                    )
+                    .iter()
+                    .any(|f| f.contains("does not draw")),
                     "{at}"
                 );
                 continue;
@@ -13979,7 +19708,7 @@ mod tests {
             if b.member_year.is_some() {
                 // the list's year printed as the data year, or a request whose list's year is another, fails
                 let fails_here = |page: &str, s: &crate::next_facts::Spec| {
-                    crate::next_leaf::check_leaf_page(page, &ledger, &refs, s, &rows, &facts)
+                    crate::next_leaf::check_leaf_page(page, &ledger, &refs, "", s, &rows, &facts)
                 };
                 let as_data = html.replace(&year_mark, r#"data-src="period:sdg_07_40:2024">2024<"#);
                 assert!(
@@ -13996,7 +19725,7 @@ mod tests {
                 );
             }
             let fails = |page: &str, s: &crate::next_facts::Spec| {
-                crate::next_leaf::check_leaf_page(page, &ledger, &refs, s, &rows, &facts)
+                crate::next_leaf::check_leaf_page(page, &ledger, &refs, "", s, &rows, &facts)
             };
             // the line removed: its words cut out of the page
             let first = line.split('{').next().unwrap();
@@ -14138,7 +19867,7 @@ mod tests {
         said_basis(&mut fill, &shape, &basis, &cat).unwrap();
         let (html, ledger, refs, spec, rows, facts) = published("column", fill, question);
         let check = |page: &str| {
-            crate::next_leaf::check_leaf_page(page, &ledger, &refs, &spec, &rows, &facts)
+            crate::next_leaf::check_leaf_page(page, &ledger, &refs, "", &spec, &rows, &facts)
         };
         assert_eq!(check(&html), Vec::<String>::new());
         let plain: String = html
@@ -14172,6 +19901,16 @@ mod tests {
         main: Vec<Value>,
         asked: Value,
     ) -> (Result<Value, (&'static str, String)>, Vec<Value>) {
+        group_request_by(question, main, asked, ("change", "dumbbell"))
+    }
+
+    /// group_request_asked by a recipe (`name`), the charts step having drawn `chart`.
+    fn group_request_by(
+        question: &str,
+        main: Vec<Value>,
+        asked: Value,
+        (name, chart): (&str, &str),
+    ) -> (Result<Value, (&'static str, String)>, Vec<Value>) {
         let run = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(run.path().join("shadow")).unwrap();
         std::fs::write(run.path().join("claims.jsonl"), "").unwrap();
@@ -14190,6 +19929,8 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked,
             relation: None,
         };
@@ -14199,8 +19940,8 @@ mod tests {
         let fill = recipe_request(
             run.path(),
             &[prepared],
-            &["dumbbell"],
-            recipe("change"),
+            &[chart],
+            recipe(name),
             &cat,
             (question, ("标题", "导语", "栏目"), &places),
             (&calls, None),
@@ -14211,18 +19952,388 @@ mod tests {
 
     /// A group's fill laid out where leaf_page lays the external layers out, by the repository's own nodes (whole paths: the
     /// child runs in its own folder), then drawn, published and read back.
-    fn group_published(mut fill: Value, at: &str) -> PublishedPage {
+    fn group_published(fill: Value, at: &str) -> PublishedPage {
+        group_published_by(fill, "change", at)
+    }
+
+    /// group_published by a recipe (`name`).
+    fn group_published_by(mut fill: Value, name: &str, at: &str) -> PublishedPage {
         let calls = std::sync::Mutex::new(Vec::new());
         fill["knobs"]["shapes"] = json!(Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("runtime/pi/assets/naturalearth-admin0-50m.geojson"));
         draw_nodes(
             &mut fill,
-            &recipe("change").external,
+            &recipe(name).external,
             &calls,
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime"),
         )
-        .unwrap();
-        published("change", fill, at)
+        .unwrap_or_else(|e| panic!("{at}: draw: {e}"));
+        published(name, fill, at)
+    }
+
+    /// A question that asks where one place stands (what rank it is) and names one place the page ranks makes that place the
+    /// page's focus (picks.focus: the Position finding says the place it holds, the page marks it), on both ranking
+    /// recipes; a question naming no ranked place or two of them, or one that does not ask a place, sets none; the
+    /// leader named stays the leader (the level finding).
+    #[test]
+    fn a_question_asking_where_a_named_place_stands_makes_it_the_focus() {
+        // places the knowledge group names by their Chinese names (the l5geo test world's), read by code
+        let brics = ["CN", "IN", "ZA", "JP", "US"];
+        for (name, chart) in [
+            ("column", "horizontal_bar"),
+            ("ranked_bars", "horizontal_bar"),
+        ] {
+            let ask = |q: &str| {
+                let main = group_rows(&brics, &["2025"]);
+                let (fill, _) = group_request_by(q, main, json!([]), (name, chart));
+                fill.unwrap_or_else(|e| panic!("{name} {q}: {e:?}"))["page_in"]["picks"].clone()
+            };
+            let plain = ask("2025 年各国失业率谁最高？");
+            assert!(plain.get("focus").is_none(), "{name}: {plain}");
+            let ranked: Vec<String> = plain["ranked"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c.as_str().unwrap().to_string())
+                .collect();
+            let zh = |code: &str| {
+                ["中国", "印度", "南非", "日本", "美国"]
+                    [brics.iter().position(|c| *c == code).unwrap()]
+                .to_string()
+            };
+            let (leader, third) = (&ranked[0], &ranked[2]);
+            // a place that is not the leader: the focus
+            let at = ask(&format!("2025 年各国失业率，{}排第几？", zh(third)));
+            assert_eq!(at["focus"], json!(third), "{name}");
+            // its page is drawn and published, passes the whole-page check, and says the place the focus holds
+            let q = format!("2025 年各国失业率，{}排第几？", zh(third));
+            let (fill, _) =
+                group_request_by(&q, group_rows(&brics, &["2025"]), json!([]), (name, chart));
+            let fill = fill.unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            let (html, ledger, refs, spec, rows, facts) =
+                group_published_by(fill, name, &format!("{name} focus"));
+            assert_eq!(
+                crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows, &facts),
+                Vec::<String>::new(),
+                "{name}"
+            );
+            // the finding's own facts carry the place: its position among the places drawn, computed from the rows
+            // (the ranked bars page has no finding of its own, so it holds none)
+            assert!(
+                name == "ranked_bars"
+                    || spec.facts.iter().any(|(k, v)| k == "pos1"
+                        && v["op"] == "position"
+                        && v["code"] == json!(third)),
+                "{name}: the page holds the place's position fact"
+            );
+            // the leader named: the focus is the leader
+            let at = ask(&format!("2025 年各国失业率，{}排第几？", zh(leader)));
+            assert_eq!(at["focus"], json!(leader), "{name}");
+            // a word that holds a country's name ("developing countries" holds China in Chinese) is no place: the named one is the focus
+            let word = ask(&format!("2025 年发展中国家的失业率，{}排第几？", zh(third)));
+            assert_eq!(word["focus"], json!(third), "{name}: {word}");
+            // two places named: none to say the place of
+            let two = ask(&format!(
+                "2025 年各国失业率，{}和{}各排第几？",
+                zh(&ranked[1]),
+                zh(third)
+            ));
+            assert!(two.get("focus").is_none(), "{name}: {two}");
+            // the same place named in a question that does not ask a place: none
+            let other = ask(&format!("2025 年各国失业率，{}怎么样？", zh(third)));
+            assert!(other.get("focus").is_none(), "{name}: {other}");
+        }
+    }
+
+    /// A World Bank ranking page (rows by iso3 code, the registered population unit) over the economies a question asks the
+    /// place in, as the open-ranking pages of "the ten most populous, where does one rank" are shaped.
+    struct WbRanked(Vec<Value>);
+    impl Catalogue for WbRanked {
+        fn top5(
+            &self,
+            q: &str,
+            t: &[String],
+            m: bool,
+            y: Option<i32>,
+            y0: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            Hubs.top5(q, t, m, y, y0)
+        }
+        fn places_outside(&self, q: &str, t: &[String]) -> Vec<String> {
+            Hubs.places_outside(q, t)
+        }
+        fn source(&self) -> &Value {
+            &Value::Null
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            Hubs.countries(codes)
+        }
+        fn economies(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            Ok(codes
+                .iter()
+                .filter(|c| WB_RANKED.iter().any(|(i, _, _)| i == c))
+                .cloned()
+                .collect())
+        }
+        fn zh_names(
+            &self,
+            kind: &str,
+            codes: &[String],
+        ) -> Result<BTreeMap<String, String>, Vec<String>> {
+            Hubs.zh_names(kind, codes)
+        }
+        fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+            Hubs.members(aggregate)
+        }
+        fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+            Some(crate::l5geo::TableMeta {
+                id: id.into(),
+                worldbank: true,
+                dims: Vec::new(),
+                end_year: None,
+                places: WB_RANKED
+                    .iter()
+                    .map(|(c, i, _)| (i.to_string(), c.to_string()))
+                    .collect(),
+                place_members: Vec::new(),
+                freqs: Vec::new(),
+                unit: Some(crate::l5geo::Unit {
+                    code: "PER".into(),
+                    label: String::new(),
+                    kind: Some("amount"),
+                }),
+            })
+        }
+        fn series_rows(&self, _: &crate::l5geo::TableMeta, _: &str) -> Result<Vec<Value>, String> {
+            Ok(self.0.clone())
+        }
+        fn asks_position(&self, question_zh: &str) -> bool {
+            crate::answer_plan::asks_position(question_zh)
+        }
+    }
+
+    /// The most populous economies at 2024 as the World Bank gives them (iso3 codes), largest first.
+    const WB_RANKED: [(&str, &str, &str); 8] = [
+        ("IND", "IN", "1450935791"),
+        ("CHN", "CN", "1408975000"),
+        ("USA", "US", "340003797"),
+        ("IDN", "ID", "283487931"),
+        ("PAK", "PK", "251269164"),
+        ("NGA", "NG", "232679478"),
+        ("BRA", "BR", "211998573"),
+        ("BGD", "BD", "173562364"),
+    ];
+
+    /// The same ask on a World Bank page (iso3 codes, a World Bank table's shape): the named economy that is not the
+    /// leader becomes the focus and the page says the place from its position fact; the leader named, two named, and a
+    /// question that does not ask a place set none or the leader.
+    #[test]
+    fn a_world_bank_ranking_page_takes_the_named_economy_as_its_focus() {
+        let id = "SP.POP.TOTL@2";
+        let rows: Vec<Value> = WB_RANKED
+            .iter()
+            .map(|(c, _, v)| {
+                json!({"src": format!("series:{id}/{c}:2024:value"), "table": id,
+                    "dims": {"country": c}, "time": "2024", "value": v})
+            })
+            .collect();
+        let country = |iso: &str| crate::l5geo::Place::Country(iso.to_string());
+        let ask = |q: &str, named: &[&str]| {
+            let run = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(run.path().join("shadow")).unwrap();
+            std::fs::write(run.path().join("claims.jsonl"), "").unwrap();
+            std::fs::write(
+                run.path().join("shadow/candidate_sheet-s1.json"),
+                json!({"candidates": []}).to_string(),
+            )
+            .unwrap();
+            std::fs::write(run.path().join("pop.csv"), "").unwrap();
+            let prepared = Prepared {
+                id: id.into(),
+                title: String::new(),
+                file: "pop.csv".into(),
+                args: Map::new(),
+                sheet: "s1".into(),
+                claims: Vec::new(),
+                places_zh: Vec::new(),
+                companions: Vec::new(),
+                chain: Vec::new(),
+                wanted: None,
+                asked: json!([]),
+                relation: None,
+            };
+            let calls = std::sync::Mutex::new(Vec::new());
+            let cat = WbRanked(rows.clone());
+            // the countries the knowledge group reads in the question, by iso2 code
+            let places: Vec<crate::l5geo::Place> = named.iter().map(|i| country(i)).collect();
+            recipe_request(
+                run.path(),
+                &[prepared],
+                &["horizontal_bar"],
+                recipe("column"),
+                &cat,
+                (q, ("标题", "导语", "栏目"), &places),
+                (&calls, None),
+            )
+            .unwrap_or_else(|e| panic!("{q}: {e:?}"))
+        };
+        let plain = ask("2024 年人口最多的十个国家是哪些？", &[]);
+        assert!(plain["page_in"]["picks"].get("focus").is_none());
+        assert_eq!(plain["page_in"]["picks"]["ranked"][0], json!("IND"));
+        let nga = ask("2024 年人口最多的十个国家里，尼日利亚排第几？", &["NG"]);
+        assert_eq!(nga["page_in"]["picks"]["focus"], json!("NGA"));
+        let lead = ask("2024 年人口最多的十个国家里，印度排第几？", &["IN"]);
+        assert_eq!(lead["page_in"]["picks"]["focus"], json!("IND"));
+        let two = ask(
+            "2024 年人口最多的十个国家里，尼日利亚和巴西各排第几？",
+            &["NG", "BR"],
+        );
+        assert!(two["page_in"]["picks"].get("focus").is_none());
+        let asked_not = ask("2024 年人口最多的十个国家里，尼日利亚怎么样？", &["NG"]);
+        assert!(asked_not["page_in"]["picks"].get("focus").is_none());
+        // a name inside another word ("developing countries" holds China in Chinese) is no place the knowledge group read: only India is named
+        let word = ask("2024 年发展中国家里，印度排第几？", &["IN"]);
+        assert_eq!(word["page_in"]["picks"]["focus"], json!("IND"));
+        // a named country the page does not rank (Japan) is none; one ranked and one not is the ranked one
+        let off = ask("2024 年人口最多的十个国家里，日本排第几？", &["JP"]);
+        assert!(off["page_in"]["picks"].get("focus").is_none());
+        let mixed = ask(
+            "2024 年人口最多的十个国家里，日本和尼日利亚各排第几？",
+            &["JP", "NG"],
+        );
+        assert_eq!(mixed["page_in"]["picks"]["focus"], json!("NGA"));
+        // its page is drawn and published, passes the whole-page check, and holds the place's position fact (6th)
+        let (html, ledger, refs, spec, rows_back, facts) =
+            group_published_by(nga, "column", "wb focus");
+        assert_eq!(
+            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows_back, &facts),
+            Vec::<String>::new()
+        );
+        let pos = spec
+            .facts
+            .iter()
+            .find(|(k, _)| k == "pos1")
+            .map(|(_, v)| v.clone())
+            .expect("the page holds the position fact");
+        assert_eq!(
+            (pos["op"].clone(), pos["code"].clone()),
+            (json!("position"), json!("NGA"))
+        );
+        let at = facts
+            .iter()
+            .find(|f| f.key == "pos1")
+            .expect("pos1 computed");
+        assert_eq!(at.v, 6.0);
+    }
+
+    /// A group's page asking for the first or the last n (owner 11-21 12:07, ask item 9: cut to those n), end to end over a
+    /// run folder: recipe_request ranks the BRICS members (Ethiopia with no row), draws only the n (column and ranked bars,
+    /// first and last), keeps every ranked member's row in its request, says the places-drawn line naming Ethiopia, and
+    /// writes the members left out; the page is drawn, published and passes the whole-page check. The same page with a
+    /// member left out that has a better value than one drawn, or one with no row, fails it.
+    #[test]
+    fn a_group_page_asking_the_first_n_draws_only_them_and_holds_the_rest_against_them() {
+        let brics = ["BR", "RU", "IN", "CN", "ZA", "EG", "IR", "AE", "ID"];
+        for (name, chart) in [
+            ("column", "horizontal_bar"),
+            ("ranked_bars", "horizontal_bar"),
+        ] {
+            for (question, low) in [
+                ("2025 年金砖国家失业率最高的三个是谁？", false),
+                ("2025 年金砖国家失业率最低的三个是谁？", true),
+            ] {
+                let at = format!("{name} {question}");
+                let main = group_rows(&brics, &["2016", "2025"]);
+                let (fill, _) = group_request_by(question, main, json!([]), (name, chart));
+                let fill = fill.unwrap_or_else(|e| panic!("{at}: {e:?}"));
+                let page_in = &fill["page_in"];
+                assert_eq!(
+                    page_in["picks"]["ranked"].as_array().unwrap().len(),
+                    3,
+                    "{at}"
+                );
+                let key = if low { "asked_last_n" } else { "asked_first_n" };
+                assert_eq!(page_in["picks"][key], json!(3), "{at}");
+                let basis = &fill["knobs"]["spec"]["basis"];
+                assert_eq!(basis["missing"], json!(["ET"]), "{at}");
+                assert_eq!(basis["cut"]["codes"].as_array().unwrap().len(), 6, "{at}");
+                assert_eq!(basis["cut"]["low"], json!(low), "{at}");
+                // every ranked member's row at the year is in the request, the cut ones among them
+                let kept: BTreeSet<&str> = fill["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|r| r["time"] == "2025")
+                    .filter_map(|r| r["dims"]["geo"].as_str())
+                    .collect();
+                assert_eq!(kept.len(), 9, "{at}: {kept:?}");
+                let (html, ledger, refs, spec, rows, facts) =
+                    group_published_by(fill.clone(), name, &at);
+                let fails = |s: &crate::next_facts::Spec| {
+                    crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", s, &rows, &facts)
+                };
+                assert_eq!(fails(&spec), Vec::<String>::new(), "{at}");
+                assert_eq!(ledger[&format!("fact:{DRAWN}.n")], "3", "{at}");
+                let plain: String = html
+                    .split('<')
+                    .map(|p| p.split_once('>').map_or(p, |(_, t)| t))
+                    .collect();
+                assert!(
+                    plain.contains("画出 3 国"),
+                    "{at}: the line says the places drawn"
+                );
+                // a column's notes say the drawn set (the mean of the places drawn: "against the mean of those drawn"), not the ranking's ends
+                // the page no longer draws (the ranked bars have no notes)
+                assert!(
+                    name != "column" || plain.contains("图中平均"),
+                    "{at}: the notes say the drawn set"
+                );
+                assert!(
+                    !plain.contains("比最高者") && !plain.contains("最高者是它的"),
+                    "{at}: {plain}"
+                );
+                // must fail: a drawn place passed off as cut (it is drawn), and a member never ranked passed off as cut
+                let mut drawn_cut = spec.clone();
+                let first = page_in["picks"]["ranked"][0].as_str().unwrap().to_string();
+                drawn_cut
+                    .basis
+                    .as_mut()
+                    .unwrap()
+                    .cut
+                    .as_mut()
+                    .unwrap()
+                    .codes
+                    .push(first);
+                assert!(
+                    fails(&drawn_cut).iter().any(|f| f.contains("and draws it")),
+                    "{at}: {:?}",
+                    fails(&drawn_cut)
+                );
+                let mut no_row = spec.clone();
+                no_row
+                    .basis
+                    .as_mut()
+                    .unwrap()
+                    .cut
+                    .as_mut()
+                    .unwrap()
+                    .codes
+                    .push("ET".into());
+                assert!(
+                    !fails(&no_row).is_empty(),
+                    "{at}: a member with no row passed off as cut"
+                );
+                // must fail: the cut said the other end (a better value left out)
+                let mut flipped = spec.clone();
+                let c = flipped.basis.as_mut().unwrap().cut.as_mut().unwrap();
+                c.low = !c.low;
+                assert!(
+                    fails(&flipped).iter().any(|f| f.contains("leaves out")),
+                    "{at}: {:?}",
+                    fails(&flipped)
+                );
+            }
+        }
     }
 
     /// With the main chosen, the search step's record of the quantities asked keeps only those the knowledge group still
@@ -14312,7 +20423,7 @@ mod tests {
         );
         let (html, ledger, refs, spec, rows, facts) = group_published(fill, question);
         let fails = |s: &crate::next_facts::Spec| {
-            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, s, &rows, &facts)
+            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", s, &rows, &facts)
         };
         assert_eq!(fails(&spec), Vec::<String>::new());
         assert_eq!(
@@ -14410,7 +20521,7 @@ mod tests {
         );
         let (html, ledger, refs, spec, rows, facts) = group_published(fill, "Japan lacking");
         assert_eq!(
-            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, &spec, &rows, &facts),
+            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows, &facts),
             Vec::<String>::new()
         );
         let plain: String = html
@@ -14450,7 +20561,7 @@ mod tests {
         );
         let (html, ledger, refs, spec, rows, facts) = group_published(fill, question);
         assert_eq!(
-            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, &spec, &rows, &facts),
+            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows, &facts),
             Vec::<String>::new()
         );
         let plain: String = html
@@ -14472,10 +20583,10 @@ mod tests {
     }
 
     /// The unit table made from the catalogue's labels, on a whole page (user 11-05 10:2x (a): tested on the page, not the
-    /// lookup): a change page in an index unit (I15, 指数(2015=100)) and in a count (NR, 数量), drawn by the real leaf child,
+    /// lookup): a change page in an index unit (I15, index (2015=100)) and in a count (NR, count), drawn by the real leaf child,
     /// baked, checked by the twins and published, then read back and passed by the whole-page check. A number prints no
     /// digit after it (the index's suffix is none); the index's base year prints only on the unit line, as the unit table's
-    /// name row the page marks. A rate of change (PCH_SM, 同比) prints "%" after each number and its comparison basis on the
+    /// name row the page marks. A rate of change (PCH_SM, year on year) prints "%" after each number and its comparison basis on the
     /// unit line, likewise the unit table's name row (user 11-05 16:1x: the basis is on the page and checked); so does a
     /// chain-linked volume's (CLV_PCH_SM, its basis read past the label's price-basis prefix).
     #[test]
@@ -14596,8 +20707,11 @@ mod tests {
                 layers: &page.layers,
                 ledger: &page.ledger,
                 refs: &page.refs,
+                question: "",
                 facts: (&page.spec, &page.rows, &page.facts),
                 strip: None,
+                hero: None,
+                bands: &[],
             };
             let plan = json!({"kind": "leaf_plan", "recipe": "change"});
             let published = crate::next_flow::publish_leaf_page(
@@ -14632,7 +20746,7 @@ mod tests {
                 serde_json::from_value(back["ledger"].take()).unwrap();
             let refs: Vec<String> = serde_json::from_value(back["refs"].take()).unwrap();
             assert_eq!(
-                crate::next_leaf::check_leaf_page(&html, &ledger, &refs, &spec, &rows, &facts),
+                crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows, &facts),
                 Vec::<String>::new(),
                 "{unit}"
             );
@@ -14642,7 +20756,7 @@ mod tests {
                 assert_ne!(swapped, html, "the page prints the basis");
                 assert_ne!(
                     crate::next_leaf::check_leaf_page(
-                        &swapped, &ledger, &refs, &spec, &rows, &facts
+                        &swapped, &ledger, &refs, "", &spec, &rows, &facts
                     ),
                     Vec::<String>::new(),
                     "a swapped basis passes"
@@ -14652,7 +20766,7 @@ mod tests {
     }
 
     /// A World Bank table's page (its id SP.POP.65UP.TO.ZS@2, as the catalogue names it) under the source line the flow
-    /// writes for it ("世界银行 SP.POP.65UP.TO.ZS", the id as it prints, its title with a digit left out): drawn by the real
+    /// writes for it ("World Bank SP.POP.65UP.TO.ZS", the id as it prints, its title with a digit left out): drawn by the real
     /// leaf child as a change page and as a column page, baked and checked by the twins and published, the footer marking
     /// the printed id as the one table id the page names; the page read back passes the whole-page check with its refs. A
     /// digit beside the id in the source line still refuses at the footer.
@@ -14768,8 +20882,11 @@ mod tests {
                 layers: &page.layers,
                 ledger: &page.ledger,
                 refs: &page.refs,
+                question: "",
                 facts: (&page.spec, &page.rows, &page.facts),
                 strip: None,
+                hero: None,
+                bands: &[],
             };
             let plan = json!({"kind": "leaf_plan", "recipe": name});
             let published = crate::next_flow::publish_leaf_page(
@@ -14799,7 +20916,7 @@ mod tests {
                 serde_json::from_value(back["ledger"].take()).unwrap();
             let refs: Vec<String> = serde_json::from_value(back["refs"].take()).unwrap();
             assert_eq!(
-                crate::next_leaf::check_leaf_page(&html, &ledger, &refs, &spec, &rows, &facts),
+                crate::next_leaf::check_leaf_page(&html, &ledger, &refs, "", &spec, &rows, &facts),
                 Vec::<String>::new()
             );
             Ok((html, refs))
@@ -14878,6 +20995,8 @@ mod tests {
             claims: vec![json!({"candidate": "c1", "claim_id": "k1"})],
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -14909,7 +21028,7 @@ mod tests {
         (first, args, event, main, sums)
     }
 
-    /// One place's parts (a block of a table its blocks share, 由总到分, 11-14): its main split over the grouped dimension, the
+    /// One place's parts (a block of a table its blocks share, whole to parts, 11-14): its main split over the grouped dimension, the
     /// total beside the parts, asks for the parts fetched apart only when one place is allowed (a shared block: least 1;
     /// across places it takes two); the composition reads that one bar only with the parts fetched apart, the cells the main
     /// already holds read once, and the page fills. With no parts fetched apart, the one place is no composition, as before.
@@ -14941,6 +21060,8 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -14973,6 +21094,51 @@ mod tests {
             "{}",
             fill["composition"]
         );
+    }
+
+    /// A composition sums its parts and draws each as a share of their sum, so q3's tables with their unit read as a
+    /// chain-linked level (owner decision 11-25: not additive) are refused by composition_groups in both recipes that name
+    /// it, the refusal naming what a page over that unit may do; the same tables in GWH read as before.
+    #[test]
+    fn a_composition_over_a_unit_that_does_not_add_up_is_refused_with_what_it_may_do() {
+        let (_, _, _, main, sums) = q3_tables(&[]);
+        let all = [("nrg_bal_peh", &main[..]), ("nrg_bal_peh", &sums[..])];
+        assert!(shape_of(&recipe("composition").eats, &all, &Hubs).is_ok());
+        let in_unit = |rows: &[Value], unit: &str| {
+            rows.iter()
+                .cloned()
+                .map(|mut r| {
+                    r["dims"]["unit"] = json!(unit);
+                    r
+                })
+                .collect::<Vec<_>>()
+        };
+        for unit in ["CLV10_MEUR", "CLV20_EUR_HAB"] {
+            let (main, sums) = (in_unit(&main[..], unit), in_unit(&sums[..], unit));
+            let tables = [("nrg_bal_peh", &main[..]), ("nrg_bal_peh", &sums[..])];
+            for name in ["composition", "composition_steps"] {
+                assert_eq!(
+                    shape_of(&recipe(name).eats, &tables, &Hubs).err(),
+                    unit_sum_refused(unit).map(|w| format!("not this shape: {w}")),
+                    "{name} {unit}"
+                );
+            }
+        }
+        assert!(unit_sum_refused("PYP_MEUR").is_some());
+        // a rate or an index the table marks not additive is no level: composition_groups does not refuse it for its sum
+        for unit in ["PC_GDP", "PCH_M1_SA", "CLV_I20", "PD10_EUR"] {
+            assert_eq!(unit_sum_refused(unit), None, "{unit}");
+            let (main, sums) = (in_unit(&main[..], unit), in_unit(&sums[..], unit));
+            let tables = [("nrg_bal_peh", &main[..]), ("nrg_bal_peh", &sums[..])];
+            for name in ["composition", "composition_steps"] {
+                let got = shape_of(&recipe(name).eats, &tables, &Hubs);
+                assert!(
+                    !matches!(&got, Err(e) if e.contains("does not add up")),
+                    "{name} {unit}: {:?}",
+                    got.err()
+                );
+            }
+        }
     }
 
     /// One place's parts on a short page are its 100% bar, the waterfall only a block's (owner 11-16 08:4x item 10): of the
@@ -15131,9 +21297,11 @@ mod tests {
     fn q3_fill(main: &[Value], sums: &[Value]) -> Result<Value, String> {
         let composition = recipe("composition");
         let tables = [("nrg_bal_peh", main), ("nrg_bal_peh", sums)];
+        // a composition page is no total block: it never tries the total block's recipe (for_block), as the pick does
         let got: Vec<(&str, bool)> = Hubs
             .recipes()
             .iter()
+            .filter(|r| for_block(r, false))
             .map(|r| (r.name.as_str(), shape_of(&r.eats, &tables, &Hubs).is_ok()))
             .collect();
         // one place's parts are one whole: the waterfall's recipe is tried first and reads them; composition reads them too
@@ -15159,7 +21327,7 @@ mod tests {
         );
         let shape = shape_of(&composition.eats, &tables, &Hubs).unwrap();
         let picks = picks_of(&composition.picks, &shape, main, &[]).unwrap();
-        test_fill(
+        let mut fill = test_fill(
             composition,
             &shape,
             &picks,
@@ -15167,7 +21335,10 @@ mod tests {
             &Hubs,
             ("标题", "导语"),
             false,
-        )
+        )?;
+        // the recipe registry's relation, as recipe_request writes it after fill_of (page_lead reads it)
+        fill["relation"] = json!(composition.relation);
+        Ok(fill)
     }
 
     /// Hubs with some names missing from its name table (`kind:code`), for the composition outcome harness.
@@ -15287,7 +21458,8 @@ mod tests {
         .unwrap();
     }
 
-    /// The fixed name rows a layer gives (P4b-1, ask_node): only a frame's heading and the unit's short form, each with the
+    /// The fixed name rows a layer gives (P4b-1, ask_node): only a frame's heading, the unit's short form and (R1 f) a table's
+    /// quantity short name, each with the
     /// text its registry holds, set as any layer's key (P6); a row of the name table's (F1, F2), the same key with two texts
     /// (F3), a name another layer set otherwise (F4), and a frame's or unit's text other than the registry's (R1, R2) stop.
     #[test]
@@ -15340,6 +21512,26 @@ mod tests {
             .named
             .insert("name:unit_short_zh:GWH".into(), json!("千兆瓦时"));
         assert!(take(good, &mut other).is_err(), "F4");
+        // R1 f: a table's quantity short name is the third kind, held to the knowledge group's name for that table (M1); another
+        // text (M2) or a table no family holds (M3) stops
+        let mut m = Filled::default();
+        let measure = |text: &str| {
+            vec![(
+                "name:measure_short:nrg_bal_peh".to_string(),
+                text.to_string(),
+            )]
+        };
+        assert_eq!(take(measure("发电结构"), &mut m), Ok(()), "M1");
+        assert_eq!(m.named["name:measure_short:nrg_bal_peh"], json!("发电结构"));
+        assert!(
+            take(measure("能源来源与去向"), &mut Filled::default()).is_err(),
+            "M2"
+        );
+        let none = vec![(
+            "name:measure_short:xyz_01".to_string(),
+            "发电结构".to_string(),
+        )];
+        assert!(take(none, &mut Filled::default()).is_err(), "M3");
         // a name request the table names none of stops in the layer's words
         let names = vec![("siec".to_string(), vec!["TOTAL".to_string()], false)];
         let why = take_names(
@@ -15385,7 +21577,7 @@ mod tests {
         .unwrap();
     }
 
-    /// q3 (欧盟各国发电结构) from the total fetch to the page: the program's second fetch asks the 14 group inputs for the 20
+    /// q3 (EU generation mix by country) from the total fetch to the page: the program's second fetch asks the 14 group inputs for the 20
     /// largest and 5 more (COMPOSITION_RESERVE), marked sum_input with the first fetch's file and sheet (no sheet, picks or
     /// narrow of its own, so its rows become no candidate: test_page_build_wiring section 18); the composition recipe is the
     /// first that reads the shape, and its fill draws 20 bars of 4 parts (each bar's nuclear row of 0, as DE's, a part declared
@@ -15411,7 +21603,27 @@ mod tests {
                 .unwrap()["values"]
                 .clone()
         };
-        assert_eq!(asked("siec").as_array().unwrap().len(), 14);
+        // the registry's 14 inputs less E7000, which it leaves out of gross electricity production (excluded_from GEP:
+        // Eurostat flags that cell "Z"), named in the event with its group and source
+        assert_eq!(asked("siec").as_array().unwrap().len(), 13);
+        assert!(!asked("siec").as_array().unwrap().contains(&json!("E7000")));
+        assert_eq!(
+            (
+                &event["excluded"][0]["group"],
+                &event["excluded"][0]["code"],
+                &event["excluded"][0]["from"],
+                &event["excluded"][0]["registry"]
+            ),
+            (
+                &json!("other"),
+                &json!("E7000"),
+                &json!("GEP"),
+                &json!("estat-parts.tsv")
+            )
+        );
+        assert!(event["excluded"][0]["source"]
+            .as_str()
+            .is_some_and(|s| s.contains("KS-HB-20-001")));
         assert_eq!(asked("geo"), json!(Q3_GEOS[..25]));
         assert_eq!(
             (&event["reserve"], &event["left_out"]),
@@ -15600,7 +21812,7 @@ mod tests {
         );
         let inputs: Vec<String> =
             serde_json::from_value(spec["facts"]["drop_sum.PT"]["filter"]["siec"].clone()).unwrap();
-        assert_eq!(inputs.len(), 14);
+        assert_eq!(inputs.len(), 13);
         assert_eq!(
             spec["facts"]["total.PT"]["filter"],
             json!({"geo": "PT", "siec": "TOTAL"})
@@ -15780,19 +21992,19 @@ mod tests {
         assert!(zeros_check(&declared_zeros(&fill)).unwrap().passed);
     }
 
-    /// AT's fossil rows and its other rows set to 0 (its total less them): fossil has a row of every code, all 0, so it is
-    /// declared zero and named in a line; other is 0 on every row it has while E7000 has none (the table publishes none), so
-    /// it is empty, never declared zero and never said 0.
+    /// AT's fossil rows and its other rows set to 0 (its total less them) and its H8000 row gone: fossil has a row of every
+    /// code, all 0, so it is declared zero and named in a line; other is 0 on every row it has while H8000, a code the registry
+    /// keeps at gross electricity production, has no row of AT, so it is empty, never declared zero and never said 0. E7000
+    /// is no input of other there (the registry leaves it out of GEP), so its having no row decides nothing.
     #[test]
     fn a_group_with_a_code_of_no_row_is_never_declared_zero() {
         let (_, _, _, mut main, mut sums) = q3_tables(&[]);
-        let groups = next_params::group_inputs("nrg_bal_peh", "siec").unwrap();
+        let (groups, _) =
+            next_params::group_inputs_at("nrg_bal_peh", "siec", &["GEP".to_string()]).unwrap();
         let codes_of = |g: &str| groups.iter().find(|(name, _)| name == g).unwrap().1.clone();
         let (fossil, other) = (codes_of("fossil"), codes_of("other"));
-        assert!(
-            other.contains(&"E7000".to_string())
-                && !sums.iter().any(|r| r["dims"]["siec"] == "E7000")
-        );
+        assert!(other.contains(&"H8000".to_string()) && !other.contains(&"E7000".to_string()));
+        sums.retain(|r| !(r["dims"]["geo"] == "AT" && r["dims"]["siec"] == "H8000"));
         let mut less = 0.0;
         for r in sums.iter_mut().filter(|r| r["dims"]["geo"] == "AT") {
             let code = r["dims"]["siec"].as_str().unwrap().to_string();
@@ -15904,6 +22116,200 @@ mod tests {
         fails(above, "a row above 0");
     }
 
+    /// A composition story (the page recipe composition_story) declares each part a member's bar draws no segment of through the
+    /// cut's own mechanism: its leaves' zero parts go into the fill's zero record (story_parts_input, story_zeros), read again from
+    /// the fetched rows (zero_rows), which zeros_declared holds to 0; a part with a code of no row is empty, never zero, and the
+    /// leaf drops it as no row (failing notes_dropped as before). Two shapes: q3's real rows of 2024 (a stand-in run's, cut into
+    /// nrg_bal_peh_GEP_2024_members.tsv: nuclear 0 in twelve places, other 0 on every row of its five GEP codes in CY and LV,
+    /// and the same with CY's X9900 row gone), and the q3 rows with FR's fossil 0 on every row (the title's part, which spreads most), FR's nuclear above 0 (the
+    /// others' 0) and IT's nuclear row gone. A zero the rows hold above 0
+    /// fails the check; a story with no zero part declares none and gets no check.
+    #[test]
+    fn a_composition_story_declares_its_zero_parts_and_the_page_check_reads_them_again() {
+        let story = recipe("composition_story");
+        let told = |main: &[Value], sums: &[Value]| -> Value {
+            let tables = [("nrg_bal_peh", main), ("nrg_bal_peh", sums)];
+            let shape = shape_for(story, &tables, &Hubs).unwrap();
+            let picks = picks_of(&story.picks, &shape, main, &[]).unwrap();
+            let mut fill = test_fill(
+                story,
+                &shape,
+                &picks,
+                (main, sums),
+                &Hubs,
+                ("标题", "导语"),
+                false,
+            )
+            .unwrap();
+            let mut input = story_input(
+                &shape,
+                None,
+                shape.whole.as_deref(),
+                (main, &BTreeMap::new()),
+                ("发电结构", &[]),
+                &Hubs,
+            )
+            .unwrap();
+            story_parts_input(&mut input, &mut fill, &shape, sums, &Hubs).unwrap();
+            let child = crate::next_leaf::Runner::python(
+                &Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime/leaves_py/findings.py"),
+            );
+            let mut asked = input.clone();
+            asked["mode"] = json!("compose");
+            asked["picks"] = json!(["level", "places"]);
+            let page = crate::next_leaf::story(&child, &asked).unwrap();
+            story_page(&mut fill, &input, &page).unwrap();
+            fill
+        };
+        let pairs = |zs: &[Value]| -> BTreeSet<String> {
+            zs.iter()
+                .map(|z| {
+                    format!(
+                        "{}:{}",
+                        z["bar"].as_str().unwrap(),
+                        z["part"].as_str().unwrap()
+                    )
+                })
+                .collect()
+        };
+        let dropped_of = |fill: Value, at: &str| -> BTreeSet<String> {
+            published("composition_story", fill, at);
+            LAST_DROPPED.with(|d| {
+                d.borrow()
+                    .iter()
+                    .map(|(src, why)| format!("{src} {why}"))
+                    .collect()
+            })
+        };
+        // q3's real rows: the TOTAL rows the main, the others the sum inputs
+        let fixture =
+            include_str!("../scripts/fixtures/data_prepare/nrg_bal_peh_GEP_2024_members.tsv");
+        let (main, sums): (Vec<Value>, Vec<Value>) = fixture
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .skip(1)
+            .map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                json!({"src": format!("series:nrg_bal_peh/A.GEP.{}.GWH.{}:2024:OBS_VALUE", f[1], f[0]), "table": "nrg_bal_peh",
+                    "dims": {"freq": "A", "nrg_bal": "GEP", "siec": f[1], "unit": "GWH", "geo": f[0]}, "time": "2024", "value": f[2]})
+            })
+            .partition(|r| r["dims"]["siec"] == "TOTAL");
+        let fill = told(&main, &sums);
+        let zeros = declared_zeros(&fill);
+        // E7000 is no input of other at GEP (the registry leaves it out): CY's and LV's other, a row of each of its five
+        // codes and every one 0, are zero as their rows say, beside nuclear's twelve
+        let mut want: BTreeSet<String> = [
+            "AT", "CY", "DE", "DK", "EE", "EL", "HR", "IE", "IT", "LT", "LV", "PL",
+        ]
+        .iter()
+        .map(|c| format!("{c}:nuclear"))
+        .collect();
+        want.extend(["CY:other", "LV:other"].map(String::from));
+        assert_eq!(pairs(&zeros), want);
+        assert!(zeros
+            .iter()
+            .all(|z| z["codes"].as_array().unwrap().iter().all(|c| c["rows"]
+                .as_array()
+                .is_some_and(|rs| rs.len() == 1 && rs[0]["value"] == json!(0.0)))));
+        let other = zeros
+            .iter()
+            .find(|z| z["bar"] == "CY" && z["part"] == "other")
+            .unwrap();
+        assert_eq!(other["codes"].as_array().unwrap().len(), 5);
+        let check = zeros_check(&zeros).unwrap();
+        assert_eq!((check.name, check.passed), ("zeros_declared", true));
+        let leaf = &fill["knobs"]["spec"]["hero"]["leaves"]["stacked100"];
+        assert!(leaf["empty"].is_null());
+        assert!(dropped_of(fill.clone(), "q3 story").is_empty());
+        // a code the registry keeps (X9900) with no row of CY: CY's other is empty, never zero, and the leaf drops it as no row
+        let gone: Vec<Value> = sums
+            .iter()
+            .filter(|r| !(r["dims"]["geo"] == "CY" && r["dims"]["siec"] == "X9900"))
+            .cloned()
+            .collect();
+        let cut = told(&main, &gone);
+        assert!(!pairs(&declared_zeros(&cut)).contains("CY:other"));
+        assert!(zeros_check(&declared_zeros(&cut)).unwrap().passed);
+        assert_eq!(
+            pairs(
+                cut["knobs"]["spec"]["hero"]["leaves"]["stacked100"]["empty"]
+                    .as_array()
+                    .unwrap()
+            ),
+            ["CY:other".to_string()].into()
+        );
+        assert_eq!(
+            dropped_of(cut, "q3 story, CY's X9900 gone"),
+            ["dropped:stacked100:CY:other no row".to_string()].into()
+        );
+        // a declared zero the rows hold above 0 fails, read again from the rows, never from the srcs declared
+        let mut off = fill.clone();
+        let at = sums
+            .iter()
+            .position(|r| r["dims"]["geo"] == "AT" && r["dims"]["siec"] == "N900H")
+            .unwrap();
+        let mut above = sums.clone();
+        above[at]["value"] = json!("12.5");
+        zero_rows(&mut off, &above);
+        let failed = zeros_check(&declared_zeros(&off)).unwrap();
+        assert_eq!(
+            (failed.passed, &failed.measured["not_zero"][0]["part"]),
+            (false, &json!("AT:nuclear"))
+        );
+
+        // the q3 rows: FR's fossil 0 on every row and its nuclear above 0 (its total by as much), IT's nuclear row gone
+        let (_, _, _, mut main, mut sums) = q3_tables(&[]);
+        let groups = next_params::group_inputs("nrg_bal_peh", "siec").unwrap();
+        let fossil = &groups.iter().find(|(g, _)| g == "fossil").unwrap().1;
+        let n900h = |r: &Value, g: &str| r["dims"]["geo"] == g && r["dims"]["siec"] == "N900H";
+        let mut by = 0.0;
+        for r in sums.iter_mut().filter(|r| r["dims"]["geo"] == "FR") {
+            if fossil.iter().any(|c| r["dims"]["siec"] == c.as_str()) {
+                by -= row_value(r).unwrap();
+                r["value"] = json!("0");
+            } else if r["dims"]["siec"] == "N900H" {
+                by += 1000.0;
+                r["value"] = json!("1000");
+            }
+        }
+        let fr = main.iter_mut().find(|r| r["dims"]["geo"] == "FR").unwrap();
+        fr["value"] = json!(format!("{}", row_value(fr).unwrap() + by));
+        sums.retain(|r| !n900h(r, "IT"));
+        let fill = told(&main, &sums);
+        let zeros = declared_zeros(&fill);
+        let leaf = &fill["knobs"]["spec"]["hero"]["leaves"]["stacked100"];
+        let bars: Vec<String> = leaf["bars"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b["code"].as_str().unwrap().to_string())
+            .collect();
+        let want: BTreeSet<String> = bars
+            .iter()
+            .filter(|c| !["FR", "IT"].contains(&c.as_str()))
+            .map(|c| format!("{c}:nuclear"))
+            .chain(["FR:fossil".to_string()])
+            .collect();
+        assert!(want.len() >= 20, "{bars:?}");
+        assert_eq!(leaf["parts"][0], "fossil", "the title's part");
+        assert_eq!(pairs(&zeros), want);
+        assert!(zeros_check(&zeros).unwrap().passed);
+        assert_eq!(
+            pairs(leaf["empty"].as_array().unwrap()),
+            ["IT:nuclear".to_string()].into()
+        );
+        assert_eq!(
+            dropped_of(fill, "q3 story, FR's nuclear"),
+            ["dropped:stacked100:IT:nuclear no row".to_string()].into()
+        );
+
+        // no part 0 in a bar: the story declares no zero, and the page gets no such check
+        let (_, _, _, main, sums) = q3_tables(&[]);
+        let fill = told(&main, &sums);
+        assert!(fill["knobs"]["spec"]["hero"]["leaves"]["stacked100"]["zero"].is_null());
+        assert!(zeros_check(&declared_zeros(&fill)).is_none());
+    }
+
     /// A composition page's finding: of its bars, the place whose first part (fossil, the leaf's accent) is the largest share
     /// of its total; the dek and the headline name the place and the part by their name placeholders and print the share as a
     /// fact over that bar's sum and total facts, never a typed number; the kicker is the registry's composition words. With
@@ -15942,15 +22348,16 @@ mod tests {
             fill["finding"]["dek"],
             json!("{lead1.t}，{name.IT}{name.fossil}占比最高，为{comp_top}")
         );
-        // a cut composition (places left out) names the set it ranks in: the registry's composition set words
+        // a cut composition (places left out) names the set it ranks in: the registry's composition set words, their count
+        // the page's fact of the bars drawn (comp_bars, R1 e)
         assert_eq!(
             fill["finding"]["scoped"],
-            json!("{lead1.t}，图中各国中，{name.IT}{name.fossil}占比居首，为{comp_top}")
+            json!("{lead1.t}，合计最大的{comp_bars}国中，{name.IT}{name.fossil}占比居首，为{comp_top}")
         );
-        assert_eq!(fill["finding"]["set"], json!("图中各国中"));
+        assert_eq!(fill["finding"]["set"], json!("合计最大的{comp_bars}国中"));
         assert_eq!(
             fill[HEADLINE]["scoped"],
-            json!("图中各国中{name.IT}{name.fossil}占比居首，达{comp_top}")
+            json!("合计最大的{comp_bars}国中{name.IT}{name.fossil}占比居首，达{comp_top}")
         );
         assert_eq!(
             spec["facts"][COMPOSITION_TOP],
@@ -16008,11 +22415,16 @@ mod tests {
             None
         );
         assert_eq!(places_drawn(&json!({"knobs": {}})), None);
+        // with no drawn row, the places the hero's ranked names (a change page's bars), each a place of a row; a code no row
+        // holds counts no place
+        let ranked = json!({"rows": fill["rows"], "drawn": [], "knobs": {"spec": {"hero": {"data": {"ranked": ["DE", "FR", "XX"]}}}}});
+        assert_eq!(places_drawn(&ranked), Some(2));
         let mut drafts = q1_drafts();
         drafts.places_drawn = places_drawn(&fill);
-        let Ask::Text { places, .. } = drafts.ask(Vec::new()) else {
+        let Ask::Text(text_ask) = drafts.ask(Vec::new()) else {
             unreachable!()
         };
+        let TextAsk { places, .. } = *text_ask;
         assert_eq!(places, Some(3));
     }
 
@@ -16048,7 +22460,7 @@ mod tests {
         let titles = vec!["发电总量".to_string()];
         let finding = json!({"dek": "{lead1.t}，{name.IT}{name.fossil}占比最高，为{comp_top}",
             "scoped": "{lead1.t}，图中各国中，{name.IT}{name.fossil}占比居首，为{comp_top}", "set": "图中各国中"});
-        let fill = json!({"composition": {"bars": ["DE", "IT"], "dropped": [], "others": ["MT"], "left_out": []}, "finding": finding});
+        let fill = json!({"composition": {"bars": ["DE", "IT"], "dropped": [], "others": ["MT"], "left_out": []}, "finding": finding, "relation": "Composition"});
         let drafts = text_drafts(
             &page,
             page_lead(Some(&fill), &page.charts),
@@ -16090,7 +22502,7 @@ mod tests {
             .2;
         assert!(composition.iter().any(|w| all.contains(w)), "{all}");
         // every bar drawn, none left out: unscoped
-        let whole = json!({"composition": {"bars": ["DE", "IT"], "dropped": [], "others": [], "left_out": []}, "finding": finding});
+        let whole = json!({"composition": {"bars": ["DE", "IT"], "dropped": [], "others": [], "left_out": []}, "finding": finding, "relation": "Composition"});
         assert!(
             !text_drafts(
                 &page,
@@ -16181,10 +22593,15 @@ mod tests {
         assert_eq!(
             got,
             [
+                ("total_columns", Ok(" PER 2025".to_string())),
                 ("scmp", Err("not this shape: main spans one year (2025)".to_string())),
                 ("ring", Err("not this shape: main spans one year (2025)".to_string())),
+                ("composition_story", Err("not this shape: main migr asks no grouped total alone".to_string())),
                 ("composition_steps", Err("not this shape: main migr asks no grouped total alone".to_string())),
                 ("composition", Err("not this shape: main migr asks no grouped total alone".to_string())),
+                ("page_story", Err("not this shape: main spans one year (2025)".to_string())),
+                ("page_short3", Err("not this shape: main spans one year (2025)".to_string())),
+                ("page_named", Err("not this shape: main spans one year (2025)".to_string())),
                 ("one_line", Err("not this shape: main spans one year (2025)".to_string())),
                 ("change", Err("not this shape: main spans one year (2025)".to_string())),
                 ("change_bars", Err("not this shape: main spans one year (2025)".to_string())),
@@ -16381,7 +22798,38 @@ mod tests {
         let facts = spec["facts"].as_object().unwrap();
         // B1: the target side is every code the registry asks for, so its whole (to_total, its codes summed) and each drawn
         // node's share of it are declared; the source side leaves nuclear heat out (excluded), so it has none
-        assert_eq!(facts.len(), 19, "{facts:?}");
+        // R1 b: each drawn band (both ends drawn nodes, neither merged) its value and its share of its source node, in pairs
+        let bands: Vec<&String> = facts
+            .keys()
+            .filter(|k| k.starts_with("from_band."))
+            .collect();
+        assert!(!bands.is_empty());
+        for k in &bands {
+            let share = &facts[&k.replacen("from_band.", "from_band_share.", 1)];
+            assert_eq!(share["a"], json!(k), "{k}: {share}");
+        }
+        // 11-28: each side's first drawn node as a multiple of its second (op times over their facts), for the headline
+        for (k, a, b) in [
+            ("from_times", "from.O4000XBIO", "from.G3000"),
+            ("to_times", "to.FC_OTH_HH_E", "to.FC_TRA_E"),
+        ] {
+            assert_eq!(
+                (
+                    &facts[k]["op"],
+                    &facts[k]["a"],
+                    &facts[k]["b"],
+                    &facts[k]["fmt"]
+                ),
+                (&json!("times"), &json!(a), &json!(b), &json!("times")),
+                "{k}"
+            );
+        }
+        assert_eq!(
+            data["node_times"]["source"],
+            json!({"a": "O4000XBIO", "b": "G3000", "src": "fact:from_times.n"})
+        );
+        assert_eq!(spec["fmts"]["times"], json!({"scale": 1, "dec": 1}));
+        assert_eq!(facts.len(), 21 + 2 * bands.len(), "{facts:?}");
         assert!(
             facts.get("from_total").is_none()
                 && facts["to_total"]["filter"]["nrg_bal"]
@@ -16645,8 +23093,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": "flow"});
         let published =
@@ -16884,7 +23335,7 @@ mod tests {
 
     /// q2's flow page passes the name step on the reviewed code names (code-names-zh.json): every fuel and sector it names
     /// (drawn nodes, merged members, the codes zero on every pair and the code the registry leaves out) is the reviewed short
-    /// name, marked with its name row.
+    /// name, marked with its name row; so is the measure the flows add up to (the sectors' total FC_E, 11-27).
     #[test]
     fn q2_s_flow_page_takes_every_name_from_the_reviewed_code_names() {
         let _command = crate::group_guard::command_for_test("investigate");
@@ -16907,6 +23358,7 @@ mod tests {
             ("name:zh_names:siec:P1000", "泥炭"),
             ("name:zh_names:siec:N900H", "核热"),
             ("name:zh_names:nrg_bal:FC_OTH_CP_E", "商业公服"),
+            ("name:zh_names:nrg_bal:FC_E", "能源消费"),
         ] {
             assert_eq!(named[src], zh, "{src}");
         }
@@ -16916,7 +23368,7 @@ mod tests {
                 k.starts_with("name:zh_names:siec:") || k.starts_with("name:zh_names:nrg_bal:")
             })
             .count();
-        assert_eq!(codes, 18, "10 fuels with a row, nuclear heat (said as excluded) and 7 sector leaves, every one named: {named:?}");
+        assert_eq!(codes, 19, "10 fuels with a row, nuclear heat (said as excluded), 7 sector leaves and the measure (the sectors' total FC_E), every one named: {named:?}");
     }
 
     /// A fetched flow (classify's official pair siec -> nrg_bal, both varying) is ranked against the flow recipe's sankey
@@ -16962,6 +23414,8 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -17000,12 +23454,1505 @@ mod tests {
             window: r.window.clone(),
             same_measure: r.same_measure.clone(),
             strip: r.strip,
+            opening: r.opening,
             external: r.external.clone(),
             points: r.points.clone(),
             short_notes: r.short_notes.clone(),
             relation: r.relation.clone(),
             blocks_only: r.blocks_only,
+            without: r.without.clone(),
+            wants: r.wants.clone(),
+            picks_max: r.picks_max,
         }
+    }
+
+    /// No recipe of the leaf registry wants rows yet (knobs.py writes recipes[].wants only where declared; its own test
+    /// refuses every word outside WANTS), so the page step reads every main as before.
+    #[test]
+    fn a_recipe_with_a_most_of_members_takes_a_field_up_to_it_and_no_larger() {
+        // a recipe that goes without its condition over a field of members_max at most (knobs.json without.members_max):
+        // the registry's one such recipe takes an EU field of two or three members and no target; four and five go on to
+        // the recipe after it, the why naming the count
+        let short: Vec<&Recipe> = Hubs
+            .recipes()
+            .iter()
+            .filter(|r| r.without.as_ref().is_some_and(|w| w.members_max.is_some()))
+            .collect();
+        let [short] = short[..] else {
+            panic!(
+                "one recipe with a most: {:?}",
+                short.iter().map(|r| &r.name).collect::<Vec<_>>()
+            );
+        };
+        let w = short.without.clone().unwrap();
+        assert_eq!((w.members, w.members_max), (2, Some(3)));
+        let years: Vec<String> = (2005..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let all = ["DE", "FR", "IT", "PL", "SE"];
+        for n in 2..=5 {
+            let places = &all[..n];
+            let mut rows = ring_rows(
+                "ren",
+                &[("freq", "A"), ("unit", "PC")],
+                ("geo", places),
+                &years,
+            );
+            for r in rows.iter_mut() {
+                let g = r["dims"]["geo"].as_str().unwrap().to_string();
+                let y: f64 = r["time"].as_str().unwrap().parse().unwrap();
+                let k = places.iter().position(|p| *p == g).unwrap() as f64;
+                r["value"] = json!(format!(
+                    "{:.1}",
+                    5.0 + 4.0 * k + (0.2 + k % 3.0) * (y - 2005.0)
+                ));
+            }
+            let (_, all_verdicts) = first_recipe(&[("ren", &rows[..])], &EuWide);
+            // the first a short page takes (a blocks-only recipe draws only a block)
+            let first = all_verdicts
+                .iter()
+                .find(|(name, v)| v.is_ok() && !recipe(name).blocks_only)
+                .map(|(name, _)| *name);
+            let verdict = all_verdicts
+                .iter()
+                .find(|(name, _)| *name == short.name)
+                .unwrap()
+                .1
+                .as_ref();
+            if n <= 3 {
+                assert_eq!(first, Some(short.name.as_str()), "{n} members");
+                assert_eq!(verdict.unwrap().countries.len(), n);
+            } else {
+                let after: Vec<&str> = all_verdicts
+                    .iter()
+                    .skip_while(|(name, _)| *name != short.name)
+                    .skip(1)
+                    .filter(|(name, v)| v.is_ok() && !recipe(name).blocks_only)
+                    .map(|(name, _)| *name)
+                    .collect();
+                assert_eq!(first, after.first().copied(), "{n} members");
+                assert_ne!(first, Some(short.name.as_str()));
+                let why = verdict.err().unwrap();
+                assert!(
+                    why.contains(&format!("holds {n} countries, more than 3")),
+                    "{why}"
+                );
+            }
+        }
+    }
+
+    /// The registry's recipes that want rows beside the main, pinned whole: the short field's page (page_short3, 12-06: the
+    /// field beside its main, wants_beside) and the named field's page (page_named, 12-06: its main widened), each only every
+    /// place of the main's table; only page_named widens its main. One more turns this test red until it is reviewed here.
+    #[test]
+    fn only_the_short_and_named_field_pages_want_rows_and_only_the_named_widens_its_main() {
+        let wanting: Vec<(&str, &[crate::next_leaf::Want], bool)> = Hubs
+            .recipes()
+            .iter()
+            .filter(|r| !r.wants.is_empty())
+            .map(|r| (r.name.as_str(), r.wants.as_slice(), wants_beside(r)))
+            .collect();
+        assert_eq!(
+            wanting,
+            [
+                (
+                    "page_short3",
+                    &[crate::next_leaf::Want::AllPlaces][..],
+                    true
+                ),
+                (
+                    "page_named",
+                    &[crate::next_leaf::Want::AllPlaces][..],
+                    false
+                )
+            ]
+        );
+    }
+
+    /// A catalogue over another whose registry has page_story wanting `wants`, that reads a fetched file as its JSON rows,
+    /// lists a Eurostat table's geo codes when the other lists none, and names a group in the question when `group`.
+    struct Wanting<'a> {
+        inner: &'a dyn Catalogue,
+        wants: Vec<crate::next_leaf::Want>,
+        group: bool,
+    }
+    impl Catalogue for Wanting<'_> {
+        fn top5(
+            &self,
+            _: &str,
+            _: &[String],
+            _: bool,
+            _: Option<i32>,
+            _: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            unreachable!()
+        }
+        fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+            unreachable!()
+        }
+        fn source(&self) -> &Value {
+            &Value::Null
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            self.inner.countries(codes)
+        }
+        fn economies(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            self.inner.economies(codes)
+        }
+        fn zh_names(
+            &self,
+            scheme: &str,
+            codes: &[String],
+        ) -> Result<BTreeMap<String, String>, Vec<String>> {
+            self.inner.zh_names(scheme, codes)
+        }
+        fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+            self.inner.members(aggregate)
+        }
+        fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+            self.inner.table(id).or_else(|| {
+                Some(crate::l5geo::TableMeta {
+                    id: id.into(),
+                    worldbank: false,
+                    dims: vec![(
+                        "geo".into(),
+                        ["DE", "FR", "IT", "PL", "SE", "FI", "MT", "LU", "EU27_2020"]
+                            .map(|c| (c.to_string(), String::new()))
+                            .to_vec(),
+                    )],
+                    end_year: None,
+                    places: Vec::new(),
+                    place_members: Vec::new(),
+                    freqs: Vec::new(),
+                    unit: None,
+                })
+            })
+        }
+        fn series_rows(
+            &self,
+            _: &crate::l5geo::TableMeta,
+            csv: &str,
+        ) -> Result<Vec<Value>, String> {
+            serde_json::from_str(csv).map_err(|e| e.to_string())
+        }
+        fn group_basis(
+            &self,
+            _: &str,
+            (_, year): (Option<i32>, i32),
+            _: (&[String], &[String]),
+        ) -> Option<crate::l5geo::GroupBasis> {
+            self.group.then(|| {
+                serde_json::from_value(json!({"group": "G", "year": year, "member_year": year, "members": [],
+                    "named": [], "dropped": [], "missing": [], "unfetched": [], "line": null, "line_drawn": null,
+                    "join": "", "missing_join": "", "whole_years_only": false}))
+                .unwrap()
+            })
+        }
+        fn recipes(&self) -> &'static [Recipe] {
+            Box::leak(
+                Hubs.recipes()
+                    .iter()
+                    .map(|r| Recipe {
+                        wants: match r.name == "page_story" {
+                            true => self.wants.clone(),
+                            false => Vec::new(),
+                        },
+                        ..r.clone()
+                    })
+                    .collect::<Vec<_>>()
+                    .into_boxed_slice(),
+            )
+        }
+    }
+
+    /// A one-block main as the flow prepares it, its args `args`, its file `file`.
+    fn wants_main(id: &str, file: &str, args: Value) -> Prepared {
+        Prepared {
+            id: id.into(),
+            title: String::new(),
+            file: file.into(),
+            args: args.as_object().unwrap().clone(),
+            sheet: "0123456789abcdef".into(),
+            claims: Vec::new(),
+            places_zh: Vec::new(),
+            companions: Vec::new(),
+            asked: json!([]),
+            relation: None,
+            chain: Vec::new(),
+            wanted: None,
+        }
+    }
+
+    /// Two data shapes, offline: a Eurostat panel (a whole and eight members, twenty years) whose main the question cut to
+    /// two members, and a World Bank table of eight economies and an aggregate whose main holds three. In each, page_story
+    /// wanting every place is the one the shape-only pick names (short of its eight members), its fetch drops the place
+    /// filter and keeps the rest, and the rows it gives stand page_story's shape once added (one row per src, the main's
+    /// value kept, no aggregate unless wanted); every recipe that wants nothing, and page_story as the registry has it,
+    /// reads the main's rows alone. No widening for the registry as it is, a main that already stands, a narrowed main or a
+    /// question that names a group.
+    #[test]
+    fn a_page_short_of_members_widens_once_to_every_place_and_only_the_wanting_recipe_reads_the_rows(
+    ) {
+        use crate::next_leaf::Want;
+        let story_wants = vec![Want::AllPlaces];
+        let years: Vec<String> = (2005..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let valued =
+            |places: &[&str], by: &str, table: &str, fixed: &[(&str, &str)], years: &[&str]| {
+                let mut rows = ring_rows(table, fixed, (by, places), years);
+                for r in rows.iter_mut() {
+                    let g = r["dims"][by].as_str().unwrap().to_string();
+                    let y: f64 = r["time"].as_str().unwrap().parse().unwrap();
+                    let k = places.iter().position(|p| *p == g).unwrap() as f64;
+                    r["value"] = json!(format!(
+                        "{:.1}",
+                        5.0 + 4.0 * k + (0.2 + k % 3.0) * (y - 2005.0)
+                    ));
+                }
+                rows
+            };
+        // (table, place dim, all places, the main's, the main's args, the other catalogue, the aggregate)
+        let wb8: Vec<&str> = WB_RANKED.iter().map(|(c, _, _)| *c).collect();
+        let wb_all: Vec<&str> = wb8.iter().copied().chain(["WLD"]).collect();
+        let wb_years: Vec<&str> = years[11..].to_vec();
+        let eu = ["DE", "FR", "IT", "PL", "SE", "FI", "MT", "LU", "EU27_2020"];
+        type WantsCase<'a> = (
+            &'a str,
+            &'a str,
+            Vec<&'a str>,
+            Vec<&'a str>,
+            Value,
+            &'a dyn Catalogue,
+            &'a [(&'a str, &'a str)],
+            &'a [&'a str],
+        );
+        let cases: [WantsCase; 2] = [
+            (
+                "ren",
+                "geo",
+                eu.to_vec(),
+                vec!["DE", "FR"],
+                json!({"dataset": "ren", "filters": [{"dimension": "freq", "values": ["A"]}, {"dimension": "unit", "values": ["PC"]},
+                {"dimension": "geo", "values": ["DE", "FR"]}], "years": {"start": 2005, "end": 2024}, "sheet": "0123456789abcdef", "picks": ["c1"]}),
+                &EuWide,
+                &[("freq", "A"), ("unit", "PC")],
+                &years[..],
+            ),
+            (
+                "SP.POP.TOTL@2",
+                "country",
+                wb_all.clone(),
+                vec!["IND", "CHN", "USA"],
+                json!({"provider": "worldbank", "dataset": "SP.POP.TOTL", "filters": [{"dimension": "country", "values": ["IND", "CHN", "USA"]}],
+                "years": {"start": 2016, "end": 2024}, "sheet": "0123456789abcdef"}),
+                &WbRanked(Vec::new()),
+                &[],
+                &wb_years[..],
+            ),
+        ];
+        for (id, by, all_places, named, args, inner, fixed, years) in cases {
+            let all = valued(&all_places[..], by, id, fixed, years);
+            let main_rows: Vec<Value> = all
+                .iter()
+                .filter(|r| named.iter().any(|n| r["dims"][by] == *n))
+                .map(|r| {
+                    let mut r = r.clone();
+                    r["value"] = json!("1000.0");
+                    r
+                })
+                .collect();
+            let cat = Wanting {
+                inner,
+                wants: story_wants.clone(),
+                group: false,
+            };
+            let main = wants_main(id, "data/main.json", args);
+            let story = wanted_by(&main, &main_rows, &cat, "q")
+                .unwrap_or_else(|| panic!("{id}: page_story is short"));
+            assert_eq!(
+                (story.name.as_str(), &story.wants),
+                ("page_story", &story_wants)
+            );
+            // no widening: the registry as it is, a main that stands, a narrowed main, a question naming a group
+            let plain = Wanting {
+                inner,
+                wants: Vec::new(),
+                group: false,
+            };
+            assert!(wanted_by(&main, &main_rows, &plain, "q").is_none(), "{id}");
+            assert!(
+                wanted_by(&main, &all, &cat, "q").is_none(),
+                "{id}: the whole table stands"
+            );
+            let mut narrowed = main.clone();
+            narrowed
+                .args
+                .insert("narrow".into(), json!({"dimension": by}));
+            assert!(
+                wanted_by(&narrowed, &main_rows, &cat, "q").is_none(),
+                "{id}"
+            );
+            let grouped = Wanting {
+                inner,
+                wants: story_wants.clone(),
+                group: true,
+            };
+            assert!(
+                wanted_by(&main, &main_rows, &grouped, "q").is_none(),
+                "{id}: a group named"
+            );
+            // the fetch: a World Bank main with no place filter, a Eurostat one naming the table's countries (never the
+            // aggregate), the other filters and the years as the main's, sum inputs of the main
+            let meta = cat.table(id).unwrap();
+            let asked =
+                crate::next_flow::wants_args(&main, &story.wants, &meta, &main_rows, &cat).unwrap();
+            let filters = asked["filters"].as_array().unwrap();
+            let place_filters: Vec<&Value> =
+                filters.iter().filter(|f| f["dimension"] == by).collect();
+            match meta.worldbank {
+                true => assert!(place_filters.is_empty(), "{id}: {asked:?}"),
+                false => assert_eq!(
+                    place_filters,
+                    [&json!({"dimension": by, "values": &all_places[..all_places.len() - 1]})],
+                    "{id}"
+                ),
+            }
+            assert_eq!(
+                filters.len() - place_filters.len(),
+                main.args["filters"].as_array().unwrap().len() - 1
+            );
+            assert_eq!(asked["years"], main.args["years"]);
+            assert_eq!(
+                asked["sum_input"],
+                json!({"main": "data/main.json", "sheet": "0123456789abcdef", "wants": true})
+            );
+            assert!(
+                !asked.contains_key("sheet") && !asked.contains_key("picks"),
+                "{asked:?}"
+            );
+            let longer = crate::next_flow::wants_args(
+                &main,
+                &[Want::AllPlaces, Want::HistoryYears(30)],
+                &meta,
+                &main_rows,
+                &cat,
+            )
+            .unwrap();
+            assert_eq!(
+                longer["years"]["start"],
+                main.args["years"]["end"].as_i64().unwrap() - 29
+            );
+            assert!(crate::next_flow::wants_args(
+                &main,
+                &[Want::ParentAggregates],
+                &meta,
+                &main_rows,
+                &cat
+            )
+            .is_err());
+            assert!(crate::next_flow::wants_args(
+                &main,
+                &[Want::AllPlaces, Want::Companion("Change".into())],
+                &meta,
+                &main_rows,
+                &cat
+            )
+            .is_err());
+            let mut two = main_rows.clone();
+            two.extend(main_rows.iter().map(|r| {
+                let mut r = r.clone();
+                r["dims"]["unit2"] = json!("X");
+                r
+            }));
+            two.extend(main_rows.iter().map(|r| {
+                let mut r = r.clone();
+                r["dims"]["unit2"] = json!("Y");
+                r
+            }));
+            let e =
+                crate::next_flow::wants_args(&main, &story.wants, &meta, &two, &cat).unwrap_err();
+            assert!(e.contains("codes of unit2"), "{e}");
+            // the rows, offline from the files the fetches wrote
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(dir.path().join("data")).unwrap();
+            std::fs::write(
+                dir.path().join("data/main.json"),
+                serde_json::to_string(&main_rows).unwrap(),
+            )
+            .unwrap();
+            std::fs::write(
+                dir.path().join("data/all.json"),
+                serde_json::to_string(&all).unwrap(),
+            )
+            .unwrap();
+            let mut widened = main.clone();
+            widened.wanted = Some(crate::next_flow::Wanted {
+                recipe: story.name.clone(),
+                wants: story.wants.clone(),
+                file: "data/all.json".into(),
+            });
+            let rows = wanted_merged(dir.path(), &widened, story, &cat, main_rows.clone()).unwrap();
+            let aggregate = all_places.last().unwrap();
+            assert_eq!(
+                rows.len(),
+                all.len() - years.len(),
+                "{id}: one row per src, the aggregate left out"
+            );
+            assert!(rows.iter().all(|r| r["dims"][by] != *aggregate), "{id}");
+            let srcs: BTreeSet<&str> = rows.iter().filter_map(|r| r["src"].as_str()).collect();
+            assert_eq!(srcs.len(), rows.len(), "{id}: no src twice");
+            assert!(
+                rows.iter()
+                    .filter(|r| named.iter().any(|n| r["dims"][by] == *n))
+                    .all(|r| r["value"] == "1000.0"),
+                "{id}: the main's own rows kept as they are"
+            );
+            let shape = shape_for(story, &[(id, &rows[..])], &cat).unwrap();
+            assert_eq!(
+                (shape.countries.len(), shape.passed_over.as_deref()),
+                (8, Some(HAS_TARGET)),
+                "{id}"
+            );
+            // with the aggregates wanted too they stay
+            let mut both = widened.clone();
+            let both_wants = vec![Want::AllPlaces, Want::ParentAggregates];
+            both.wanted.as_mut().unwrap().wants = both_wants.clone();
+            let story_both = Recipe {
+                wants: both_wants,
+                ..story.clone()
+            };
+            let rows_both =
+                wanted_merged(dir.path(), &both, &story_both, &cat, main_rows.clone()).unwrap();
+            assert_eq!(rows_both.len(), all.len(), "{id}");
+            // a recipe that wants nothing, or other wants, reads the main's rows alone
+            for other in cat.recipes().iter().filter(|r| r.name != "page_story") {
+                assert_eq!(
+                    wanted_merged(dir.path(), &widened, other, &cat, main_rows.clone()).unwrap(),
+                    main_rows,
+                    "{id} {}",
+                    other.name
+                );
+            }
+            assert_eq!(
+                wanted_merged(
+                    dir.path(),
+                    &widened,
+                    recipe("page_story"),
+                    &cat,
+                    main_rows.clone()
+                )
+                .unwrap(),
+                main_rows
+            );
+            assert_eq!(
+                wanted_merged(dir.path(), &both, story, &cat, main_rows.clone()).unwrap(),
+                main_rows
+            );
+            // the main's own rows alone stay short of page_story's minimum
+            assert!(shape_for(story, &[(id, &main_rows[..])], &cat).is_err());
+        }
+    }
+
+    /// A World Bank main whose table's places hold World and a region besides its economies, as the catalogue lists them so
+    /// that a question may name them (l5geo PEER_AGGREGATES_ZH, region-aggregates-zh.json; run sm2-1206: "ranks 12 of 225"
+    /// with 8 aggregates counted as places): the rows fetched for all_places add the economies only, never WLD or EAS, and
+    /// the main's own row is kept as it is; with the aggregates wanted too (Want::ParentAggregates) every place is added.
+    #[test]
+    fn the_rows_wanted_for_every_place_add_economies_only_though_the_places_hold_aggregates() {
+        use crate::next_leaf::Want;
+        let id = "SP.POP.TOTL@2";
+        let cat = WbRanked(Vec::new());
+        let mut meta = cat.table(id).unwrap();
+        meta.places
+            .extend(["WLD", "EAS"].map(|c| (c.to_string(), c.to_string())));
+        let mut main_rows = ring_rows(id, &[], ("country", &["IND"]), &["2024"]);
+        main_rows[0]["value"] = json!("1000.0");
+        let wanted = ring_rows(
+            id,
+            &[],
+            ("country", &["IND", "CHN", "USA", "IDN", "WLD", "EAS"]),
+            &["2024"],
+        );
+        let places = |rows: &[Value]| -> Vec<String> {
+            rows.iter()
+                .map(|r| r["dims"]["country"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let rows = with_wanted(
+            main_rows.clone(),
+            wanted.clone(),
+            &meta,
+            &[Want::AllPlaces],
+            &cat,
+        )
+        .unwrap();
+        assert_eq!(places(&rows), ["IND", "CHN", "USA", "IDN"]);
+        assert_eq!(rows[0]["value"], "1000.0", "the main's own row kept");
+        let all = with_wanted(
+            main_rows,
+            wanted,
+            &meta,
+            &[Want::AllPlaces, Want::ParentAggregates],
+            &cat,
+        )
+        .unwrap();
+        assert_eq!(places(&all), ["IND", "CHN", "USA", "IDN", "WLD", "EAS"]);
+    }
+
+    /// The registry as it is, over a World Bank table of eight economies and an aggregate, and a Eurostat geo table; a
+    /// question that names a group when `group`.
+    struct NamedField {
+        group: bool,
+    }
+    impl Catalogue for NamedField {
+        fn top5(
+            &self,
+            _: &str,
+            _: &[String],
+            _: bool,
+            _: Option<i32>,
+            _: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            unreachable!()
+        }
+        fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+            unreachable!()
+        }
+        fn source(&self) -> &Value {
+            &Value::Null
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            Hubs.countries(codes)
+        }
+        fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+            Hubs.members(aggregate)
+        }
+        fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+            id.ends_with("@2")
+                .then(|| WbRanked(Vec::new()).table(id))
+                .flatten()
+        }
+        fn group_basis(
+            &self,
+            _: &str,
+            (_, year): (Option<i32>, i32),
+            _: (&[String], &[String]),
+        ) -> Option<crate::l5geo::GroupBasis> {
+            self.group.then(|| {
+                serde_json::from_value(json!({"group": "G", "year": year, "member_year": year, "members": [],
+                    "named": [], "dropped": [], "missing": [], "unfetched": [], "line": null, "line_drawn": null,
+                    "join": "", "missing_join": "", "whole_years_only": false}))
+                .unwrap()
+            })
+        }
+    }
+
+    /// A main of one country's series (a question about one place's change: a World Bank economy's population, a Eurostat
+    /// country's level), relation Change: the shape-only pick names page_named, the registry's recipe that wants every place,
+    /// reading one_country where its conditions read one_place (that main varies on nothing yet), one country short of its
+    /// eight members. No widening for a narrowed main, a question that names a group, a main of two named places (page_short3
+    /// keeps their own rows), the whole table, one year, or an aggregate's series; and page_named itself stands only on rows
+    /// that vary across places (the main's own rows do not: the page after the fetch reads one_place as before).
+    #[test]
+    fn a_main_of_one_country_widens_to_every_place_for_the_named_field_page() {
+        let years: Vec<String> = (2015..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let valued = |table: &str, fixed: &[(&str, &str)], by: (&str, &[&str]), years: &[&str]| {
+            let mut rows = ring_rows(table, fixed, by, years);
+            for (i, r) in rows.iter_mut().enumerate() {
+                r["value"] = json!(format!("{:.1}", 100.0 + 3.0 * i as f64));
+            }
+            rows
+        };
+        let cat = NamedField { group: false };
+        let wb8: Vec<&str> = WB_RANKED.iter().map(|(c, _, _)| *c).collect();
+        let wb_args = |places: &[&str]| {
+            json!({"provider": "worldbank", "dataset": "SP.POP.TOTL", "filters": [{"dimension": "country", "values": places}],
+                "years": {"start": 2015, "end": 2024}, "sheet": "0123456789abcdef"})
+        };
+        let eu_fixed = [("freq", "A"), ("unit", "NR")];
+        // (table, place dim, the one country, the main's args, the fixed codes)
+        type OneCase<'a> = (&'a str, &'a str, &'a str, Value, &'a [(&'a str, &'a str)]);
+        let cases: [OneCase; 2] = [
+            ("SP.POP.TOTL@2", "country", "IDN", wb_args(&["IDN"]), &[]),
+            (
+                "tps00001",
+                "geo",
+                "PL",
+                json!({"dataset": "tps00001", "filters": [{"dimension": "freq", "values": ["A"]}, {"dimension": "unit", "values": ["NR"]},
+                    {"dimension": "geo", "values": ["PL"]}], "years": {"start": 2015, "end": 2024}, "sheet": "0123456789abcdef"}),
+                &eu_fixed,
+            ),
+        ];
+        for (id, by, one, args, fixed) in cases {
+            let rows = valued(id, fixed, (by, &[one]), &years);
+            let mut main = wants_main(id, "data/main.json", args);
+            main.relation = Some(Relation::Change);
+            let named = wanted_by(&main, &rows, &cat, "q")
+                .unwrap_or_else(|| panic!("{id}: page_named is not picked"));
+            assert_eq!(
+                (named.name.as_str(), named.wants.as_slice()),
+                ("page_named", &[crate::next_leaf::Want::AllPlaces][..]),
+                "{id}"
+            );
+            let w = named.without.as_ref().unwrap();
+            let rest: Vec<String> = named
+                .eats
+                .iter()
+                .filter(|e| **e != w.condition)
+                .cloned()
+                .collect();
+            let shape = one_country_before_all(named, &rest, &[(id, &rows[..])], &cat).unwrap();
+            assert_eq!(
+                (shape.place.as_str(), shape.countries.as_slice()),
+                (by, &[one.to_string()][..]),
+                "{id}: one country, so the member minimum compares 1"
+            );
+            assert!(shape_for(named, &[(id, &rows[..])], &cat).is_err(), "{id}");
+            // a recipe that wants nothing never reads one_country for one_place
+            let plain = Recipe {
+                wants: Vec::new(),
+                ..named.clone()
+            };
+            assert!(one_country_before_all(&plain, &rest, &[(id, &rows[..])], &cat).is_none());
+            // no widening: a narrowed main, a group named, one year, the main's other relation's recipes untouched
+            let mut narrowed = main.clone();
+            narrowed
+                .args
+                .insert("narrow".into(), json!({"dimension": by}));
+            assert!(wanted_by(&narrowed, &rows, &cat, "q").is_none(), "{id}");
+            assert!(
+                wanted_by(&main, &rows, &NamedField { group: true }, "q").is_none(),
+                "{id}: a group named"
+            );
+            let last: Vec<Value> = rows
+                .iter()
+                .filter(|r| r["time"] == "2024")
+                .cloned()
+                .collect();
+            assert!(
+                wanted_by(&main, &last, &cat, "q").is_none(),
+                "{id}: one year"
+            );
+        }
+        // a World Bank main of two named economies stays theirs: page_named never widens it, and the only fetch it may
+        // take is page_short3's field beside it (wants_beside, which never merges into the main); the whole table of eight
+        // stands; an aggregate's series (no country) is no named field
+        let two = &wb8[3..5];
+        let rows = valued("SP.POP.TOTL@2", &[], ("country", two), &years);
+        let mut main = wants_main("SP.POP.TOTL@2", "data/main.json", wb_args(two));
+        main.relation = Some(Relation::Change);
+        let picked = wanted_by(&main, &rows, &cat, "q");
+        assert!(
+            picked.is_none_or(|r| r.name == "page_short3" && wants_beside(r)),
+            "{two:?}: {:?}",
+            picked.map(|r| &r.name)
+        );
+        let rows = valued("SP.POP.TOTL@2", &[], ("country", &wb8[..]), &years);
+        let mut main = wants_main("SP.POP.TOTL@2", "data/main.json", wb_args(&wb8[..]));
+        main.relation = Some(Relation::Change);
+        assert!(wanted_by(&main, &rows, &cat, "q").is_none(), "{wb8:?}");
+        let world = valued("SP.POP.TOTL@2", &[], ("country", &["WLD"]), &years);
+        let mut main = wants_main("SP.POP.TOTL@2", "data/main.json", wb_args(&["WLD"]));
+        main.relation = Some(Relation::Change);
+        assert!(
+            wanted_by(&main, &world, &cat, "q").is_none(),
+            "an aggregate"
+        );
+    }
+
+    /// The registry as it is over a Eurostat table whose geo codes hold eight EU members and EU27_2020 (EuWide's names and
+    /// members), reading a fetched file as its JSON rows, and a question that names a group when `group`.
+    struct ShortBeside {
+        group: bool,
+    }
+    const SHORT_BESIDE_GEO: [&str; 9] =
+        ["DE", "FR", "IT", "PL", "SE", "FI", "MT", "LU", "EU27_2020"];
+    impl Catalogue for ShortBeside {
+        fn top5(
+            &self,
+            _: &str,
+            _: &[String],
+            _: bool,
+            _: Option<i32>,
+            _: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            unreachable!()
+        }
+        fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+            unreachable!()
+        }
+        fn source(&self) -> &Value {
+            &Value::Null
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            EuWide.countries(codes)
+        }
+        fn zh_names(
+            &self,
+            scheme: &str,
+            codes: &[String],
+        ) -> Result<BTreeMap<String, String>, Vec<String>> {
+            EuWide.zh_names(scheme, codes)
+        }
+        fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+            EuWide.members(aggregate)
+        }
+        fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+            Some(crate::l5geo::TableMeta {
+                id: id.into(),
+                worldbank: false,
+                dims: vec![(
+                    "geo".into(),
+                    SHORT_BESIDE_GEO
+                        .map(|c| (c.to_string(), String::new()))
+                        .to_vec(),
+                )],
+                end_year: None,
+                places: Vec::new(),
+                place_members: Vec::new(),
+                freqs: Vec::new(),
+                unit: None,
+            })
+        }
+        fn series_rows(
+            &self,
+            _: &crate::l5geo::TableMeta,
+            csv: &str,
+        ) -> Result<Vec<Value>, String> {
+            serde_json::from_str(csv).map_err(|e| e.to_string())
+        }
+        fn group_basis(
+            &self,
+            _: &str,
+            (_, year): (Option<i32>, i32),
+            _: (&[String], &[String]),
+        ) -> Option<crate::l5geo::GroupBasis> {
+            self.group.then(|| {
+                serde_json::from_value(json!({"group": "G", "year": year, "member_year": year, "members": [],
+                    "named": [], "dropped": [], "missing": [], "unfetched": [], "line": null, "line_drawn": null,
+                    "join": "", "missing_join": "", "whole_years_only": false}))
+                .unwrap()
+            })
+        }
+    }
+
+    /// (12-06) page_short3 declares every place of the main's table (Want::AllPlaces) and reads it beside its main
+    /// (wants_beside: its without caps the members at three); page_named reads it as its main, page_story wants nothing.
+    #[test]
+    fn page_short3_declares_all_places_and_reads_them_beside_its_main() {
+        use crate::next_leaf::Want;
+        let short = recipe("page_short3");
+        assert_eq!(short.wants, [Want::AllPlaces]);
+        assert_eq!(short.without.as_ref().and_then(|w| w.members_max), Some(3));
+        assert!(wants_beside(short));
+        assert!(
+            !wants_beside(recipe("page_named")),
+            "page_named widens its main"
+        );
+        assert!(
+            !wants_beside(recipe("page_story")),
+            "page_story wants nothing"
+        );
+        // a recipe with a member most that wants nothing reads nothing beside its main
+        let plain = Recipe {
+            wants: Vec::new(),
+            ..short.clone()
+        };
+        assert!(!wants_beside(&plain));
+    }
+
+    /// Two places the question names (DE and FR over twenty years of a Eurostat share, no target): the shape-only pick names
+    /// page_short3, whose main stays the two (its shape stands on them), and its fetch asks every country of the table by
+    /// name, marked a widening (sum_input.wants: a failed one is no failed data step, newsroom.ts pageBuildPrepare). The
+    /// fetched rows never join the main (wanted_merged); they come apart as the field (wanted_field: the six other countries,
+    /// no EU27_2020, none of the main's own), which field_input gives the findings child as input.field beside main.members
+    /// of the two, the field's rows added once and its names among the labels; members_held_off refuses an aggregate in the
+    /// field. A question that names a group (its main already is the group's range) and a narrowed main fetch nothing. A
+    /// failed fetch (no Prepared::wanted) leaves no field: the input is the old page's, and the main's rows are the page's.
+    #[test]
+    fn two_named_places_keep_their_main_and_take_every_place_beside_it_as_the_field() {
+        use crate::next_leaf::Want;
+        let id = "ren";
+        let years: Vec<String> = (2005..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let fixed = [("freq", "A"), ("unit", "PC")];
+        let valued = |places: &[&str]| {
+            let mut rows = ring_rows(id, &fixed, ("geo", places), &years);
+            for r in rows.iter_mut() {
+                let g = r["dims"]["geo"].as_str().unwrap().to_string();
+                let y: f64 = r["time"].as_str().unwrap().parse().unwrap();
+                let k = places.iter().position(|p| *p == g).unwrap() as f64;
+                r["value"] = json!(format!(
+                    "{:.1}",
+                    5.0 + 4.0 * k + (0.2 + k % 3.0) * (y - 2005.0)
+                ));
+            }
+            rows
+        };
+        let named = ["DE", "FR"];
+        let all = valued(&SHORT_BESIDE_GEO);
+        let main_rows: Vec<Value> = all
+            .iter()
+            .filter(|r| named.iter().any(|n| r["dims"]["geo"] == *n))
+            .cloned()
+            .collect();
+        let cat = ShortBeside { group: false };
+        let args = json!({"dataset": id, "filters": [{"dimension": "freq", "values": ["A"]}, {"dimension": "unit", "values": ["PC"]},
+            {"dimension": "geo", "values": named}], "years": {"start": 2005, "end": 2024}, "sheet": "0123456789abcdef"});
+        let main = wants_main(id, "data/main.json", args);
+        let short = wanted_by(&main, &main_rows, &cat, "q").expect("page_short3 is picked");
+        assert_eq!(
+            (short.name.as_str(), short.wants.as_slice()),
+            ("page_short3", &[Want::AllPlaces][..])
+        );
+        // the main stays the two named places: page_short3's own shape stands on them
+        let shape = shape_for(short, &[(id, &main_rows[..])], &cat).unwrap();
+        assert_eq!(
+            (shape.countries.clone(), shape.passed_over.as_deref()),
+            (vec!["DE".to_string(), "FR".to_string()], Some(HAS_TARGET))
+        );
+        // no fetch: a question naming a group (its main is the group's range already), a narrowed main
+        assert!(wanted_by(&main, &main_rows, &ShortBeside { group: true }, "q").is_none());
+        let mut narrowed = main.clone();
+        narrowed
+            .args
+            .insert("narrow".into(), json!({"dimension": "geo"}));
+        assert!(wanted_by(&narrowed, &main_rows, &cat, "q").is_none());
+        // the fetch: every country of the table by name, a widening whose failure is no failed data step
+        let meta = cat.table(id).unwrap();
+        let asked =
+            crate::next_flow::wants_args(&main, &short.wants, &meta, &main_rows, &cat).unwrap();
+        assert_eq!(
+            asked["sum_input"],
+            json!({"main": "data/main.json", "sheet": "0123456789abcdef", "wants": true})
+        );
+        let geo: Vec<&Value> = asked["filters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["dimension"] == "geo")
+            .collect();
+        assert_eq!(
+            geo,
+            [&json!({"dimension": "geo", "values": &SHORT_BESIDE_GEO[..8]})]
+        );
+        // the rows it gave, offline
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("data")).unwrap();
+        std::fs::write(
+            dir.path().join("data/all.json"),
+            serde_json::to_string(&all).unwrap(),
+        )
+        .unwrap();
+        let mut widened = main.clone();
+        widened.wanted = Some(crate::next_flow::Wanted {
+            recipe: short.name.clone(),
+            wants: short.wants.clone(),
+            file: "data/all.json".into(),
+        });
+        assert_eq!(
+            wanted_merged(dir.path(), &widened, short, &cat, main_rows.clone()).unwrap(),
+            main_rows,
+            "the main stays the named places"
+        );
+        let field = wanted_field(dir.path(), &widened, short, &cat, &main_rows).unwrap();
+        let field_places: BTreeSet<&str> = field
+            .iter()
+            .filter_map(|r| r["dims"]["geo"].as_str())
+            .collect();
+        assert_eq!(
+            field_places,
+            BTreeSet::from(["IT", "PL", "SE", "FI", "MT", "LU"]),
+            "the other countries only: no EU27_2020, none of the main's"
+        );
+        assert_eq!(field.len(), 6 * years.len());
+        // page_named reads no field beside its main, whatever was fetched
+        assert!(
+            wanted_field(dir.path(), &widened, recipe("page_named"), &cat, &main_rows)
+                .unwrap()
+                .is_empty()
+        );
+        // the findings child's input: main.members the two, the field the eight, the field's rows once, its names labelled
+        let story = |rows: &[Value]| {
+            story_input(
+                &shape,
+                None,
+                None,
+                (rows, &BTreeMap::new()),
+                ("可再生能源占比", &["DE".to_string(), "FR".to_string()]),
+                &cat,
+            )
+            .unwrap()
+        };
+        let mut input = story(&main_rows);
+        let mut knobs = json!({});
+        field_input(&mut input, &mut knobs, &shape, &field, &cat).unwrap();
+        assert_eq!(
+            input["main"]["members"],
+            json!(["DE", "FR"]),
+            "the main stays theirs"
+        );
+        assert_eq!(input["main"]["named"], json!(["DE", "FR"]));
+        assert_eq!(
+            input["field"]["members"],
+            json!(["DE", "FR", "IT", "PL", "SE", "FI", "MT", "LU"])
+        );
+        assert_eq!(
+            input["rows"].as_array().unwrap().len(),
+            main_rows.len() + field.len()
+        );
+        let srcs: BTreeSet<&str> = input["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|r| r["src"].as_str())
+            .collect();
+        assert_eq!(srcs.len(), main_rows.len() + field.len(), "no src twice");
+        for c in ["DE", "FR", "IT", "PL", "SE"] {
+            assert!(knobs["labels"][c].is_string(), "{c}: {knobs}");
+        }
+        // labels the page holds already, the same names, stay as they are
+        let mut again = story(&main_rows);
+        let mut same = knobs.clone();
+        field_input(&mut again, &mut same, &shape, &field, &cat).unwrap();
+        assert_eq!(same, knobs);
+        members_held_off(&shape, &input, &cat).unwrap();
+        let mut bad = input.clone();
+        bad["field"]["members"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("EU27_2020"));
+        let why = members_held_off(&shape, &bad, &cat).unwrap_err();
+        assert!(why.contains("EU27_2020"), "{why}");
+        // a label the field would rename refuses
+        let mut renamed = story(&main_rows);
+        let mut clash = json!({"labels": {"IT": "别名"}});
+        assert!(field_input(&mut renamed, &mut clash, &shape, &field, &cat).is_err());
+        // the fetch failed: no Prepared::wanted, no field, the input as the old page's, the main's rows the page's
+        let failed = wanted_field(dir.path(), &main, short, &cat, &main_rows).unwrap();
+        assert!(failed.is_empty());
+        let mut old = story(&main_rows);
+        let before = old.clone();
+        let mut knobs = json!({"labels": {}});
+        field_input(&mut old, &mut knobs, &shape, &failed, &cat).unwrap();
+        assert_eq!(old, before);
+        assert!(old.get("field").is_none());
+        assert_eq!(
+            wanted_merged(dir.path(), &main, short, &cat, main_rows.clone()).unwrap(),
+            main_rows
+        );
+    }
+
+    /// The registry as it is over a Eurostat national-accounts table whose geo codes hold two aggregates (EU27_2020, EA20)
+    /// and a country outside the EU (NO) beside eight EU members, reading a fetched file as its JSON rows.
+    struct NamedEu;
+    const NAMED_EU_GEO: [&str; 11] = [
+        "EU27_2020",
+        "EA20",
+        "DE",
+        "FR",
+        "IT",
+        "PL",
+        "SE",
+        "FI",
+        "MT",
+        "LU",
+        "NO",
+    ];
+    impl Catalogue for NamedEu {
+        fn top5(
+            &self,
+            _: &str,
+            _: &[String],
+            _: bool,
+            _: Option<i32>,
+            _: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            unreachable!()
+        }
+        fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+            unreachable!()
+        }
+        fn source(&self) -> &Value {
+            &Value::Null
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            Hubs.countries(codes)
+        }
+        fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+            Hubs.members(aggregate)
+        }
+        fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+            Some(crate::l5geo::TableMeta {
+                id: id.into(),
+                worldbank: false,
+                dims: vec![(
+                    "geo".into(),
+                    NAMED_EU_GEO
+                        .map(|c| (c.to_string(), String::new()))
+                        .to_vec(),
+                )],
+                end_year: None,
+                places: Vec::new(),
+                place_members: Vec::new(),
+                freqs: Vec::new(),
+                unit: None,
+            })
+        }
+        fn series_rows(
+            &self,
+            _: &crate::l5geo::TableMeta,
+            csv: &str,
+        ) -> Result<Vec<Value>, String> {
+            serde_json::from_str(csv).map_err(|e| e.to_string())
+        }
+    }
+
+    /// Run sm5-1206 (Poland's GDP change over five years): a Eurostat main of nama_10_gdp at one geo (PL) with freq,
+    /// na_item and unit fixed, relation Change. The shape-only pick names page_named; its fetch keeps the main's other
+    /// filters, years and names and asks geo for the table's countries by name (no EU27_2020 or EA20; NO, a country outside
+    /// the EU the knowledge group lists, kept), never an open geo (that fetch was still downloading at the 10 s limit); the
+    /// rows it gives add the countries only, the main's own row kept as it is, and page_named's shape stands on them. A table
+    /// listing no country among its geo codes asks nothing.
+    #[test]
+    fn a_eurostat_main_of_one_country_asks_every_country_of_the_table_by_name() {
+        use crate::next_leaf::Want;
+        let id = "nama_10_gdp";
+        let years = ["2021", "2022", "2023", "2024", "2025"];
+        let fixed = [("freq", "A"), ("na_item", "B1GQ"), ("unit", "CLV_I20")];
+        let valued = |places: &[&str]| {
+            let mut rows = ring_rows(id, &fixed, ("geo", places), &years);
+            for (i, r) in rows.iter_mut().enumerate() {
+                r["value"] = json!(format!("{:.1}", 100.0 + 1.5 * i as f64));
+            }
+            rows
+        };
+        let mut main_rows = valued(&["PL"]);
+        for r in main_rows.iter_mut() {
+            r["value"] = json!("121.0");
+        }
+        let args = json!({"code_names": {"geo": {"PL": "Poland"}}, "dataset": id, "filters": [{"dimension": "freq", "values": ["A"]},
+            {"dimension": "na_item", "values": ["B1GQ"]}, {"dimension": "unit", "values": ["CLV_I20"]}, {"dimension": "geo", "values": ["PL"]}],
+            "measure_word": "GDP", "years": {"end": 2025, "start": 2021}, "sheet": "a6fbf7fa6fd7d830", "picks": ["c1", "c2", "c3"]});
+        let mut main = wants_main(id, "data/main.json", args);
+        main.relation = Some(Relation::Change);
+        main.sheet = "a6fbf7fa6fd7d830".into();
+        let named = wanted_by(&main, &main_rows, &NamedEu, "q").expect("page_named is picked");
+        assert_eq!(
+            (named.name.as_str(), named.wants.as_slice()),
+            ("page_named", &[Want::AllPlaces][..])
+        );
+        let meta = NamedEu.table(id).unwrap();
+        let asked =
+            crate::next_flow::wants_args(&main, &named.wants, &meta, &main_rows, &NamedEu).unwrap();
+        let countries = &NAMED_EU_GEO[2..];
+        assert_eq!(
+            Value::Object(asked.clone()),
+            json!({"code_names": {"geo": {"PL": "Poland"}}, "dataset": id, "filters": [{"dimension": "freq", "values": ["A"]},
+                {"dimension": "na_item", "values": ["B1GQ"]}, {"dimension": "unit", "values": ["CLV_I20"]},
+                {"dimension": "geo", "values": countries}],
+                "measure_word": "GDP", "years": {"end": 2025, "start": 2021},
+                "sum_input": {"main": "data/main.json", "sheet": "a6fbf7fa6fd7d830", "wants": true}})
+        );
+        // the rows the fetch gives, offline: the countries asked plus, as a provider may hold them, the aggregates
+        let all = valued(&NAMED_EU_GEO);
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("data")).unwrap();
+        std::fs::write(
+            dir.path().join("data/all.json"),
+            serde_json::to_string(&all).unwrap(),
+        )
+        .unwrap();
+        let mut widened = main.clone();
+        widened.wanted = Some(crate::next_flow::Wanted {
+            recipe: named.name.clone(),
+            wants: named.wants.clone(),
+            file: "data/all.json".into(),
+        });
+        let rows = wanted_merged(dir.path(), &widened, named, &NamedEu, main_rows.clone()).unwrap();
+        let places: BTreeSet<&str> = rows
+            .iter()
+            .filter_map(|r| r["dims"]["geo"].as_str())
+            .collect();
+        assert_eq!(places, countries.iter().copied().collect());
+        assert_eq!(rows.len(), countries.len() * years.len());
+        assert!(rows
+            .iter()
+            .filter(|r| r["dims"]["geo"] == "PL")
+            .all(|r| r["value"] == "121.0"));
+        let shape = shape_for(named, &[(id, &rows[..])], &NamedEu).unwrap();
+        assert_eq!(
+            (shape.countries.len(), shape.passed_over.as_deref()),
+            (countries.len(), Some(HAS_TARGET))
+        );
+        // a table whose geo codes hold no country asks nothing
+        let mut aggregates = meta.clone();
+        aggregates.dims = vec![(
+            "geo".into(),
+            ["EU27_2020", "EA20"]
+                .map(|c| (c.to_string(), String::new()))
+                .to_vec(),
+        )];
+        let e =
+            crate::next_flow::wants_args(&main, &named.wants, &aggregates, &main_rows, &NamedEu)
+                .unwrap_err();
+        assert!(e.contains("no country among its 2 geo codes"), "{e}");
+    }
+
+    /// The EU members EuWide lists (EU27_2020), and six countries outside the EU a Eurostat table holds beside them
+    /// (EFTA, candidates, neighbours), as sm5's nama_10_gdp does.
+    const SCOPE_EU: [&str; 12] = [
+        "AT", "BE", "DE", "ES", "FI", "FR", "IT", "LU", "MT", "NL", "PL", "SE",
+    ];
+    const SCOPE_OUT: [&str; 6] = ["CH", "MD", "NO", "RS", "TR", "UA"];
+
+    /// EuWide's countries, names and members over a table whose catalogue codes of geo list EU27_2020 and EA20 beside the
+    /// countries of SCOPE_EU and SCOPE_OUT (the fetched rows hold the countries only, as a wants fetch asks them by name);
+    /// XK has no reviewed name.
+    struct ScopeEu;
+    impl Catalogue for ScopeEu {
+        fn top5(
+            &self,
+            _: &str,
+            _: &[String],
+            _: bool,
+            _: Option<i32>,
+            _: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            unreachable!()
+        }
+        fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+            unreachable!()
+        }
+        fn source(&self) -> &Value {
+            &Value::Null
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            EuWide.countries(codes)
+        }
+        fn zh_names(
+            &self,
+            scheme: &str,
+            codes: &[String],
+        ) -> Result<BTreeMap<String, String>, Vec<String>> {
+            let missing: Vec<String> = codes.iter().filter(|c| *c == "XK").cloned().collect();
+            match missing.is_empty() {
+                true => EuWide.zh_names(scheme, codes),
+                false => Err(missing),
+            }
+        }
+        fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+            EuWide.members(aggregate)
+        }
+        fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+            let geo = ["EU27_2020", "EA20"]
+                .iter()
+                .chain(&SCOPE_EU)
+                .chain(&SCOPE_OUT)
+                .map(|c| (c.to_string(), String::new()))
+                .collect();
+            Some(crate::l5geo::TableMeta {
+                id: id.into(),
+                worldbank: false,
+                dims: vec![("geo".into(), geo)],
+                end_year: None,
+                places: Vec::new(),
+                place_members: Vec::new(),
+                freqs: Vec::new(),
+                unit: None,
+            })
+        }
+    }
+
+    /// (12-06 ask 6) The members of a story request about a named place are the question's scope, not every place the
+    /// fetched table holds: the smallest aggregate the table lists (its catalogue codes, as the wants fetch keeps countries
+    /// only) whose member list holds every named place. Poland named over the EU members and six countries outside the EU:
+    /// main.members the EU members alone; a field beside two named places narrowed the same way, and gone when it is left
+    /// no wider than the main. A place no listed aggregate holds (Norway), no named place, or a whole keeps the request as it
+    /// was.
+    #[test]
+    fn a_named_place_s_members_are_the_members_of_its_scope() {
+        let all: Vec<String> = SCOPE_EU
+            .iter()
+            .chain(&SCOPE_OUT)
+            .map(|c| c.to_string())
+            .collect();
+        let shape = Shape {
+            main: "nama_10_gdp".into(),
+            place: "geo".into(),
+            dims: BTreeMap::from([(
+                "geo".to_string(),
+                all.iter().cloned().collect::<BTreeSet<String>>(),
+            )]),
+            ..Default::default()
+        };
+        let request = |named: &[&str], whole: Option<&str>| {
+            let mut input = json!({"main": {"table": "nama_10_gdp", "by": "geo", "members": all, "named": named}});
+            if let Some(w) = whole {
+                input["main"]["whole"] = json!(w);
+            }
+            input
+        };
+        let mut input = request(&["PL"], None);
+        scoped_input(&mut input, &shape, &[], &ScopeEu).unwrap();
+        assert_eq!(input["main"]["members"], json!(SCOPE_EU));
+        assert_eq!(input["main"]["named"], json!(["PL"]));
+        for (named, whole) in [
+            (&["NO"][..], None),
+            (&[][..], None),
+            (&["PL"][..], Some("EU27_2020")),
+        ] {
+            let mut kept = request(named, whole);
+            let before = kept.clone();
+            scoped_input(&mut kept, &shape, &[], &ScopeEu).unwrap();
+            assert_eq!(kept, before, "{named:?} {whole:?}");
+        }
+        // a field beside two named places (EA20's list holds Germany, not Poland: the EU is the smallest that holds both): the
+        // EU members of it; a field of the named and countries outside the EU goes
+        let mut beside = json!({"main": {"table": "nama_10_gdp", "by": "geo", "members": ["DE", "PL"], "named": ["DE", "PL"]},
+            "field": {"members": ["DE", "PL", "FR", "IT", "NO", "UA"]}});
+        scoped_input(&mut beside, &shape, &[], &ScopeEu).unwrap();
+        assert_eq!(beside["main"]["members"], json!(["DE", "PL"]));
+        assert_eq!(beside["field"]["members"], json!(["DE", "PL", "FR", "IT"]));
+        let mut outside = json!({"main": {"table": "nama_10_gdp", "by": "geo", "members": ["DE", "PL"], "named": ["DE", "PL"]},
+            "field": {"members": ["DE", "PL", "NO", "UA"]}});
+        scoped_input(&mut outside, &shape, &[], &ScopeEu).unwrap();
+        assert!(outside.get("field").is_none(), "{outside}");
+    }
+
+    /// (commander rule 12-07) A question that names no group is scoped by its table's default whole, a Eurostat table's EU
+    /// members, never by a smaller group its named places happen to share: Germany and France asked alone are told among the
+    /// EU members, though the euro area's list (DE, FR here) holds both. A group is the scope only where the question names
+    /// it (euro area: the euro area's members); a question naming the EU (sm5's kind) is the EU members as before; a group that
+    /// does not hold every named place (Poland in the euro area here) leaves the request as it was. The groups are the
+    /// knowledge group's reading of the question (answer_plan::asked_ways).
+    #[test]
+    fn a_question_naming_no_group_is_scoped_by_the_table_s_default_whole() {
+        let all: Vec<String> = SCOPE_EU
+            .iter()
+            .chain(&SCOPE_OUT)
+            .map(|c| c.to_string())
+            .collect();
+        let shape = Shape {
+            main: "nama_10_gdp".into(),
+            place: "geo".into(),
+            dims: BTreeMap::from([(
+                "geo".to_string(),
+                all.iter().cloned().collect::<BTreeSet<String>>(),
+            )]),
+            ..Default::default()
+        };
+        let scoped = |question: &str, named: &[&str]| {
+            let mut input = json!({"main": {"table": "nama_10_gdp", "by": "geo", "members": all, "named": named},
+                "field": {"members": all}});
+            let groups = crate::answer_plan::asked_ways(question).groups;
+            scoped_input(&mut input, &shape, &groups, &ScopeEu).unwrap();
+            input
+        };
+        assert_eq!(ScopeEu.members("EA20").unwrap(), ["DE", "FR"]);
+        // no group named: the EU members, not the euro area's two
+        let de_fr = scoped("德国和法国的GDP谁更高？", &["DE", "FR"]);
+        assert_eq!(de_fr["main"]["members"], json!(SCOPE_EU), "{de_fr}");
+        assert!(de_fr.get("field").is_none(), "{de_fr}");
+        // the euro area named: its members
+        let ea = scoped("欧元区：德国和法国的GDP谁更高？", &["DE", "FR"]);
+        assert_eq!(ea["main"]["members"], json!(["DE", "FR"]), "{ea}");
+        assert_eq!(ea["main"]["named"], json!(["DE", "FR"]), "{ea}");
+        // the EU named (sm5's kind): the EU members
+        let eu = scoped("欧盟中波兰的GDP变化了多少？", &["PL"]);
+        assert_eq!(eu["main"]["members"], json!(SCOPE_EU), "{eu}");
+        // a named group that does not hold every named place, and a place outside the default whole: as it was
+        for (question, named) in [
+            ("欧元区：德国和波兰的GDP谁更高？", &["DE", "PL"][..]),
+            ("挪威的GDP变化了多少？", &["NO"][..]),
+        ] {
+            let kept = scoped(question, named);
+            assert_eq!(kept["main"]["members"], json!(all), "{question}");
+            assert_eq!(kept["field"]["members"], json!(all), "{question}");
+        }
+    }
+
+    /// (12-06 ask 2) The request's labels are the reviewed names of its members, main and field (leaf_labels), a member with
+    /// no name left out; each is also in the page's labels, beside the names they hold, and a code named another way there
+    /// refuses.
+    #[test]
+    fn the_request_carries_the_reviewed_names_of_its_members() {
+        let mut input =
+            json!({"main": {"members": ["DE", "XK"]}, "field": {"members": ["DE", "XK", "PL"]}});
+        let mut knobs = json!({"labels": {"EU27_2020": "名EU27_2020"}});
+        labels_input(&mut input, &mut knobs, &ScopeEu).unwrap();
+        assert_eq!(input["labels"], json!({"DE": "名DE", "PL": "名PL"}));
+        assert_eq!(
+            knobs["labels"],
+            json!({"EU27_2020": "名EU27_2020", "DE": "名DE", "PL": "名PL"})
+        );
+        let mut plain = json!({"main": {"members": ["FR"]}});
+        let mut none = json!({});
+        labels_input(&mut plain, &mut none, &ScopeEu).unwrap();
+        assert_eq!(
+            (&plain["labels"], &none["labels"]),
+            (&json!({"FR": "名FR"}), &json!({"FR": "名FR"}))
+        );
+        let mut other = json!({"labels": {"DE": "德意志"}});
+        let e = labels_input(&mut input, &mut other, &ScopeEu).unwrap_err();
+        assert!(e.contains("named both"), "{e}");
+    }
+
+    /// (12-06 asks 1 and 5) The question's direction and period go into the request's words as the knowledge group reads
+    /// them (answer_plan::asked_ways, which its door Request::AskedWays answers): the direction null where none is asked,
+    /// the period left out where no year is named; the measure and the unit stay.
+    #[test]
+    fn the_request_s_words_carry_the_direction_and_the_period_asked() {
+        let ways = crate::answer_plan::asked_ways;
+        for (q, direction, period) in [
+            (
+                "2010 年以来德国和法国谁的失业率更低？",
+                json!("lower"),
+                Some("span"),
+            ),
+            (
+                "南非、巴西最近一年的通胀率谁高",
+                json!("higher"),
+                Some("single"),
+            ),
+            (
+                "2024 年欧盟哪个国家的失业率最低？",
+                json!("min"),
+                Some("single"),
+            ),
+            ("近五年，波兰的GDP变化了多少？", Value::Null, Some("span")),
+            ("东盟各国人均 GDP 最高的是谁？", json!("max"), None),
+        ] {
+            let mut input = json!({"words": {"measure": "m", "unit": "u", "period": "span"}});
+            ways_input(&mut input, ways(q));
+            assert_eq!(input["words"]["direction"], direction, "{q}");
+            assert_eq!(input["words"]["period"].as_str(), period, "{q}");
+            assert_eq!(
+                (&input["words"]["measure"], &input["words"]["unit"]),
+                (&json!("m"), &json!("u")),
+                "{q}"
+            );
+            assert!(input["words"]
+                .as_object()
+                .unwrap()
+                .contains_key("direction"));
+        }
+    }
+
+    /// (12-06 ask 7, sm5) A named place that crosses its scope's average between its ends: the table's EU members and six
+    /// countries outside the EU fetched beside Poland, Poland below the EU members' simple mean at 2021 and above it from 2022
+    /// (below the mean of all eighteen at every year). The request's members are the EU's twelve (ask 6), the findings' gap
+    /// angle is the gap ribbon (the place's line and the mean of the members, mean_of: no src a point, its end text checked
+    /// against the mean; data.focus the place), page_named's layers list it, and the page is drawn, published and passed by
+    /// the whole-page check, its gr_ facts in the ledger recomputed from the rows.
+    #[test]
+    fn a_named_place_crossing_its_scope_s_average_is_published_with_the_gap_ribbon() {
+        let years = ["2021", "2022", "2023", "2024", "2025"];
+        let places: Vec<&str> = SCOPE_EU.iter().chain(&SCOPE_OUT).copied().collect();
+        let mut rows = ring_rows(
+            "nama",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", &places[..]),
+            &years,
+        );
+        let poland = ["38.0", "46.0", "48.0", "50.0", "52.0"];
+        for r in rows.iter_mut() {
+            let g = r["dims"]["geo"].as_str().unwrap().to_string();
+            let j = years.iter().position(|y| r["time"] == *y).unwrap();
+            let v = match SCOPE_EU.iter().position(|c| *c == g) {
+                Some(_) if g == "PL" => poland[j].to_string(),
+                Some(k) => format!("{:.1}", 40.0 + k as f64),
+                None => "80.0".to_string(),
+            };
+            r["value"] = json!(v);
+        }
+        let named = recipe("page_named");
+        assert!(
+            named.layers.iter().any(|l| l == "gap_ribbon"),
+            "page_named lists the gap ribbon: {:?}",
+            named.layers
+        );
+        let shape = shape_for(named, &[("nama", &rows[..])], &ScopeEu).unwrap();
+        assert_eq!(shape.countries.len(), 18);
+        let picks = picks_of(&named.picks, &shape, &rows, &[]).unwrap();
+        let mut fill = test_fill(
+            named,
+            &shape,
+            &picks,
+            (&rows, &[]),
+            &Scoped(true),
+            ("标题", "导语"),
+            false,
+        )
+        .unwrap();
+        let mut input = story_input(
+            &shape,
+            None,
+            None,
+            (&rows, &BTreeMap::new()),
+            ("可再生能源占比", &["PL".to_string()]),
+            &ScopeEu,
+        )
+        .unwrap();
+        assert_eq!(input["main"]["members"].as_array().unwrap().len(), 18);
+        scoped_input(&mut input, &shape, &[], &ScopeEu).unwrap();
+        assert_eq!(input["main"]["members"], json!(SCOPE_EU));
+        members_held_off(&shape, &input, &ScopeEu).unwrap();
+        ways_input(
+            &mut input,
+            crate::answer_plan::asked_ways("近五年，波兰的GDP变化了多少？"),
+        );
+        labels_input(&mut input, &mut fill["knobs"], &ScopeEu).unwrap();
+        let child = crate::next_leaf::Runner::python(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime/leaves_py/findings.py"),
+        );
+        let mut asked = input.clone();
+        asked["mode"] = json!("candidates");
+        let found = crate::next_leaf::story(&child, &asked).unwrap();
+        let layers: BTreeMap<&str, &str> = found["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| (c["id"].as_str().unwrap(), c["layer"].as_str().unwrap()))
+            .collect();
+        assert_eq!(layers.get("gap"), Some(&"gap_ribbon"), "{found}");
+        let ids: Vec<Value> = found["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .take(story_told(named))
+            .map(|c| c["id"].clone())
+            .collect();
+        asked["mode"] = json!("compose");
+        asked["picks"] = json!(ids);
+        let page = crate::next_leaf::story(&child, &asked).unwrap();
+        let ribbon = &page["knobs"]["spec"]["hero"]["leaves"]["gap_ribbon"];
+        assert_eq!(ribbon["focus"], json!("PL"), "{ribbon}");
+        let mean = ribbon["series"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| !s["mean_of"].is_null())
+            .unwrap_or_else(|| panic!("no mean series: {ribbon}"));
+        assert!(mean.get("points").is_none());
+        assert_eq!(mean["mean_of"]["codes"], json!(SCOPE_EU));
+        fill.as_object_mut().unwrap().remove(STORY_IN);
+        story_page(&mut fill, &input, &page).unwrap();
+        let (html, ledger, ..) = published("page_named", fill, "named page");
+        assert_eq!(html.matches("data-layer=\"gap_ribbon\"").count(), 1);
+        for key in ["gr0", "gr1", "gr_m", "gr_s1", "gr_a1"] {
+            assert!(
+                ledger.contains_key(&format!("fact:{key}")),
+                "{key} is no ledger entry: {:?}",
+                ledger.keys().collect::<Vec<_>>()
+            );
+        }
+        // the EU members' simple mean at 2025 (each 40 and its place, Poland 52: 548 / 12), not the eighteen's (57.1)
+        let a1 = ledger
+            .get("fact:gr_a1")
+            .map(String::as_str)
+            .unwrap_or_default();
+        assert!(a1.starts_with("45.7"), "{a1}");
     }
 
     /// The gas fixture's ring page drawn, baked and checked by the leaf children (env as ring_fill_of_the_gas_fixture; run with
@@ -17135,8 +25082,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let started = std::time::Instant::now();
         match crate::next_flow::visual_call(
@@ -17162,6 +25112,7 @@ mod tests {
                     html: &drawn.html,
                     ledger: leaf.ledger,
                     refs: leaf.refs,
+                    question: leaf.question,
                     facts: leaf.facts,
                     knobs: &drawn.knobs,
                 };
@@ -17265,8 +25216,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let started = std::time::Instant::now();
         match crate::next_flow::visual_call(
@@ -17299,6 +25253,7 @@ mod tests {
                     html: &drawn.html,
                     ledger: leaf.ledger,
                     refs: leaf.refs,
+                    question: leaf.question,
                     facts: leaf.facts,
                     knobs: &drawn.knobs,
                 };
@@ -17397,8 +25352,11 @@ mod tests {
             layers: &page.layers,
             ledger: &page.ledger,
             refs: &page.refs,
+            question: "",
             facts: (&page.spec, &page.rows, &page.facts),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let started = std::time::Instant::now();
         match crate::next_flow::visual_call(
@@ -17790,6 +25748,8 @@ mod tests {
                 claims: registered,
                 places_zh: Vec::new(),
                 companions: Vec::new(),
+                chain: Vec::new(),
+                wanted: None,
                 asked: json!([]),
                 relation: None,
             },
@@ -18136,6 +26096,8 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -18204,6 +26166,8 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -18238,6 +26202,8 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -18318,10 +26284,16 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
-        assert_eq!(narrowed(dir.path(), &table), Ok(None), "no origins folder");
+        assert_eq!(
+            narrowed(dir.path(), &table, &Hubs),
+            Ok(None),
+            "no origins folder"
+        );
         let members = json!(["IND", "CHN", "USA", "IDN", "PAK", "NGA", "BRA"]);
         let write = |name: &str, record: Value| {
             std::fs::write(origins.join(name), record.to_string()).unwrap();
@@ -18335,7 +26307,7 @@ mod tests {
             json!({"origin": "worldbank_narrow", "file": "data/other.csv", "option": "top", "members": members.clone(), "at": "2024"}),
         );
         assert_eq!(
-            narrowed(dir.path(), &table),
+            narrowed(dir.path(), &table, &Hubs),
             Ok(None),
             "no record narrows this file"
         );
@@ -18349,11 +26321,12 @@ mod tests {
         );
         // The count is the members the record keeps (7 here), not the registry's cap.
         assert_eq!(
-            narrowed(dir.path(), &table),
+            narrowed(dir.path(), &table, &Hubs),
             Ok(Some((
                 Scope {
                     text: "在人口最多、有数据的7个经济体中".into(),
-                    record: "data/origins/c.json".into()
+                    record: "data/origins/c.json".into(),
+                    table: "EN.GHG.CO2.PC.CE.AR5@2".into(),
                 },
                 "按人口取有数据的前 7 个经济体（世界银行 SP.POP.TOTL，2024 年）".into()
             )))
@@ -18362,7 +26335,7 @@ mod tests {
             "d.json",
             json!({"origin": "worldbank_narrow", "file": "data/narrowed.csv", "option": "top", "members": members.clone(), "at": 2024}),
         );
-        assert!(narrowed(dir.path(), &table)
+        assert!(narrowed(dir.path(), &table, &Hubs)
             .unwrap_err()
             .contains("both narrow"));
         std::fs::remove_file(origins.join("d.json")).unwrap();
@@ -18370,14 +26343,14 @@ mod tests {
             "c.json",
             json!({"origin": "worldbank_narrow", "file": "data/narrowed.csv", "option": "XX", "members": members.clone(), "at": "2024"}),
         );
-        assert!(narrowed(dir.path(), &table)
+        assert!(narrowed(dir.path(), &table, &Hubs)
             .unwrap_err()
             .contains("not in wb-rank-by.json"));
         write(
             "c.json",
             json!({"origin": "worldbank_narrow", "file": "data/narrowed.csv", "option": "top", "members": [], "at": "2024"}),
         );
-        assert!(narrowed(dir.path(), &table)
+        assert!(narrowed(dir.path(), &table, &Hubs)
             .unwrap_err()
             .contains("no members"));
         write(
@@ -18388,8 +26361,8 @@ mod tests {
             ),
         );
         assert_eq!(
-            narrowed(dir.path(), &table).unwrap().unwrap().1,
-            "按 2024 年本指标取最低的 7 个经济体"
+            narrowed(dir.path(), &table, &Hubs).unwrap().unwrap().1,
+            "按 2024 年碳排放取最低的 7 个经济体"
         );
     }
 
@@ -18568,14 +26541,16 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
-        assert!(narrowed(run, &table)
+        assert!(narrowed(run, &table, &Hubs)
             .unwrap_err()
             .contains("not the ranking of its rows"));
         std::fs::write(origins.join("n.json"), good.to_string()).unwrap();
-        assert!(narrowed(run, &table).unwrap().is_some());
+        assert!(narrowed(run, &table, &Hubs).unwrap().is_some());
     }
 
     #[test]
@@ -18612,16 +26587,18 @@ mod tests {
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
-        let scope = narrowed(dir.path(), &table)
+        let scope = narrowed(dir.path(), &table, &Hubs)
             .unwrap()
             .map(|(scope, _)| scope);
         let column = recipe("column");
         let shape = shape_of(&column.eats, &[("t", main)], &Hubs).unwrap();
         let picks = picks_of(&column.picks, &shape, main, &[]).unwrap();
-        let set = narrow_set(dir.path(), &table).unwrap();
+        let set = narrow_set(dir.path(), &table, &Hubs).unwrap();
         let fill = test_fill_set(
             column,
             &shape,
@@ -18732,7 +26709,8 @@ mod tests {
             scope,
             Scope {
                 text: "在本指标最高的20个国籍中".into(),
-                record: "data/origins/0.json".into()
+                record: "data/origins/0.json".into(),
+                table: "t".into(),
             }
         );
         // the dek names the set in the registry's words, its count the drawn fact (the 20 citizenships compared)
@@ -18742,12 +26720,12 @@ mod tests {
         assert_eq!(
             notes,
             [
-                ("AF".to_string(), "column.note.vs_mean".to_string()),
-                ("IQ".into(), "column.note.lo.scoped".into())
+                ("AF".to_string(), "column.note.x_mean".to_string()),
+                ("IQ".into(), "column.note.mean_x".into())
             ]
         );
         // the kicker and the eyebrow (ScopeSegs words) and the selection line, the count and the year read from the record
-        let segs = scope_segs(dir.path(), &scope).unwrap();
+        let segs = scope_segs(dir.path(), &scope, &Hubs).unwrap();
         let count = Num {
             src: "data/origins/0.json:members".into(),
             value: 20.0,
@@ -18781,7 +26759,7 @@ mod tests {
         let mut monthly = record.clone();
         monthly["at"] = json!("2025-12");
         std::fs::write(dir.path().join(&scope.record), monthly.to_string()).unwrap();
-        let segs = scope_segs(dir.path(), &scope).unwrap();
+        let segs = scope_segs(dir.path(), &scope, &Hubs).unwrap();
         assert_eq!(
             segs.line,
             [
@@ -18798,7 +26776,7 @@ mod tests {
             let mut other = record.clone();
             other["dimension"] = json!(dimension);
             assert_eq!(
-                narrow_words("r", &other)
+                narrow_words("r", &other, None)
                     .unwrap()
                     .zh_scope
                     .replace("{n}", "20"),
@@ -18823,15 +26801,16 @@ mod tests {
         assert_eq!(
             notes,
             [
-                ("SE".to_string(), "column.note.vs_mean".to_string()),
-                ("BE".into(), "column.note.lo.scoped".into())
+                ("SE".to_string(), "column.note.x_mean".to_string()),
+                ("BE".into(), "column.note.mean_x".into())
             ]
         );
     }
 
-    /// The set's count the page prints ({drawn}, counted over the rows the page keeps) is the places the finding compares:
-    /// a narrowed column page whose table holds an aggregate row (EU27_2020) beside its 4 places keeps 4 and draws; the
-    /// aggregate's row kept on the page counts 5 places for 4 compared, and the draw recheck stops the page.
+    /// The set's count the page prints ({drawn}, counted over the rows the page keeps of the ranked places) is the places the
+    /// finding compares: a narrowed column page whose table holds an aggregate row (EU27_2020) beside its 4 places keeps 4
+    /// and draws; the aggregate's row kept on the page is no ranked place, so the count stays 4 and the page draws. A count
+    /// that names a fifth place counts 5 for 4 compared, and the draw recheck stops the page.
     #[test]
     fn a_set_count_that_counts_an_aggregate_row_is_refused_at_draw() {
         let column = recipe("column");
@@ -18861,6 +26840,10 @@ mod tests {
             .unwrap()
             .clone();
         counted["rows"].as_array_mut().unwrap().push(aggregate);
+        let calls = std::sync::Mutex::new(Vec::new());
+        draw_nodes(&mut counted.clone(), &column.external, &calls, &runtime).unwrap();
+        let filter = &mut counted["knobs"]["spec"]["facts"]["drawn"]["filter"]["geo"];
+        filter.as_array_mut().unwrap().push(json!("EU27_2020"));
         let calls = std::sync::Mutex::new(Vec::new());
         let why = draw_nodes(&mut counted, &column.external, &calls, &runtime).unwrap_err();
         assert!(why.starts_with("node finding: the set's count drawn counts 5 places over the page's rows, the finding compares 4"), "{why}");
@@ -18914,8 +26897,8 @@ mod tests {
             (&note["name"], &note["text"], &note["value_text"]),
             (
                 &json!("SE"),
-                &json!([{"word": "column.note.vs_mean"}]),
-                &json!("fact:vs_mean")
+                &json!([{"word": "column.note.x_mean"}]),
+                &json!("fact:hi_x_mean")
             ),
             "{note}"
         );
@@ -18926,7 +26909,7 @@ mod tests {
         );
         assert!(
             (value(&fill, "mean") - 32.6375).abs() < 1e-9
-                && (value(&fill, "vs_mean") - 32.7625).abs() < 1e-9
+                && (value(&fill, "hi_x_mean") - 65.4 / 32.6375).abs() < 1e-9
         );
         assert_eq!(
             value(&fill, "mean_n"),
@@ -18951,13 +26934,13 @@ mod tests {
         let note = first_note(&fill);
         assert_eq!(
             note["text"],
-            json!([{"word": "column.note.rise_most"}, {"word": "column.note.vs_mean_after"}]),
+            json!([{"word": "column.note.rise_most"}, {"word": "column.note.x_mean_after"}]),
             "{note}"
         );
-        assert_eq!(note["value_text"], "fact:vs_mean");
+        assert_eq!(note["value_text"], "fact:x_mean_chg");
         assert!(
             (value(&fill, "mean_chg") - 6.6875).abs() < 1e-9
-                && (value(&fill, "vs_mean") - 9.3125).abs() < 1e-9
+                && (value(&fill, "x_mean_chg") - 16.0 / 6.6875).abs() < 1e-9
         );
         // untampered it draws; a mean whose declaration is not the node's is refused
         let calls = std::sync::Mutex::new(Vec::new());
@@ -19090,6 +27073,26 @@ mod tests {
         );
     }
 
+    /// A column page of two places has no mean to set the two ends against (a mean needs three places, as the highest's note
+    /// has always had it): its lowest keeps the times, its highest the gap to the lowest, the words the dek prints (11-23).
+    #[test]
+    fn a_column_page_of_two_places_keeps_the_gap_and_the_times_for_its_notes() {
+        let two: Vec<Value> = column_rows()
+            .into_iter()
+            .filter(|r| ["SE", "BE"].contains(&r["dims"]["geo"].as_str().unwrap()))
+            .collect();
+        assert_eq!(two.len(), 2);
+        let (_, _, _, _, notes) =
+            cut_page(&[json!({"origin": "download", "file": "data/t.csv"})], &two);
+        assert_eq!(
+            notes,
+            [
+                ("SE".to_string(), "column.note.hi".to_string()),
+                ("BE".into(), "column.note.lo".into())
+            ]
+        );
+    }
+
     /// A table no one cut (its own download record, and a cut of another file beside it): no scope, so no scope word on the
     /// page, the plain dek that names the lowest, and the plain note keys.
     #[test]
@@ -19113,8 +27116,8 @@ mod tests {
         assert_eq!(
             notes,
             [
-                ("SE".to_string(), "column.note.vs_mean".to_string()),
-                ("BE".into(), "column.note.lo".into())
+                ("SE".to_string(), "column.note.x_mean".to_string()),
+                ("BE".into(), "column.note.mean_x".into())
             ]
         );
     }
@@ -19366,11 +27369,18 @@ mod tests {
             .iter()
             .find(|o| o.key == "bottom")
             .unwrap();
-        let (before, after) = option.zh_scope.split_once("{n}").unwrap();
+        // table "t" is no measure family's: its quantity is l5geo MEASURE_OTHER_ZH
+        let other = crate::l5geo::MEASURE_OTHER_ZH;
+        let (zh_scope, zh_line) = (
+            option.zh_scope.replace("{measure}", other),
+            option.zh_line.replace("{measure}", other),
+        );
+        let (before, after) = zh_scope.split_once("{n}").unwrap();
         let rel = "data/origins/n.json";
         page.scopes = vec![Some(Scope {
-            text: option.zh_scope.replace("{n}", "7"),
+            text: zh_scope.replace("{n}", "7"),
             record: rel.into(),
+            table: "t".into(),
         })];
         let spec = ranking_page_spec(dir.path(), &page, 0, &fields, "t", &SixCountries, "#c8553d")
             .unwrap();
@@ -19395,7 +27405,7 @@ mod tests {
             value: 2024.0,
             text: "2024".into(),
         };
-        let line = narrow_segs(rel, &option.zh_line, 7, "2024", None).unwrap();
+        let line = narrow_segs(rel, &zh_line, 7, "2024", None).unwrap();
         assert!(line.contains(&Seg::Num(at)) && line.contains(&Seg::Num(count.clone())));
         assert_eq!(
             card.source[card.source.len() - line.len() - 1..][0],
@@ -19424,6 +27434,7 @@ mod tests {
         page.scopes = vec![Some(Scope {
             text: by_population.zh_scope.replace("{n}", "7"),
             record: rel.into(),
+            table: "t".into(),
         })];
         let spec = ranking_page_spec(dir.path(), &page, 0, &fields, "t", &SixCountries, "#c8553d")
             .unwrap();
@@ -19434,8 +27445,9 @@ mod tests {
         assert!(card.source.contains(&Seg::Ref("SP.POP.TOTL".into())));
         // A scope the record does not give (another count) stops the spec.
         page.scopes = vec![Some(Scope {
-            text: option.zh_scope.replace("{n}", "8"),
+            text: zh_scope.replace("{n}", "8"),
             record: rel.into(),
+            table: "t".into(),
         })];
         let err = ranking_page_spec(dir.path(), &page, 0, &fields, "t", &SixCountries, "#c8553d")
             .unwrap_err();
@@ -19449,6 +27461,67 @@ mod tests {
                 .iter()
                 .all(|n| !n.src.starts_with("data/origins/"))
         );
+    }
+
+    /// R1 d (q6, q5): a narrowed page names the quantity its table holds where it said "this measure": the short name of the table's
+    /// measure family through the knowledge group ("asylum applications" for migr_asyappctza, "elderly population" for SP.POP.65UP.TO.ZS@2), in the
+    /// scope, the selection line and the finding's set words alike, read again by scope_segs from the record and the table;
+    /// a table no family lists keeps l5geo MEASURE_OTHER_ZH ("this measure").
+    #[test]
+    fn a_narrowed_page_names_its_tables_quantity() {
+        let dir = tempfile::tempdir().unwrap();
+        let origins = dir.path().join("data/origins");
+        std::fs::create_dir_all(&origins).unwrap();
+        let members: Vec<String> = (0..20).map(|i| format!("C{i}")).collect();
+        std::fs::write(
+            origins.join("0.json"),
+            json!({"origin": ESTAT_NARROW_ORIGIN, "file": "data/asy.csv", "dimension": "citizen",
+                "members": members, "at": "2025"})
+            .to_string(),
+        )
+        .unwrap();
+        let table = |id: &str| Prepared {
+            id: id.into(),
+            title: id.into(),
+            file: "data/asy.csv".into(),
+            args: Map::new(),
+            sheet: String::new(),
+            claims: Vec::new(),
+            places_zh: Vec::new(),
+            companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
+            asked: json!([]),
+            relation: None,
+        };
+        let asy = table("migr_asyappctza");
+        let (scope, line) = narrowed(dir.path(), &asy, &Hubs).unwrap().unwrap();
+        assert_eq!(scope.text, "在庇护申请最高的20个国籍中");
+        assert_eq!(scope.table, "migr_asyappctza");
+        assert_eq!(line, "按 2025 年庇护申请取最高的 20 个国籍");
+        assert_eq!(
+            narrow_set(dir.path(), &asy, &Hubs).unwrap(),
+            Some(json!({"words": "在庇护申请最高的{n}个国籍中", "members": 20}))
+        );
+        let segs = scope_segs(dir.path(), &scope, &Hubs).unwrap();
+        assert_eq!(segs.words[0], Seg::Text("在庇护申请最高的".into()));
+        // the scope text is held to the record and the table's short name read again: another table's name stops the page
+        let moved = Scope {
+            table: "xyz_01".into(),
+            ..scope.clone()
+        };
+        let err = scope_segs(dir.path(), &moved, &Hubs).unwrap_err();
+        assert!(err.contains("does not give the scope"), "{err}");
+        // no family: MEASURE_OTHER_ZH, as before
+        let (plain, _) = narrowed(dir.path(), &table("xyz_01"), &Hubs)
+            .unwrap()
+            .unwrap();
+        assert_eq!(plain.text, "在本指标最高的20个国籍中");
+        // a World Bank option ranked by the table itself
+        let wb = json!({"origin": NARROW_ORIGIN, "option": "top", "members": ["A", "B", "C"], "at": "2025"});
+        let words = narrow_words("r", &wb, Some("老年人口")).unwrap();
+        assert_eq!(words.zh_scope, "在老年人口最高的{n}个经济体中");
+        assert_eq!(words.zh_line, "按 {at} 年老年人口取最高的 {n} 个经济体");
     }
 
     #[test]
@@ -19465,7 +27538,10 @@ mod tests {
         let rel = "data/origins/n.json";
         for o in &next_params::wb_rank_by().1 {
             let by = o.by.as_deref();
-            for template in [&o.zh_scope, &o.zh_line] {
+            // `{measure}` is put in by narrow_words before the pieces are cut (a short name, or MEASURE_OTHER_ZH)
+            for template in [&o.zh_scope, &o.zh_line].map(|t| t.replace("{measure}", "老年人口"))
+            {
+                let template = &template;
                 let segs = narrow_segs(rel, template, 7, "2024", by).unwrap();
                 assert_eq!(
                     text(&segs),
@@ -19971,6 +28047,8 @@ mod tests {
             claims,
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation,
         };
@@ -20505,6 +28583,16 @@ for line in sys.stdin:
             for t in it["texts"]:
                 c = it["code"]
                 src = t["src"] if t["name"] == "value_text" else "name:zh_names:%s:%s" % ("iso2" if len(c) == 2 else "iso3", c)
+                inner += '<text x="%.1f" y="%.1f" text-anchor="%s" data-src="%s">%s</text>' % (t["x"], t["y"], t["anchor"], src, led.get(src, ""))
+                texts.append({"src": src, "text": led.get(src, ""), "x": t["x"], "y": t["y"], "size": 13, "anchor": t["anchor"], "baseline": "middle", "rot": 0.0})
+        # each reference line the core placed (placed refs, as column.cl_bar_extras draws them): the line tagged
+        # data-line="ref-<its place in refs>" (no data-src, no data-ref: a line holds no text), then its label after every
+        # item's texts, at its placed x, y and anchor, printing its entry
+        for j, r in enumerate((g or {}).get("refs", [])):
+            m = r["mark"]
+            inner += '<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" data-line="ref-%d"/>' % (m["x1"], m["x2"], m["y1"], m["y2"], j)
+            for t in r["texts"]:
+                src = next(s["src"] for s in t["src"] if "src" in s)
                 inner += '<text x="%.1f" y="%.1f" text-anchor="%s" data-src="%s">%s</text>' % (t["x"], t["y"], t["anchor"], src, led.get(src, ""))
                 texts.append({"src": src, "text": led.get(src, ""), "x": t["x"], "y": t["y"], "size": 13, "anchor": t["anchor"], "baseline": "middle", "rot": 0.0})
         # the map circles where the core placed them: each circle, each dot, each leader, then each label's name and value
@@ -21226,12 +29314,218 @@ for line in sys.stdin:
         );
     }
 
+    /// no_silent_fallback fails a picture that fell back for a fault code, an unknown code or none; passes a drawn picture,
+    /// no_set with no warning, not_drawn and no_parts with one; a page with no opening slot gets no such check.
+    #[test]
+    fn no_silent_fallback_fails_an_opening_that_fell_back_for_a_fault() {
+        let ask = |drawn: bool, code: Option<&str>| OpeningAsk {
+            drawn,
+            instead: !drawn,
+            code: code.map(str::to_string),
+            why: "note".to_string(),
+        };
+        let run = |a: OpeningAsk| fallback_check(Some(&a)).unwrap();
+        for code in ["crashed", "timeout", "env_missing", "made_up", ""] {
+            let check = run(ask(false, Some(code)));
+            assert!(!check.passed && check.warning.is_none(), "{code}");
+            assert_eq!(check.name, "no_silent_fallback");
+            assert_eq!(check.measured["code"], code);
+        }
+        assert!(!run(ask(false, None)).passed);
+        let no_set = run(ask(false, Some("no_set")));
+        assert!(no_set.passed && no_set.warning.is_none());
+        for code in ["not_drawn", "no_parts"] {
+            let check = run(ask(false, Some(code)));
+            assert!(check.passed, "{code}");
+            assert_eq!(
+                check.warning,
+                Some(format!("the opening drew no picture: {code}"))
+            );
+        }
+        assert!(run(ask(true, None)).passed);
+        assert!(fallback_check(None).is_none());
+    }
+
+    /// The child refusing a picture of the default block (a table no piece set names, an etching asked): the opening is coded
+    /// default_refused and no_silent_fallback passes it with a warning, so the page stays publishable.
+    #[test]
+    fn a_refused_default_picture_passes_no_silent_fallback_with_a_warning() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("illus_hero")).unwrap();
+        std::fs::write(
+            dir.path().join("illus_hero/run_hero.py"),
+            "import sys\nsys.stdin.readline()\nprint('{\"refused\": [\"no\"]}')\n",
+        )
+        .unwrap();
+        let tables = vec!["no_set_names_this".to_string()];
+        let subject = json!({"look": "etch"});
+        let calls = std::sync::Mutex::new(Vec::new());
+        let reply = crate::next_flow::visual_call(
+            &calls,
+            "illus_hero",
+            crate::next_visual::Request::IllusHero {
+                tables: &tables,
+                lead: None,
+                subject: Some(&subject),
+                width: 1140.0,
+                runtime: dir.path(),
+            },
+        );
+        let Ok(crate::next_visual::Reply::Opening {
+            drawn,
+            instead,
+            fell_back,
+            note,
+            ..
+        }) = reply
+        else {
+            panic!("illus_hero answered with another reply or an error")
+        };
+        assert_eq!(fell_back.as_deref(), Some("default_refused"), "{note}");
+        let opening = OpeningAsk {
+            drawn: drawn.is_some(),
+            instead: instead.is_some(),
+            code: fell_back,
+            why: note,
+        };
+        let check = fallback_check(Some(&opening)).unwrap();
+        assert!(check.passed, "{}", check.measured);
+        assert_eq!(
+            check.warning.as_deref(),
+            Some("the opening drew no picture: default_refused")
+        );
+    }
+
     /// A strip owed and given: its recipe's slot, a piece set that takes the tables, the visual group's strip.
     const OWED: StripAsk = StripAsk {
         slot: true,
         asked: true,
         given: true,
     };
+
+    /// A declared layout and the bake's measure of a page laid out by it (bake.py LAYOUT_JS): an opening picture, a bare
+    /// section, the legend set aside, a pair row.
+    fn declared_page() -> (Value, Value) {
+        let intent =
+            json!({"layout": "arc", "columns": 2, "opening": true, "sections": ["a", "b", "c"]});
+        let measured = json!({"layout": "arc", "opening": "picture:people.share", "sections": ["a", "b", "c"],
+            "asides": 1, "tops": [0, 260, 260], "in_order": true, "columns": 2});
+        (intent, measured)
+    }
+
+    /// layout_declared passes a page measured as its leaf declared, with no mismatch; a page that declared none and has no
+    /// story root gets no such check.
+    #[test]
+    fn layout_declared_passes_a_page_laid_out_as_declared() {
+        let (intent, measured) = declared_page();
+        let check =
+            layout_check(Some(&intent), Some(&measured), true, "picture:people.share").unwrap();
+        assert_eq!(check.name, "layout_declared");
+        assert!(check.passed, "{}", check.measured);
+        assert_eq!(check.measured["mismatches"], json!([]));
+        let plain = json!({"layout": null, "opening": "none", "sections": [], "asides": 0, "tops": [],
+            "in_order": true, "columns": 0});
+        assert!(layout_check(None, Some(&plain), false, "none").is_none());
+        assert!(layout_check(None, None, false, "none").is_none());
+    }
+
+    /// One thing injected that differs from the declaration (two sections swapped, another scene on the opening, a row of
+    /// three, sections that go up the page, another layout code, an opening the recipe has no slot for) is one mismatch
+    /// naming that item and fails; no measure fails; a story root on a page that declared none fails.
+    #[test]
+    fn layout_declared_fails_a_page_that_differs_from_its_declaration() {
+        let (intent, measured) = declared_page();
+        let with = |key: &str, v: Value| {
+            let mut m = measured.clone();
+            m[key] = v;
+            m
+        };
+        for (page, slot, item) in [
+            (with("sections", json!(["a", "c", "b"])), true, "sections: "),
+            (
+                with("opening", json!("picture:other.scene")),
+                true,
+                "opening: ",
+            ),
+            (with("columns", json!(3)), true, "columns: "),
+            (with("in_order", json!(false)), true, "order: "),
+            (with("layout", json!("column")), true, "layout: "),
+            (
+                measured.clone(),
+                false,
+                "opening: declared true, the recipe's opening slot false",
+            ),
+        ] {
+            let check =
+                layout_check(Some(&intent), Some(&page), slot, "picture:people.share").unwrap();
+            assert!(!check.passed, "{item}");
+            let mismatches = check.measured["mismatches"].as_array().unwrap();
+            assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+            assert!(
+                mismatches[0].as_str().unwrap().starts_with(item),
+                "{mismatches:?}"
+            );
+        }
+        // the strip standing in for a picture that fell back is what the page must hold then
+        let strip = with("opening", json!("strip"));
+        assert!(
+            layout_check(Some(&intent), Some(&strip), true, "strip")
+                .unwrap()
+                .passed
+        );
+        assert!(
+            !layout_check(Some(&intent), Some(&strip), true, "none")
+                .unwrap()
+                .passed
+        );
+        assert!(
+            !layout_check(Some(&intent), None, true, "none")
+                .unwrap()
+                .passed
+        );
+        let rooted = layout_check(None, Some(&measured), false, "none").unwrap();
+        assert!(!rooted.passed);
+        assert_eq!(
+            rooted.measured["mismatches"][0],
+            "intent: declared none, measured a story root"
+        );
+    }
+
+    /// A composition page (one column, its leaf's intent from findings.as_fill) whose lead section gave the opening no picture
+    /// subject: the recipe's opening slot still stands, so the leaf declares opening true, and the picture falling back to the
+    /// strip (G1 passes it with a warning) is what layer 1 gave and what the page must hold. (1) declared true, the strip given
+    /// and measured: passes; (2) declared false on a recipe with an opening slot: one mismatch, refused; (3) the strip given
+    /// but no opening measured on the page: one mismatch, refused.
+    #[test]
+    fn a_composition_page_whose_picture_fell_back_to_the_strip_holds_its_declaration() {
+        let intent = json!({"layout": "column", "columns": 1, "opening": true, "sections": ["level", "places"]});
+        let measured = json!({"layout": "column", "opening": "strip", "sections": ["level", "places"],
+            "asides": 1, "tops": [0, 420], "in_order": true, "columns": 1});
+        let check = layout_check(Some(&intent), Some(&measured), true, "strip").unwrap();
+        assert!(check.passed, "{}", check.measured);
+        assert_eq!(check.measured["mismatches"], json!([]));
+        let mut no = intent.clone();
+        no["opening"] = json!(false);
+        let check = layout_check(Some(&no), Some(&measured), true, "strip").unwrap();
+        assert!(!check.passed);
+        assert_eq!(
+            check.measured["mismatches"],
+            json!(["opening: declared false, the recipe's opening slot true"])
+        );
+        let mut bare = measured.clone();
+        bare["opening"] = json!("none");
+        let check = layout_check(Some(&intent), Some(&bare), true, "strip").unwrap();
+        assert!(!check.passed);
+        let mismatches = check.measured["mismatches"].as_array().unwrap();
+        assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+        assert!(
+            mismatches[0]
+                .as_str()
+                .unwrap()
+                .starts_with("opening: declared \"strip\", measured \"none\""),
+            "{mismatches:?}"
+        );
+    }
 
     /// A strip owed and given fails strip_placed when the page's html holds no layer illus_strip (or was not read) and passes
     /// when it does; one owed and not given (the strip child refused, or did not run) fails even on html that holds one; a
@@ -21323,9 +29617,9 @@ for line in sys.stdin:
         );
     }
 
-    /// Only the column recipe declares a strip slot (knobs.json, run.py STRIP_SLOT). A recipe with none asks the visual group
+    /// Only the story recipes declare a strip slot (12-05: the short one-chart recipes column, change, ranked_bars, change_bars declare none) (knobs.json, run.py STRIP_SLOT). A recipe with none asks the visual group
     /// for no strip, even over an energy table a piece set takes, so its page (which would refuse a strip) still goes out; the
-    /// column recipe asks: over a table no piece set takes nothing is owed, and over an energy table whose strip child cannot
+    /// page_story recipe asks: over a table no piece set takes nothing is owed, and over an energy table whose strip child cannot
     /// run (no runtime there) the strip is owed and not given, which strip_placed fails.
     #[test]
     fn only_a_recipe_with_a_strip_slot_asks_for_a_strip_and_a_strip_it_did_not_get_is_owed() {
@@ -21337,22 +29631,36 @@ for line in sys.stdin:
         assert_eq!(
             slots,
             [
+                ("total_columns", false),
                 ("scmp", false),
                 ("ring", false),
+                ("composition_story", true),
                 ("composition_steps", false),
                 ("composition", false),
+                ("page_story", true),
+                ("page_short3", false),
+                ("page_named", false),
                 ("one_line", false),
-                ("change", true),
-                ("change_bars", true),
-                ("column", true),
-                ("ranked_bars", true),
+                ("change", false),
+                ("change_bars", false),
+                ("column", false),
+                ("ranked_bars", false),
                 ("flow", false),
                 ("block_ranks", false)
             ]
         );
         let energy = ["nrg_ind_ren".to_string()];
         let calls = std::sync::Mutex::new(Vec::new());
-        for name in ["scmp", "ring"] {
+        for name in [
+            "scmp",
+            "ring",
+            "column",
+            "change",
+            "ranked_bars",
+            "change_bars",
+            "page_short3",
+            "page_named",
+        ] {
             let (strip, ask) =
                 page_strip(&calls, recipe(name), &energy, 1140.0, Path::new("runtime"));
             assert_eq!(
@@ -21367,7 +29675,7 @@ for line in sys.stdin:
         );
         let (strip, ask) = page_strip(
             &calls,
-            recipe("column"),
+            recipe("page_story"),
             &["sdg".to_string()],
             1140.0,
             Path::new("runtime"),
@@ -21384,7 +29692,13 @@ for line in sys.stdin:
             )
         );
         let nowhere = tempfile::tempdir().unwrap();
-        let (strip, ask) = page_strip(&calls, recipe("column"), &energy, 1140.0, nowhere.path());
+        let (strip, ask) = page_strip(
+            &calls,
+            recipe("page_story"),
+            &energy,
+            1140.0,
+            nowhere.path(),
+        );
         assert_eq!(
             (strip.is_none(), ask),
             (
@@ -21410,7 +29724,7 @@ for line in sys.stdin:
             "{events:?}"
         );
         let checks = page_checks(
-            recipe("column"),
+            recipe("page_story"),
             Some("<body></body>"),
             &[],
             ask,
@@ -21434,6 +29748,7 @@ for line in sys.stdin:
             html_sha256: crate::hash::sha256_bytes(page.as_bytes()),
             dropped: Vec::new(),
             type_measured: None,
+            layout_measured: None,
             scales: Vec::new(),
             drawn_checked: Vec::new(),
             headed: false,
@@ -21555,10 +29870,15 @@ for line in sys.stdin:
         assert_eq!(
             declared,
             [
+                ("total_columns", vec![]),
                 ("scmp", vec![]),
                 ("ring", vec![]),
+                ("composition_story", vec![]),
                 ("composition_steps", vec![]),
                 ("composition", vec![]),
+                ("page_story", vec![]),
+                ("page_short3", vec![]),
+                ("page_named", vec![]),
                 ("one_line", vec![]),
                 ("change", vec![]),
                 ("change_bars", vec![]),
@@ -21685,6 +30005,8 @@ for line in sys.stdin:
             (checks[0]["by"].as_str(), checks[0]["recipe"].as_str()),
             (Some(RING_ACTOR), Some("column"))
         );
+        // a page with no opening slot says so (verify then asks no no_silent_fallback of it)
+        assert_eq!(checks[0]["opening"], json!(false), "{:?}", checks[0]);
         let got: Vec<(&str, bool)> = checks[0]["checks"]
             .as_array()
             .unwrap()
@@ -21744,7 +30066,10 @@ for line in sys.stdin:
     async fn a_published_leaf_page_whose_image_review_answers_three_no_is_still_published_the_review_kept_as_advice(
     ) {
         let no = [
-            ("headline_finding", "the headline only names the topic"),
+            (
+                "headline_finding",
+                "the headline asks and the lead only names the topic",
+            ),
             ("single_focus", "two accent colours compete"),
             (
                 "no_unreadable_encoding",
@@ -21805,7 +30130,7 @@ for line in sys.stdin:
         );
         assert_eq!(
             reviews[0]["answers"][0],
-            json!({"id": "headline_finding", "answer": "no", "reason": "the headline only names the topic"})
+            json!({"id": "headline_finding", "answer": "no", "reason": "the headline asks and the lead only names the topic"})
         );
         assert_eq!(
             reviews[0]["answers"][2],
@@ -22366,6 +30691,39 @@ for line in sys.stdin:
         ] {
             assert!(ran.run.join(kept).is_file(), "{kept} stays for the replay");
         }
+        assert_stuck_at(&ran.run, "column", PAGE_CHECKS_STAGE);
+    }
+
+    /// A page whose leaf declared no layout but whose bake measured a story root on it (bake_twin's "<!--story-root-->")
+    /// fails layout_declared: the run stops at the page checks naming it, before the image review.
+    #[tokio::test]
+    async fn a_story_root_no_leaf_declared_stops_at_the_page_checks() {
+        let rooted = headed_twin().replace(
+            r#""<body><h1>标题</h1><svg>""#,
+            r#""<body><h1>标题</h1><!--story-root--><svg>""#,
+        );
+        let vision = call("toolu_v", vision_reply(&[]));
+        let ran = leaf_run(Some(&rooted), SDG_CSV, vec![vision]).await;
+        let checks: Vec<&Value> = ran
+            .events
+            .iter()
+            .filter(|e| e["type"] == PAGE_CHECKS_EVENT)
+            .collect();
+        assert_eq!(checks.len(), 1, "{:?}", ran.result);
+        assert_eq!(checks[0]["intent"], json!(false));
+        let last = checks[0]["checks"].as_array().unwrap().last().unwrap();
+        assert_eq!(
+            (&last["name"], &last["passed"]),
+            (&json!("layout_declared"), &json!(false))
+        );
+        match &ran.result {
+            Err(Stop::Page {
+                step: PAGE_CHECKS_STAGE,
+                why,
+            }) => assert!(why.contains("layout_declared measured "), "{why}"),
+            other => panic!("expected a page-checks stop, got {other:?}"),
+        }
+        assert_eq!(ran.unasked, 1);
         assert_stuck_at(&ran.run, "column", PAGE_CHECKS_STAGE);
     }
 
@@ -23242,7 +31600,7 @@ for line in sys.stdin:
         // the compared set ({set}, next_tree_gen finding_declared): a composition's registry set words; none on these
         // unnarrowed pages
         let set = if finding == Finding::Part {
-            "图中各国中"
+            "合计最大的{comp_bars}国中"
         } else {
             ""
         };
@@ -23597,15 +31955,12 @@ for line in sys.stdin:
                 .ok_or_else(|| format!("leader notes: no word for the change of {code}"))?;
             let own = json!({"at": points[code.as_str()], "name": code, "text": [{"word": word}],
                 "value_text": format!("fact:{}.{code}", CHANGE_FAMILIES[2])});
-            // the first's neighbour is the second ranked, the last's the one before it, never the first itself
+            // the first's neighbour is the second ranked, the last's the one before it (of two places, the first: each of the
+            // two notes then compares with the other, so the last has a comparison where it had only its own change)
             let (vs_word, key) = OLD_CHANGE_VS[usize::from(!most)];
             let neighbour = match most {
                 true => ranked.get(1),
-                false => ranked
-                    .len()
-                    .checked_sub(2)
-                    .filter(|i| *i > 0)
-                    .and_then(|i| ranked.get(i)),
+                false => ranked.len().checked_sub(2).and_then(|i| ranked.get(i)),
             };
             let Some(other) = neighbour else {
                 notes.push(own);
@@ -23997,6 +32352,28 @@ for line in sys.stdin:
                 None,
             ),
             (
+                "fall tie c",
+                "change",
+                ten(&span(&[
+                    ("SE", "20", "25"),
+                    ("BE", "7", "6"),
+                    ("DE", "9", "8"),
+                ])),
+                false,
+                None,
+            ),
+            (
+                "rise tie c",
+                "change",
+                ten(&span(&[
+                    ("SE", "1", "9"),
+                    ("BE", "1", "2"),
+                    ("DE", "1", "2"),
+                ])),
+                false,
+                None,
+            ),
+            (
                 "all rise a",
                 "change",
                 ten(&span(&[
@@ -24059,6 +32436,7 @@ for line in sys.stdin:
             ),
         ];
         let mut seen = BTreeSet::new();
+        let mut of_two = BTreeSet::new();
         for (label, name, main, scoped, names) in cases {
             let named = names.map(Named);
             let cat: &dyn Catalogue = match &named {
@@ -24108,8 +32486,10 @@ for line in sys.stdin:
             old_leader_notes_fill(&filling, &mut old, scoped)
                 .unwrap_or_else(|e| panic!("{label}: the rust notes: {e}"));
             let spec = &fill["knobs"]["spec"];
+            let mut want = old.hero["leaves"]["leader_notes"].clone();
+            notes_at_the_bars(&mut want);
             assert_eq!(
-                spec["hero"]["leaves"]["leader_notes"], old.hero["leaves"]["leader_notes"],
+                spec["hero"]["leaves"]["leader_notes"], want,
                 "{label}: the notes"
             );
             let (old_facts, old_fmts, _) = with_printed_raise(
@@ -24146,7 +32526,21 @@ for line in sys.stdin:
                     .filter_map(|t| t["word"].as_str())
                     .collect();
                 seen.insert(words.join("+"));
+                if label.starts_with("rank of two") {
+                    of_two.insert(words.join("+"));
+                }
             }
+        }
+        // a page of two places: the last end compares with the first (before, it printed its own change alone)
+        for want in [
+            "column.note.rise_most+column.note.vs_next",
+            "column.note.rise_least+column.note.vs_prev",
+            "column.note.fall_most+column.note.vs_prev",
+        ] {
+            assert!(
+                of_two.contains(want),
+                "no page of two reaches {want}: {of_two:?}"
+            );
         }
         for want in [
             "column.note.rise_most+column.note.vs_next",
@@ -24208,6 +32602,182 @@ for line in sys.stdin:
             why.contains("node leader_notes")
                 && why.contains("not its declaration over the page's name rows"),
             "{why}"
+        );
+    }
+
+    /// The sm6 question as the ladder asks it, character for character (next_facts tests SM6_Q).
+    const SM6_Q: &str = "东盟国家中，哪些国家的人均GDP超过一万美元？";
+
+    /// The sm6 threshold page on the real path (stand-in 12-07, which died at the bars node's C1 schema): the real sm6
+    /// question read by the knowledge group's level_line, a World Bank-like GDP-per-head main (NY.GDP.PCAP.CD@2, rows by
+    /// country, its registered unit, 2024 values near the real ones), the column recipe filled as recipe_request fills it
+    /// with the page input carrying the level line and the group's member with no data (MM, the flow's basis_of and
+    /// said_basis over the test world's ASEAN), its words as the flow sets them
+    /// (title_and_kicker: the finding's headline; the dek the finding's, page_words), then its external layers drawn
+    /// through the visual group's NodeDraw (draw_nodes) as leaf_page draws them: the page tree's schema, the core's recheck
+    /// and the real node children. (the fill before the draw, the drawn fill or why the draw refused).
+    fn sm6_threshold_column_drawn() -> (Value, Result<Value, String>) {
+        let table = "NY.GDP.PCAP.CD@2";
+        // the test world's World Bank places are their iso2 codes (l5geo tests world); Myanmar has no row
+        let values = [
+            ("SG", "90674.1"),
+            ("BN", "33430.7"),
+            ("MY", "11867.3"),
+            ("TH", "7182.0"),
+            ("ID", "4925.4"),
+            ("VN", "4282.0"),
+            ("PH", "3725.6"),
+            ("KH", "2627.9"),
+            ("LA", "2067.0"),
+            ("TL", "1427.3"),
+        ];
+        let main: Vec<Value> = values
+            .iter()
+            .map(|(c, v)| {
+                json!({"src": format!("series:{table}/{c}:2024:value"), "table": table,
+                    "dims": {"country": c}, "time": "2024", "value": v})
+            })
+            .collect();
+        let names: BTreeMap<String, String> = values
+            .iter()
+            .map(|(c, _)| *c)
+            .chain(["MM"])
+            .map(|c| (c.to_string(), format!("名{c}")))
+            .collect();
+        let cat = Ledgered(names);
+        let r = recipe("column");
+        assert!(r.external.iter().any(|l| l == "bars"), "{:?}", r.external);
+        let shape = shape_of(&r.eats, &[(table, &main[..])], &cat).unwrap();
+        let picks = picks_of(&r.picks, &shape, &main, &[]).unwrap();
+        let mut page_in = page_input(r, &shape, &picks, (&main, &[]));
+        // the group's basis as the flow takes it (basis_of: the knowledge group's group_basis over the page's places, here
+        // the test world's ASEAN): Myanmar, a member, has no row
+        let basis = crate::l5geo::test_world()
+            .group_basis(SM6_Q, (None, 2024), (&shape.countries, &shape.countries))
+            .expect("sm6 names ASEAN");
+        assert_eq!(basis.missing, ["MM"]);
+        let line = crate::answer_plan::level_line(SM6_Q).expect("sm6 asks a level threshold");
+        page_in["level_line"] = serde_json::to_value(&line).unwrap();
+        page_in["no_data"] = json!(basis.missing);
+        let calls = std::sync::Mutex::new(Vec::new());
+        let asked = Asked {
+            calls: &calls,
+            page_in: Some(&page_in),
+        };
+        let mut fill = fill_of(
+            r,
+            &shape,
+            &picks,
+            (&main, &[]),
+            &cat,
+            ("标题", "导语"),
+            false,
+            Some(&asked),
+        )
+        .unwrap_or_else(|e| panic!("fill: {e}"));
+        members_beside_set(false, &basis.missing).unwrap();
+        said_basis(&mut fill, &shape, &basis, &cat).unwrap_or_else(|e| panic!("basis: {e}"));
+        let (title, kicker) = title_and_kicker(Some(&fill), false, "东盟人均GDP", "人均GDP");
+        let dek = dek_finding(&fill)
+            .expect("a threshold page has its finding")
+            .0;
+        page_words(&mut fill, (&title, &dek, &kicker));
+        let undrawn = fill.clone();
+        let drawn = draw_nodes(
+            &mut fill,
+            &r.external,
+            &calls,
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime"),
+        )
+        .map(|()| fill);
+        (undrawn, drawn)
+    }
+
+    /// The sm6 threshold page (sm6_threshold_column_drawn) carries layer 1's three threshold facts (request_const read
+    /// from the question as it writes "one wan" (10,000); count_past; count_have over the ranked places only, MM with no data never in M)
+    /// into the bars' page tree, which the page tree's schema and the core's lint admit (the 12-07 stand-in died at "C1
+    /// schema: $.facts.facts.thr: matches 0 of oneOf"; then the lint refused M's literal codes), and the bars node places
+    /// it: the mean's and the threshold's labels, near on the scale, stand apart (B6).
+    #[test]
+    fn the_sm6_threshold_column_page_draws() {
+        let (fill, drawn) = sm6_threshold_column_drawn();
+        let facts = &fill["knobs"]["spec"]["facts"];
+        assert_eq!(facts["thr"]["op"], "request_const", "{facts}");
+        assert_eq!(facts["thr"]["span"], "一万");
+        assert_eq!(facts["thr"]["value"], "10000");
+        assert_eq!(facts["thr_n"]["op"], "count_past");
+        assert_eq!(facts["thr_n"]["cmp"], "gt");
+        assert_eq!(facts["thr_m"]["op"], "count_have");
+        assert_eq!(facts["thr_m"]["codes"], fill["page_in"]["picks"]["ranked"]);
+        assert_eq!(
+            fill["knobs"]["spec"]["hero"]["data"]["threshold"]["missing"],
+            json!(["MM"])
+        );
+        let fill = drawn.unwrap_or_else(|e| panic!("draw: {e}"));
+        assert!(
+            fill["knobs"]["placed"]["bars"].is_object(),
+            "{}",
+            fill["knobs"]["placed"]
+        );
+    }
+
+    /// The sm6 threshold page drawn (sm6_threshold_column_drawn), filled by the real leaf child, baked and checked by the
+    /// twins and published under the run's question (publish_leaf_page's whole-page check), then read back and checked
+    /// again as the page gate does (check_leaf_page): the threshold printed as the question writes it, M and N recounted,
+    /// MM said to have no data, the headline's "exceeds" held to the rows.
+    #[test]
+    fn the_sm6_threshold_column_page_publishes() {
+        let (_, drawn) = sm6_threshold_column_drawn();
+        let fill = drawn.unwrap_or_else(|e| panic!("draw: {e}"));
+        let (html, ledger, refs, spec, rows, facts, knobs) =
+            published_page_asked("column", fill, SM6_Q).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            crate::next_leaf::check_leaf_page(&html, &ledger, &refs, SM6_Q, &spec, &rows, &facts),
+            Vec::<String>::new()
+        );
+        // the completion gate's own checks of the page (next_gate leaf_gaps): its recheck under the run's question, and
+        // its text checks (one headline, the dek's length, every graphic named and described: the real 12-07 run stopped
+        // there, the chart's description opening on the title's first number)
+        let calls = std::sync::Mutex::new(Vec::new());
+        let recheck = crate::next_visual::Request::LeafRecheck {
+            recipe: "column",
+            html: &html,
+            ledger: &ledger,
+            refs: &refs,
+            question: SM6_Q,
+            facts: (&spec, &rows, &facts),
+            knobs: &knobs,
+        };
+        match crate::next_flow::visual_call(&calls, "leaf_recheck", recheck) {
+            Ok(crate::next_visual::Reply::Rechecked(off)) => {
+                assert_eq!(off, Vec::<String>::new(), "the gate's recheck")
+            }
+            other => panic!("leaf_recheck: {:?}", other.err()),
+        }
+        assert_eq!(crate::next_gate::text_gaps(&html), Vec::<String>::new());
+        // and no view the question asks for that the recipe's layers (as the gate asks the visual group for them) do not draw
+        let layers = match crate::next_flow::visual_call(
+            &calls,
+            "recipe_layers",
+            crate::next_visual::Request::RecipeLayers { recipe: "column" },
+        ) {
+            Ok(crate::next_visual::Reply::Layers(Some(layers))) => layers,
+            other => panic!("recipe_layers: {:?}", other.err()),
+        };
+        assert_eq!(
+            crate::next_gate::unanswered_modes(SM6_Q, &layers),
+            Vec::<&str>::new()
+        );
+        assert_eq!(ledger["fact:thr"], "一万 美元/人");
+        assert_eq!(ledger["fact:thr_n.n"], "3");
+        assert_eq!(ledger["fact:thr_m.n"], "10");
+        assert!(
+            html.contains(r#"<span data-src="name:zh_names:iso2:MM">名MM</span>"#),
+            "Myanmar named as having no data"
+        );
+        assert!(
+            html.contains("超过"),
+            "the headline says who is past the line"
         );
     }
 
@@ -25503,6 +34073,8 @@ for line in sys.stdin:
                 claims: vec![json!({"candidate": "k1", "claim_id": "c4"})],
                 places_zh: Vec::new(),
                 companions: vec![("impm".into(), "impm.csv".into())],
+                chain: Vec::new(),
+                wanted: None,
                 asked: json!([]),
                 relation: None,
             };
@@ -25538,8 +34110,10 @@ for line in sys.stdin:
         assert_eq!(recipe("change").relation.as_deref(), Some("Change"));
         assert_eq!(recipe("column").relation.as_deref(), Some("Ranking"));
         assert!(
-            Hubs.recipes().iter().all(|r| r.relation.is_some()),
-            "every recipe answers one relation"
+            Hubs.recipes()
+                .iter()
+                .all(|r| r.relation.is_some() || for_block(r, true)),
+            "every recipe answers one relation, but the total block's, which no other page tries"
         );
         let run = tempfile::tempdir().unwrap();
         std::fs::write(run.path().join("sdg.csv"), "").unwrap();
@@ -25553,6 +34127,8 @@ for line in sys.stdin:
                 claims: Vec::new(),
                 places_zh: Vec::new(),
                 companions: Vec::new(),
+                chain: Vec::new(),
+                wanted: None,
                 asked: json!([]),
                 relation,
             };
@@ -25623,6 +34199,8 @@ for line in sys.stdin:
             claims: Vec::new(),
             places_zh: Vec::new(),
             companions: Vec::new(),
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: Some(Relation::Change),
         };
@@ -25643,6 +34221,275 @@ for line in sys.stdin:
                 why.contains(&format!("{r}: not this relation: the table step kept Change, the recipe answers Ranking")),
                 "{r}: {why}"
             );
+        }
+    }
+
+    /// A unit whose short name holds a digit (CLV20_EUR_HAB, a base year) goes to the findings child as the unit table's name entry
+    /// and the page's ledger holds it as the table gives it; a unit with no digit (PC, MIO_EUR) is left as words, nothing added; a
+    /// code the unit table has no name for adds nothing (the story's own refusal of it stands).
+    #[test]
+    fn a_unit_name_with_a_digit_goes_to_the_story_as_the_unit_table_s_name_entry() {
+        let (mut input, mut knobs) = (
+            json!({"words": {"measure": "m", "unit": "u"}}),
+            json!({"spec": {}}),
+        );
+        unit_name_entry(&mut input, &mut knobs, "CLV20_EUR_HAB").unwrap();
+        let short = next_pack::unit_line_form("CLV20_EUR_HAB").unwrap();
+        assert!(short.contains("2020"), "{short}");
+        assert_eq!(
+            input["words"]["unit_src"],
+            json!("name:unit_short_zh:CLV20_EUR_HAB")
+        );
+        assert_eq!(
+            knobs["named"],
+            json!({"name:unit_short_zh:CLV20_EUR_HAB": short})
+        );
+        assert_eq!(
+            fixed_name("name:unit_short_zh:CLV20_EUR_HAB").as_deref(),
+            Some(short)
+        );
+        for unit in ["PC", "MIO_EUR", "NO_SUCH_UNIT"] {
+            let (mut input, mut knobs) = (
+                json!({"words": {"measure": "m", "unit": "u"}}),
+                json!({"spec": {}}),
+            );
+            unit_name_entry(&mut input, &mut knobs, unit).unwrap();
+            assert!(
+                input["words"].get("unit_src").is_none() && knobs.get("named").is_none(),
+                "{unit}"
+            );
+        }
+    }
+
+    /// pj004-23: with no target row the story page takes a table the table step kept as a ranking too (knobs.json page_story
+    /// without.relations), behind the same minimums; with a target it answers Change alone, as before. Over a run folder with no
+    /// candidate sheet each recipe the pick takes stops at its claims ("<recipe>: shadow/candidate_sheet…"), so reaching that
+    /// stop is the recipe's relation and shape both taken. A ten-year EU table of eight members and the whole, kept Ranking or
+    /// Change, reaches the story page; of seven members the story page is not this shape and the column page is reached; with the
+    /// law's target row and kept Ranking the story page is not this relation (said with its condition) and the column page is
+    /// reached, kept Change it reaches the story page. A World Bank table of eight economies (no whole row) reaches the story
+    /// page kept Ranking or Change.
+    #[test]
+    fn a_ranking_with_no_target_reaches_the_story_page_and_with_a_target_the_column_page() {
+        assert_eq!(
+            recipe("page_story")
+                .without
+                .as_ref()
+                .map(|w| w.relations.clone()),
+            Some(vec!["Ranking".to_string()])
+        );
+        let run = tempfile::tempdir().unwrap();
+        std::fs::write(run.path().join("sdg.csv"), "").unwrap();
+        std::fs::write(run.path().join("claims.jsonl"), "").unwrap();
+        let years: Vec<String> = (2015..=2024).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let eu = |n: usize| {
+            let geo: Vec<&str> = ["SE", "FI", "AT", "DE", "FR", "PL", "NL", "MT", "LU"][..n]
+                .iter()
+                .copied()
+                .chain(["EU27_2020"])
+                .collect();
+            let mut rows = ring_rows(
+                "sdg",
+                &[("freq", "A"), ("unit", "PC")],
+                ("geo", &geo),
+                &years,
+            );
+            for r in rows.iter_mut() {
+                let k = geo.iter().position(|g| r["dims"]["geo"] == *g).unwrap() as f64;
+                let y: f64 = r["time"].as_str().unwrap().parse().unwrap();
+                r["value"] = json!(format!(
+                    "{:.1}",
+                    5.0 + 4.0 * k + (0.2 + k % 3.0 / 2.0) * (y - 2015.0)
+                ));
+            }
+            rows
+        };
+        let target = json!({"src": "target:sdg-EU27_2020-2030", "main": "sdg", "table": "target_sdg", "dims": {"geo": "EU27_2020"},
+            "slice": {"freq": "A", "unit": "PC"}, "time": "2030", "value": "42.5"});
+        let reached = |id: &str, relation: Relation, cat: &dyn Catalogue| -> String {
+            let prepared = Prepared {
+                id: id.into(),
+                title: String::new(),
+                file: "sdg.csv".into(),
+                args: Map::new(),
+                sheet: "s1".into(),
+                claims: Vec::new(),
+                places_zh: Vec::new(),
+                companions: Vec::new(),
+                chain: Vec::new(),
+                wanted: None,
+                asked: json!([]),
+                relation: Some(relation),
+            };
+            match leaf_request(
+                run.path(),
+                &[prepared],
+                &["horizontal_bar"],
+                cat,
+                ("", ("标题", "导语", "栏目")),
+                (&Default::default(), None),
+                (false, false),
+            ) {
+                Ok((recipe, _, passed)) => format!("picked {}; {}", recipe.name, passed.join("; ")),
+                Err((recipe, stage, why)) => format!("{recipe}-{stage}: {why}"),
+            }
+        };
+        let story_reached = "page_story: shadow/candidate_sheet";
+        let column_reached = "column: shadow/candidate_sheet";
+        let no_target = |n: usize| Fetched(BTreeMap::from([("sdg".to_string(), eu(n))]), "");
+        for kept in [Relation::Ranking, Relation::Change] {
+            let why = reached("sdg", kept, &no_target(8));
+            assert!(why.contains(story_reached), "{kept:?}: {why}");
+            assert!(
+                !why.contains("page_story: not this relation"),
+                "{kept:?}: {why}"
+            );
+        }
+        let why = reached("sdg", Relation::Ranking, &no_target(7));
+        assert!(
+            !why.contains(story_reached) && why.contains("holds 7 countries, fewer than 8"),
+            "{why}"
+        );
+        assert!(why.contains(column_reached), "{why}");
+        let targeted = WithTargets(no_target(8), vec![target]);
+        let why = reached("sdg", Relation::Ranking, &targeted);
+        assert!(
+            why.contains("page_story: not this relation: the table step kept Ranking, the recipe answers Change when it runs to its has_target"),
+            "{why}"
+        );
+        assert!(
+            !why.contains(story_reached) && why.contains(column_reached),
+            "{why}"
+        );
+        let why = reached("sdg", Relation::Change, &targeted);
+        assert!(why.contains(story_reached), "{why}");
+        // a World Bank table of eight economies, no whole row
+        let id = "EG.FEC.RNEW.ZS@2";
+        let wb: Vec<Value> = WB_RANKED
+            .iter()
+            .enumerate()
+            .flat_map(|(k, (c, _, _))| {
+                years.iter().map(move |t| {
+                    let y: f64 = t.parse().unwrap();
+                    json!({"src": format!("series:{id}/{c}:{t}:value"), "table": id, "dims": {"country": c}, "time": t,
+                        "value": format!("{:.1}", 5.0 + 4.0 * k as f64 + (0.2 + (k % 3) as f64 / 2.0) * (y - 2015.0))})
+                })
+            })
+            .collect();
+        for kept in [Relation::Ranking, Relation::Change] {
+            let why = reached(id, kept, &WbRanked(wb.clone()));
+            assert!(why.contains(story_reached), "World Bank {kept:?}: {why}");
+        }
+    }
+
+    /// H2b walk 11-23 (an ASEAN question): a page that went without its condition has no count of its own to say the basis of a
+    /// group the question names, so with a basis line the story page is not this shape and the ordinary page is reached
+    /// (said_basis would stop that page at the fill, no other recipe tried). A question naming the EU over eight members that
+    /// each have a row at the last year has no basis line (union_basis) and still reaches the story page. Over a run folder
+    /// with no candidate sheet, as a_ranking_with_no_target_reaches_the_story_page_and_with_a_target_the_column_page reads it.
+    #[test]
+    fn a_group_with_a_basis_line_and_no_target_goes_on_to_the_ordinary_page() {
+        let run = tempfile::tempdir().unwrap();
+        std::fs::write(run.path().join("sdg_07_40.csv"), "").unwrap();
+        std::fs::write(run.path().join("claims.jsonl"), "").unwrap();
+        let years: Vec<String> = (2016..=2025).map(|y| y.to_string()).collect();
+        let years: Vec<&str> = years.iter().map(String::as_str).collect();
+        let reached = |question: &str, places: &[&str]| -> String {
+            let main = group_rows(places, &years);
+            let prepared = Prepared {
+                id: "sdg_07_40".into(),
+                title: String::new(),
+                file: "sdg_07_40.csv".into(),
+                args: Map::new(),
+                sheet: "s1".into(),
+                claims: Vec::new(),
+                places_zh: Vec::new(),
+                companions: Vec::new(),
+                chain: Vec::new(),
+                wanted: None,
+                asked: json!([]),
+                relation: Some(Relation::Change),
+            };
+            let cat = Groups(BTreeMap::from([("sdg_07_40".to_string(), main)]));
+            match leaf_request(
+                run.path(),
+                &[prepared],
+                &["horizontal_bar"],
+                &cat,
+                (question, ("标题", "导语", "栏目")),
+                (&Default::default(), None),
+                (false, false),
+            ) {
+                Ok((recipe, _, passed)) => format!("picked {}; {}", recipe.name, passed.join("; ")),
+                Err((recipe, stage, why)) => format!("{recipe}-{stage}: {why}"),
+            }
+        };
+        let brics = ["BR", "RU", "IN", "CN", "ZA", "EG", "ET", "IR", "AE", "ID"];
+        let why = reached("金砖国家近十年的GDP增长率", &brics);
+        assert!(
+            why.contains("page_story: not this shape: without has_target the page has no count of its own to say the basis of the group the question names"),
+            "{why}"
+        );
+        assert!(
+            !why.contains("page_story: shadow/candidate_sheet")
+                && why.contains("change: shadow/candidate_sheet"),
+            "{why}"
+        );
+        let eu = ["SE", "FI", "AT", "DE", "FR", "PL", "NL", "MT", "EU27_2020"];
+        let why = reached("欧盟各国的可再生能源占比", &eu);
+        assert!(why.contains("page_story: shadow/candidate_sheet"), "{why}");
+        assert!(!why.contains("the basis of the group"), "{why}");
+    }
+
+    /// Fetched with the knowledge group's target rows for the main (Catalogue::targets), as GroupCatalogue hands them in.
+    struct WithTargets(Fetched, Vec<Value>);
+    impl Catalogue for WithTargets {
+        fn top5(
+            &self,
+            q: &str,
+            t: &[String],
+            m: bool,
+            y: Option<i32>,
+            y0: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            self.0.top5(q, t, m, y, y0)
+        }
+        fn places_outside(&self, q: &str, t: &[String]) -> Vec<String> {
+            self.0.places_outside(q, t)
+        }
+        fn source(&self) -> &Value {
+            self.0.source()
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            self.0.countries(codes)
+        }
+        fn zh_names(
+            &self,
+            kind: &str,
+            codes: &[String],
+        ) -> Result<BTreeMap<String, String>, Vec<String>> {
+            self.0.zh_names(kind, codes)
+        }
+        fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+            self.0.members(aggregate)
+        }
+        fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+            self.0.table(id)
+        }
+        fn series_rows(
+            &self,
+            table: &crate::l5geo::TableMeta,
+            at: &str,
+        ) -> Result<Vec<Value>, String> {
+            self.0.series_rows(table, at)
+        }
+        fn targets(&self, main: &str) -> Vec<Value> {
+            self.1
+                .iter()
+                .filter(|r| r["main"] == main)
+                .cloned()
+                .collect()
         }
     }
 
@@ -25822,10 +34669,28 @@ for line in sys.stdin:
                 let (fill, old) = sankey_case(table, &main, &Hubs)
                     .unwrap_or_else(|e| panic!("{table} {name}: {e}"));
                 let spec = &fill["knobs"]["spec"];
-                // B1 adds each side's whole and the drawn nodes' shares of it, which the old rust fill never declared: the
-                // rest of the leaf data is the old one's
+                // B1 adds each side's whole and the drawn nodes' shares of it, R1 b each drawn band's share of its source,
+                // which the old rust fill never declared: the rest of the leaf data is the old one's
                 let mut leaf = spec["hero"]["leaves"]["sankey"].clone();
-                for k in ["node_share", "side_total"] {
+                // and the measure (its target total's name row), which the old fill never gave either
+                if let Some(m) = leaf.get("measure") {
+                    let src = m[0]["src"].as_str().unwrap_or_default();
+                    assert!(
+                        src.starts_with("name:zh_names:"),
+                        "{table} {name}: measure {m}"
+                    );
+                    assert!(
+                        leaf["side_total"].get("target").is_some(),
+                        "{table} {name}: a measure with no target whole"
+                    );
+                }
+                for k in [
+                    "node_share",
+                    "side_total",
+                    "flow_share",
+                    "measure",
+                    "node_times",
+                ] {
                     leaf.as_object_mut().unwrap().remove(k);
                 }
                 assert_eq!(&leaf, &old.hero["leaves"]["sankey"], "{table} {name}");
@@ -26134,7 +34999,7 @@ for line in sys.stdin:
             let spec = &fill["knobs"]["spec"];
             // B1's side wholes and node shares aside, the leaf data is the frozen rust sankey's
             let mut leaf = spec["hero"]["leaves"]["sankey"].clone();
-            for k in ["node_share", "side_total"] {
+            for k in ["node_share", "side_total", "measure"] {
                 leaf.as_object_mut().unwrap().remove(k);
             }
             assert_eq!(leaf, old.hero["leaves"]["sankey"], "{path}");
@@ -27065,127 +35930,6 @@ for line in sys.stdin:
         }
     }
 
-    /// P6 step 8 on real data: the stored stand-in change and column requests (P6_REQS, as p6_finding_over_stored_requests;
-    /// run with --ignored) refilled, the extent the circles' and the notes' leaf data hold (the visual group's rule extent)
-    /// the frozen flow's (ranked_points over the same rows and catalogue) bit for bit, and the page tree's (the stored
-    /// requests keep no extent). Prints one P6REQ line each.
-    #[test]
-    #[ignore]
-    fn p6_extent_over_stored_requests() {
-        let list = std::fs::read_to_string(std::env::var("P6_REQS").unwrap()).unwrap();
-        for path in list.lines().filter(|l| !l.trim().is_empty()) {
-            let req: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-            let main: Vec<Value> = req["rows"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|r| r["src"].as_str().is_some_and(|s| s.starts_with("series:")))
-                .map(|r| {
-                    let mut r = r.clone();
-                    if let Some(n) = r["value"].as_f64().and_then(serde_json::Number::from_f64) {
-                        r["value"] = json!(n.to_string());
-                    }
-                    r
-                })
-                .collect();
-            let names: BTreeMap<String, String> = req["ledger"]
-                .as_object()
-                .unwrap()
-                .iter()
-                .filter_map(|(k, v)| {
-                    Some((
-                        k.strip_prefix("name:zh_names:")?
-                            .split_once(':')?
-                            .1
-                            .to_string(),
-                        v.as_str()?.to_string(),
-                    ))
-                })
-                .collect();
-            let cat = Ledgered(names);
-            let table = main[0]["table"].as_str().unwrap().to_string();
-            let name = if path.contains("/change/") {
-                "change"
-            } else {
-                "column"
-            };
-            let r = recipe(name);
-            let Ok(shape) = shape_of(&r.eats, &[(table.as_str(), &main[..])], &cat) else {
-                println!("P6REQ extent {name} not refilled here");
-                continue;
-            };
-            let picks =
-                picks_of(&r.picks, &shape, &main, &[]).unwrap_or_else(|e| panic!("{path}: {e}"));
-            let page_in = page_input(r, &shape, &picks, (&main, &[]));
-            let calls = std::sync::Mutex::new(Vec::new());
-            let asked = Asked {
-                calls: &calls,
-                page_in: Some(&page_in),
-            };
-            let fill = fill_of(
-                r,
-                &shape,
-                &picks,
-                (&main, &[]),
-                &cat,
-                ("标题", "导语"),
-                false,
-                Some(&asked),
-            )
-            .unwrap_or_else(|e| panic!("{path}: {e}"));
-            let short = next_pack::unit_short(&shape.unit).unwrap();
-            let filling = Filling {
-                shape: &shape,
-                picks: &picks,
-                main: &main,
-                companion: &[],
-                catalogue: &cat,
-                fmt: shape.unit.to_lowercase(),
-                short,
-                window: None,
-                asked: None,
-            };
-            let (_, old) = ranked_points(&filling, &mut Filled::default()).unwrap();
-            let leaves = &fill["knobs"]["spec"]["hero"]["leaves"];
-            let bits = |v: &Value| {
-                v.as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|x| x.as_f64().unwrap().to_bits())
-                    .collect::<Vec<_>>()
-            };
-            assert_eq!(
-                bits(&leaves["bubbles"]["ext"]),
-                old.map(f64::to_bits).to_vec(),
-                "{path}: the circles' extent"
-            );
-            assert_eq!(
-                leaves["leader_notes"]["ext"], leaves["bubbles"]["ext"],
-                "{path}: the notes' extent"
-            );
-            let reg = crate::next_tree::load_registry(&crate::next_tree::bindings());
-            let pi = crate::next_tree::J::from_value(&fill["page_in"]);
-            let tree = crate::next_tree_gen::tree_j(
-                &pi,
-                &crate::next_tree::J::from_value(&fill),
-                &reg,
-                &["bubbles".to_string()],
-            )
-            .unwrap_or_else(|e| panic!("{path}: {e}"));
-            let mut exts = Vec::new();
-            tree_exts(&tree.to_value(), &mut exts);
-            assert_eq!(
-                exts,
-                vec![leaves["bubbles"]["ext"].clone()],
-                "{path}: the tree's extent"
-            );
-            println!(
-                "P6REQ extent {name}: {} equal to the frozen and the tree's",
-                leaves["bubbles"]["ext"]
-            );
-        }
-    }
-
     /// P6 step 7 on real data: the gas fixture under scmp and ring (env as ring_fill_of_the_gas_fixture; --ignored), the
     /// page's share finding held to the frozen one's, and found. Prints one P6REQ line per recipe.
     #[test]
@@ -27577,6 +36321,8 @@ for line in sys.stdin:
             claims: vec![json!({"candidate": "k1", "claim_id": "c4"})],
             places_zh: Vec::new(),
             companions: vec![("impm".into(), "impm.csv".into())],
+            chain: Vec::new(),
+            wanted: None,
             asked: json!([]),
             relation: None,
         };
@@ -27658,5 +36404,342 @@ for line in sys.stdin:
             let rows = old.drawn.iter().filter(|(l, _)| l == "map").count();
             println!("P6REQ map {recipe_name} gas facts {n} (finding's among them) rows {rows} equal: top {:?} focus {} hub {}", old.data["top"], old.data["focus"], old.data["hub_name"]);
         }
+    }
+
+    /// I36: a page input's external coordinates in the Eurostat shape (geo members beside the EU's own row EU27_2020, annual
+    /// years). The whole's row is never a place the column or change page ranks or counts; shape.whole is the EU when its row
+    /// has a value at the page's year (and at the earlier end of a page with two ends), shape.prev the year before when every
+    /// ranked member has a value there, shape.target the registered target with its one row appended to the rows; each is
+    /// absent, as no key, when its rows are not there.
+    #[test]
+    fn a_page_input_carries_the_whole_the_year_before_and_the_target_only_when_rows_hold_them() {
+        let mut main = ring_rows(
+            "ren",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", &["DE", "FR", "IT", "EU27_2020"]),
+            &["2016", "2023", "2024"],
+        );
+        for (i, r) in main.iter_mut().enumerate() {
+            r["value"] = json!(format!("{}", 10 + i));
+        }
+        let target = json!({"src": "target:ren-EU27_2020-2030", "main": "ren", "table": "targets_ren", "dims": {"geo": "EU27_2020"},
+            "slice": {"unit": "PC"}, "time": "2030", "value": "42.5"});
+        let other = json!({"src": "target:gas-EU27_2020-2030", "main": "gas", "table": "targets_gas", "dims": {"geo": "EU27_2020"},
+            "time": "2030", "value": "1"});
+        let coords = |name: &str, main: &[Value], targets: &[Value]| -> Value {
+            let r = recipe(name);
+            let shape = shape_of(&r.eats, &[("ren", main)], &Scoped(true)).unwrap();
+            let picks = picks_of(&r.picks, &shape, main, &[]).unwrap();
+            assert_eq!(shape.countries, ["DE", "FR", "IT"], "{name}");
+            assert!(!picks.ranked.iter().any(|c| c == "EU27_2020"), "{name}");
+            assert_eq!(picks.ranked.len(), 3, "{name}");
+            let mut p = page_input(r, &shape, &picks, (main, &[]));
+            assert_eq!(p["shape"]["countries"], json!(["DE", "FR", "IT"]));
+            external_coords(&mut p, &shape, &picks, (main, targets), &Scoped(true));
+            p
+        };
+        for name in ["column", "change", "ranked_bars", "change_bars"] {
+            let p = coords(name, &main, &[target.clone(), other.clone()]);
+            assert_eq!(p["shape"]["whole"], "EU27_2020", "{name}");
+            assert_eq!(p["shape"]["prev"], "2023", "{name}");
+            assert_eq!(
+                p["shape"]["target"],
+                json!({"table": "targets_ren", "time": "2030", "place": "EU27_2020"}),
+                "{name}"
+            );
+            let rows = p["rows"].as_array().unwrap();
+            assert_eq!(rows.len(), main.len() + 1, "{name}");
+            assert_eq!(rows.last().unwrap()["src"], "target:ren-EU27_2020-2030");
+            // no target registered for this main: no key and no row added
+            let p = coords(name, &main, std::slice::from_ref(&other));
+            assert!(p["shape"].get("target").is_none(), "{name}");
+            assert_eq!(p["rows"].as_array().unwrap().len(), main.len(), "{name}");
+        }
+        // the whole with no value at the page's year: no whole
+        let mut gap = main.clone();
+        gap.retain(|r| !(r["dims"]["geo"] == "EU27_2020" && r["time"] == "2024"));
+        let p = coords("column", &gap, &[]);
+        assert!(p["shape"].get("whole").is_none());
+        assert_eq!(p["shape"]["prev"], "2023");
+        // the whole missing at the earlier end of a change page only: the change page has no whole, the column page has one
+        let mut early = main.clone();
+        early.retain(|r| !(r["dims"]["geo"] == "EU27_2020" && r["time"] == "2016"));
+        assert!(coords("change", &early, &[])["shape"]
+            .get("whole")
+            .is_none());
+        assert_eq!(coords("column", &early, &[])["shape"]["whole"], "EU27_2020");
+        // a ranked member with no value the year before: no prev
+        let mut no_prev = main.clone();
+        no_prev.retain(|r| !(r["dims"]["geo"] == "FR" && r["time"] == "2023"));
+        let p = coords("column", &no_prev, &[]);
+        assert!(p["shape"].get("prev").is_none());
+        assert_eq!(p["shape"]["whole"], "EU27_2020");
+        // members alone (the ordinary fetch): no whole, the year before still there
+        let mut members = main.clone();
+        members.retain(|r| r["dims"]["geo"] != "EU27_2020");
+        let p = coords("column", &members, std::slice::from_ref(&target));
+        assert!(p["shape"].get("whole").is_none());
+        assert!(p["shape"].get("target").is_none());
+        assert_eq!(p["shape"]["prev"], "2023");
+    }
+
+    /// I36 in the World Bank shape (iso3 places, the world aggregate WLD beside them): WLD is never a ranked place, and is the
+    /// page's whole when the knowledge group's member list holds every ranked economy under it; with no member list for it
+    /// (WbTable) the page has no whole. A World Bank main has no registered target here, so no target key.
+    #[test]
+    fn a_world_bank_page_input_takes_wld_as_the_whole_only_through_its_member_list() {
+        struct World;
+        impl Catalogue for World {
+            fn top5(
+                &self,
+                _: &str,
+                _: &[String],
+                _: bool,
+                _: Option<i32>,
+                _: Option<i32>,
+            ) -> crate::l5geo::Ranking {
+                unreachable!()
+            }
+            fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+                unreachable!()
+            }
+            fn source(&self) -> &Value {
+                &Value::Null
+            }
+            fn table(&self, id: &str) -> Option<crate::l5geo::TableMeta> {
+                WbTable {
+                    unit: Some("TCO2E_HAB"),
+                    listed: true,
+                }
+                .table(id)
+            }
+            fn members(&self, aggregate: &str) -> Result<Vec<String>, String> {
+                match aggregate {
+                    "WLD" => Ok(["CHN", "IND", "USA"].map(String::from).to_vec()),
+                    _ => Err(format!("the member list has no aggregate {aggregate}")),
+                }
+            }
+        }
+        let id = "EN.GHG.CO2.PC.CE.AR5@2";
+        let mut rows = Vec::new();
+        for (place, v) in [("USA", 13.8), ("CHN", 9.2), ("IND", 2.1), ("WLD", 4.7)] {
+            for (t, d) in [("2023", 0.1), ("2024", 0.0)] {
+                rows.push(json!({"src": format!("series:{id}/{place}:{t}:value"), "table": id, "dims": {"country": place},
+                    "time": t, "value": format!("{}", v + d)}));
+            }
+        }
+        let wb = WbTable {
+            unit: Some("TCO2E_HAB"),
+            listed: true,
+        };
+        for (catalogue, whole) in [
+            (&World as &dyn Catalogue, Some("WLD")),
+            (&wb as &dyn Catalogue, None),
+        ] {
+            let r = recipe("column");
+            let shape = shape_of(&r.eats, &[(id, &rows[..])], catalogue).unwrap();
+            assert_eq!(shape.countries, ["CHN", "IND", "USA"]);
+            let picks = picks_of(&r.picks, &shape, &rows, &[]).unwrap();
+            assert_eq!(picks.ranked, ["USA", "CHN", "IND"]);
+            let mut p = page_input(r, &shape, &picks, (&rows, &[]));
+            external_coords(&mut p, &shape, &picks, (&rows, &[]), catalogue);
+            assert_eq!(p["shape"].get("whole").and_then(Value::as_str), whole);
+            assert_eq!(p["shape"]["prev"], "2023");
+            assert!(p["shape"].get("target").is_none());
+            assert_eq!(p["name_kind"], "iso3");
+        }
+    }
+
+    /// I36: an ordinary column page's ends say only how far they are from the year before. The page input still carries the
+    /// whole and the registered target when its rows hold them (external_coords: the story pages read them), but the notes
+    /// over them are not in the registry: with the whole, with a target, the ends take the notes they had without them.
+    #[test]
+    fn column_notes_compare_only_with_the_year_before_whether_or_not_the_input_holds_the_whole_or_the_target(
+    ) {
+        let value = |g: &str, t: &str| match (g, t) {
+            ("DE", "2024") => "30",
+            ("DE", _) => "28",
+            ("FR", "2024") => "20",
+            ("FR", _) => "21",
+            ("IT", "2024") => "10",
+            ("IT", _) => "9",
+            (_, "2024") => "18",
+            _ => "17",
+        };
+        let mut main = ring_rows(
+            "ren",
+            &[("freq", "A"), ("unit", "PC")],
+            ("geo", &["DE", "FR", "IT", "EU27_2020"]),
+            &["2023", "2024"],
+        );
+        for r in main.iter_mut() {
+            let v = value(
+                r["dims"]["geo"].as_str().unwrap(),
+                r["time"].as_str().unwrap(),
+            );
+            r["value"] = json!(v);
+        }
+        let target = json!({"src": "target:ren-EU27_2020-2030", "main": "ren", "table": "targets_ren", "dims": {"geo": "EU27_2020"},
+            "slice": {"unit": "PC"}, "time": "2030", "value": "42.5"});
+        let notes_of = |label: &str, main: &[Value], targets: &[Value]| -> (Vec<String>, Value) {
+            let r = recipe("column");
+            let shape = shape_of(&r.eats, &[("ren", main)], &Scoped(true)).unwrap();
+            let picks = picks_of(&r.picks, &shape, main, &[]).unwrap();
+            let mut page_in = page_input(r, &shape, &picks, (main, &[]));
+            external_coords(&mut page_in, &shape, &picks, (main, targets), &Scoped(true));
+            let calls = std::sync::Mutex::new(Vec::new());
+            let asked = Asked {
+                calls: &calls,
+                page_in: Some(&page_in),
+            };
+            let fill = fill_of(
+                r,
+                &shape,
+                &picks,
+                (main, &[]),
+                &Scoped(true),
+                ("标题", "导语"),
+                false,
+                Some(&asked),
+            )
+            .unwrap_or_else(|e| panic!("{label}: {e}"));
+            let words: Vec<String> = fill["knobs"]["spec"]["hero"]["leaves"]["leader_notes"]
+                ["notes"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{label}: no notes"))
+                .iter()
+                .map(|n| {
+                    n["text"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|t| {
+                            match (t["word"].as_str(), t["name"].as_str(), t["src"].as_str()) {
+                                (Some(w), ..) => w.to_string(),
+                                (_, Some(n), _) => format!("name:{n}"),
+                                (_, _, Some(s)) => s.to_string(),
+                                _ => String::new(),
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join("+")
+                })
+                .collect();
+            (words, fill)
+        };
+        let srcs = |fill: &Value| -> Vec<String> {
+            fill["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r["src"].as_str().unwrap().to_string())
+                .collect()
+        };
+        // the whole at the page's year, a registered target too: neither is named by a note, no row of either is read
+        let (words, fill) = notes_of("whole", &main, std::slice::from_ref(&target));
+        assert_eq!(words.len(), 2, "whole: {words:?}");
+        assert!(
+            words
+                .iter()
+                .all(|w| !w.contains("EU27_2020") && !w.contains("target")),
+            "whole: {words:?}"
+        );
+        assert!(
+            srcs(&fill)
+                .iter()
+                .all(|s| !s.contains("EU27_2020") && !s.starts_with("target:")),
+            "whole: {:?}",
+            srcs(&fill)
+        );
+        // no whole at the year, a registered target: the same
+        let mut no_whole = main.clone();
+        no_whole.retain(|r| !(r["dims"]["geo"] == "EU27_2020" && r["time"] == "2024"));
+        let (words, fill) = notes_of("target", &no_whole, std::slice::from_ref(&target));
+        assert_eq!(words.len(), 2, "target: {words:?}");
+        assert!(
+            words
+                .iter()
+                .all(|w| !w.contains("EU27_2020") && !w.contains("target")),
+            "target: {words:?}"
+        );
+        assert!(
+            srcs(&fill).iter().all(|s| !s.starts_with("target:")),
+            "target: {:?}",
+            srcs(&fill)
+        );
+        // members alone: the year before
+        let mut members = main.clone();
+        members.retain(|r| r["dims"]["geo"] != "EU27_2020");
+        let (words, fill) = notes_of("prev", &members, &[]);
+        assert_eq!(
+            words,
+            [
+                "column.note.whole_above+column.note.last_year_name",
+                "column.note.whole_above+column.note.last_year_name"
+            ],
+            "prev"
+        );
+        assert!(srcs(&fill).contains(&"series:ren/DE:2023:OBS_VALUE".to_string()));
+    }
+
+    /// An ordinary column or change page whose input carries the registered target (external_coords) names the law the
+    /// target is set in, last in the footer, with the clause marked as a table id: a page that may print the target's value
+    /// and year never prints them with no source. With no target registered the footer is the table's line alone.
+    #[test]
+    fn an_ordinary_page_with_a_target_in_its_input_names_the_law_in_the_footer() {
+        let target = json!({"src": "target:sdg_07_40-EU27_2020-2030", "main": "sdg_07_40", "table": "targets_ren",
+            "dims": {"geo": "EU27_2020"}, "slice": {"unit": "PC"}, "time": "2030", "value": "42.5",
+            "source_line": "欧盟法规第三条", "source_ref": "2023/2413"});
+        let main = || group_rows(&["DE", "FR", "IT", "EU27_2020"], &["2023", "2024"]);
+        for (name, chart) in [("column", "horizontal_bar"), ("change", "horizontal_bar")] {
+            REGISTERED_TARGETS.with(|t| *t.borrow_mut() = vec![target.clone()]);
+            let (fill, _) =
+                group_request_by("各国可再生能源占比", main(), json!([]), (name, chart));
+            let fill = fill.unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            let spec = &fill["knobs"]["spec"];
+            let lines = spec["source"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{name}: the footer is one line: {}", spec["source"]));
+            assert_eq!(
+                lines.last().unwrap(),
+                "欧盟法规第三条",
+                "{name}: the law's line is last"
+            );
+            assert_eq!(
+                spec["tables"]["targets_ren"],
+                json!({"id": "2023/2413"}),
+                "{name}"
+            );
+            // a page whose input holds the whole and the target draws: no note reads them
+            let (html, ..) =
+                group_published_by(fill.clone(), name, "whole and target in the input");
+            assert!(html.contains(r#"data-layer="leader_notes""#), "{name}");
+            // no target registered: the table's own line, no law line, no clause table
+            REGISTERED_TARGETS.with(|t| t.borrow_mut().clear());
+            let (fill, _) =
+                group_request_by("各国可再生能源占比", main(), json!([]), (name, chart));
+            let fill = fill.unwrap_or_else(|e| panic!("{name} without: {e:?}"));
+            assert!(
+                fill["knobs"]["spec"]["source"].is_string(),
+                "{name}: one line without a target"
+            );
+            assert!(
+                fill["knobs"]["spec"]["tables"].get("targets_ren").is_none(),
+                "{name}"
+            );
+        }
+        // a target row with no source line or clause stops the page, never prints a target with no source
+        let mut bare = target.clone();
+        bare.as_object_mut().unwrap().remove("source_line");
+        REGISTERED_TARGETS.with(|t| *t.borrow_mut() = vec![bare]);
+        let (fill, _) = group_request_by(
+            "各国可再生能源占比",
+            main(),
+            json!([]),
+            ("column", "horizontal_bar"),
+        );
+        let err = fill.unwrap_err();
+        assert!(err.1.contains("names no source line and clause"), "{err:?}");
+        REGISTERED_TARGETS.with(|t| t.borrow_mut().clear());
     }
 }

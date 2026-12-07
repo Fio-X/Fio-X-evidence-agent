@@ -241,32 +241,10 @@ pub enum Ask {
     /// (change_word); empty on any other page.
     /// `scoped`: the fields of a page whose chart shows only the places the program kept (next_page Drafts::has_scope): a
     /// wording there that differs from its draft and ranks (ranking_word) is refused; empty on any other page.
-    /// `titles`: the page title's field (next_page Drafts::titles): a wording there that asks (question_word) is refused,
-    /// a title being a label or a conclusion (TITLE_RULE); empty when the ask holds no title.
-    Text {
-        fields: BTreeMap<String, String>,
-        slots: Vec<String>,
-        numbers: Vec<String>,
-        periods: Vec<String>,
-        changes: Vec<String>,
-        levels: Vec<String>,
-        scoped: Vec<String>,
-        titles: Vec<String>,
-        /// The page's scope phrase as its drafts hold it (next_page Drafts::scope_mark: the compared set's words from the
-        /// registry, its count a fact placeholder): on a `scoped` field whose draft holds it, a reword that drops it is
-        /// refused. Empty on a page with no set.
-        mark: String,
-        /// The number of distinct places the page draws (next_page Drafts::places_drawn): a count of places of that number
-        /// (四国, 两个国家) is no typed number (place_count_free); None, none is.
-        places: Option<usize>,
-        /// The names of the places and parts the page prints (next_page Drafts::members, the fill's labels), each printed
-        /// through its name placeholder: a reworded field that types one the question does not write (`unasked`) and its
-        /// draft does not type is refused (MEMBER_RULE); a reworded title that types any of them with a finding_words() word
-        /// its draft does not hold is refused (TITLE_FINDING_RULE). Empty when the run does not know them.
-        members: Vec<String>,
-        /// The `members` the question does not write.
-        unasked: Vec<String>,
-    },
+    /// `titles`: the page title's field (next_page Drafts::titles): a title is a label, a conclusion or a question
+    /// (TITLE_RULE, user 12-03 22:40); a wording there that asks (question_word) is refused unless the lead states the
+    /// finding (lead_gap); empty when the ask holds no title. `leads`: the lead's field (the dek, next_page Drafts::leads).
+    Text(Box<TextAsk>),
     /// The image review of the published page's screenshot: each of VISION_QUESTIONS answered yes or no, with a one-line
     /// reason for a no. Advice only: the answer is recorded, it never stops a run and never verifies a page.
     Vision,
@@ -277,16 +255,48 @@ pub enum Ask {
     Split { ask: crate::answer_plan::SplitAsk },
 }
 
+/// The text step's request (Ask::Text), boxed so that Ask stays small.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextAsk {
+    pub fields: BTreeMap<String, String>,
+    pub slots: Vec<String>,
+    pub numbers: Vec<String>,
+    pub periods: Vec<String>,
+    pub changes: Vec<String>,
+    pub levels: Vec<String>,
+    pub scoped: Vec<String>,
+    pub titles: Vec<String>,
+    /// The lead's field (the dek, which a question title leaves the finding to: lead_gap); empty when the ask holds none.
+    pub leads: Vec<String>,
+    /// The page's scope phrase as its drafts hold it (next_page Drafts::scope_mark: the compared set's words from the
+    /// registry, its count a fact placeholder): on a `scoped` field whose draft holds it, a reword that drops it is
+    /// refused. Empty on a page with no set.
+    pub mark: String,
+    /// The number of distinct places the page draws (next_page Drafts::places_drawn): a count of places of that number
+    /// ("four countries", "two countries") is no typed number (place_count_free); None, none is.
+    pub places: Option<usize>,
+    /// The names of the places and parts the page prints (next_page Drafts::members, the fill's labels), each printed
+    /// through its name placeholder: a reworded field that types one the question does not write (`unasked`) and its
+    /// draft does not type is refused (MEMBER_RULE); a reworded title that types any of them with a finding_words() word
+    /// its draft does not hold is refused (TITLE_FINDING_RULE). Empty when the run does not know them.
+    pub members: Vec<String>,
+    /// The `members` the question does not write.
+    pub unasked: Vec<String>,
+    /// The question's own terms with a numeral that name no number (Drafts::terms): the fields and the names may keep
+    /// them as written, and the ask says so (terms_rule); the checks are as for any other wording.
+    pub terms: Vec<String>,
+}
+
 /// The image review's yes/no questions, id -> the definition shown to the model, in the order asked and recorded. Whether
 /// the illustration fits the topic is left to a later step.
 pub const VISION_QUESTIONS: [(&str, &str); 6] = [
     (
         "headline_finding",
-        "the headline states one finding (a claim about the data), not just a topic",
+        "the lead states one finding (a claim about the data), not just a topic: the headline, or the sentence under it when the headline is a question or a label",
     ),
     (
         "single_focus",
-        "the page has one visual focal point and uses one accent colour for it",
+        "each colour means one thing; the one accent colour is the title's subject",
     ),
     (
         "notes_answer_so_what",
@@ -820,7 +830,7 @@ impl Ask {
             Ask::Search => "search",
             Ask::Table { .. } => "table",
             Ask::Claims { .. } => "claims",
-            Ask::Text { .. } => "text",
+            Ask::Text(_) => "text",
             Ask::Vision => "vision",
             Ask::Split { .. } => "split",
         }
@@ -874,27 +884,30 @@ impl Ask {
                 }
                 json!({"type": "object", "additionalProperties": false, "required": required, "properties": properties})
             }
-            Ask::Text {
-                fields,
-                slots,
-                numbers,
-                periods,
-                changes,
-                levels,
-                scoped,
-                titles,
-                members,
-                unasked,
-                ..
-            } => {
+            Ask::Text(text_ask) => {
+                let TextAsk {
+                    fields,
+                    slots,
+                    numbers,
+                    periods,
+                    changes,
+                    levels,
+                    scoped,
+                    titles,
+                    leads,
+                    members,
+                    unasked,
+                    terms,
+                    ..
+                } = &**text_ask;
                 json!({"type": "object", "additionalProperties": false, "required": ["step", "text", "names"],
                 "properties": {"step": step,
                     "text": {"type": "object", "additionalProperties": false,
                         "properties": fields.keys().map(|k| (k.clone(), json!({"type": "string"}))).collect::<Map<_, _>>(),
-                        "description": format!("field number -> revised wording; leave a field out to keep the draft; keep every {{placeholder}}; {}; {NUMBER_WORD_RULE}{}{}{}{}{}{}", typed_rule(numbers), period_rule(periods), change_rule(changes), level_rule(levels), scope_rule(scoped), title_rule(titles), member_rule(unasked, titles, members))},
+                        "description": format!("field number -> revised wording; leave a field out to keep the draft; keep every {{placeholder}}; {}; {NUMBER_WORD_RULE}{}{}{}{}{}{}{}", typed_rule(numbers), period_rule(periods), change_rule(changes), level_rule(levels), scope_rule(scoped), title_rule(titles, leads), member_rule(unasked, titles, members), terms_rule(terms))},
                     "names": {"type": "object", "additionalProperties": false, "required": slots,
                         "properties": slots.iter().map(|k| (k.clone(), json!({"type": "string"}))).collect::<Map<_, _>>(),
-                        "description": format!("untranslated slot number -> Chinese name, at most {NAME_MAX_CHARS} characters, no number; {NUMBER_WORD_RULE}")}}})
+                        "description": format!("untranslated slot number -> Chinese name, at most {NAME_MAX_CHARS} characters, no number; {NUMBER_WORD_RULE}{}", terms_rule(terms))}}})
             }
             Ask::Vision => {
                 json!({"type": "object", "additionalProperties": false, "required": ["step", "answers"],
@@ -939,8 +952,8 @@ impl Ask {
                 }
                 example
             }
-            Ask::Text { slots, .. } => json!({"step": "text", "text": {},
-                "names": slots.iter().map(|k| (k.clone(), json!("<中文名>"))).collect::<Map<_, _>>()}),
+            Ask::Text(text_ask) => json!({"step": "text", "text": {},
+                "names": text_ask.slots.iter().map(|k| (k.clone(), json!("<中文名>"))).collect::<Map<_, _>>()}),
             Ask::Vision => {
                 let mut answers: Map<String, Value> = VISION_QUESTIONS
                     .iter()
@@ -984,20 +997,22 @@ impl Ask {
                 }
                 allowed
             }
-            Ask::Text {
-                fields,
-                slots,
-                numbers,
-                periods,
-                changes,
-                levels,
-                scoped,
-                titles,
-                places,
-                members,
-                unasked,
-                ..
-            } => {
+            Ask::Text(text_ask) => {
+                let TextAsk {
+                    fields,
+                    slots,
+                    numbers,
+                    periods,
+                    changes,
+                    levels,
+                    scoped,
+                    titles,
+                    leads,
+                    places,
+                    members,
+                    unasked,
+                    ..
+                } = &**text_ask;
                 let mut allowed = json!({"step": "text",
                 "text": fields.iter().map(|(k, draft)| (k.clone(), json!(draft))).collect::<Map<_, _>>(), "names": slots,
                 "name_max_chars": NAME_MAX_CHARS, "numbers": numbers});
@@ -1016,7 +1031,9 @@ impl Ask {
                         json!({"fields": scoped, "words": crate::next_page::SUPERLATIVES});
                 }
                 if !titles.is_empty() {
-                    allowed["titles"] = json!({"fields": titles, "words": QUESTION_WORDS});
+                    // a question passes over a lead that states the finding (lead_gap): the lead's field and its words
+                    allowed["titles"] = json!({"fields": titles, "words": QUESTION_WORDS,
+                        "lead": leads, "compare": lead_compare()});
                 }
                 if !unasked.is_empty() {
                     allowed["members"] = json!({"unasked": unasked, "rule": MEMBER_RULE});
@@ -1051,7 +1068,7 @@ impl Ask {
     /// the check runs on the decoded answer as on any other.
     pub fn decode(&self, args: &Value) -> (Value, Vec<String>) {
         let objects: &[&str] = match self {
-            Ask::Text { .. } => &["text", "names"],
+            Ask::Text(_) => &["text", "names"],
             Ask::Table { items, .. } if !items.is_empty() => &["params"],
             Ask::Vision => &["answers"],
             _ => &[],
@@ -1086,7 +1103,7 @@ impl Ask {
             Ask::Table { .. } => &["pick"],
             Ask::Claims { relations, .. } if *relations > 1 => &["pick", "relation"],
             Ask::Claims { .. } => &["pick"],
-            Ask::Text { .. } => &["text", "names"],
+            Ask::Text(_) => &["text", "names"],
             Ask::Vision => &["answers"],
             Ask::Split { .. } => &[SPLIT_KEY, QUANTITIES_KEY],
         };
@@ -1153,13 +1170,13 @@ impl Ask {
                         relation: relation_of(map),
                     });
                 }
-                // A refused params is answered with the items of the picked tables only.
+                // A refused params is answered with the items of the picked tables only; the example is the answer's own.
                 let refuse = |problem: String| Refused {
                     problem,
                     allowed: table_answer(&picks, items, |count| {
                         json!((1..=count).collect::<Vec<_>>())
                     }),
-                    example: table_answer(&picks, items, |_| json!(1)),
+                    example: table_example(&picks, items, splits, map["params"].as_object()),
                 };
                 let wanted = picked_items(&picks, items);
                 let Value::Object(given) = &map["params"] else {
@@ -1318,20 +1335,23 @@ impl Ask {
                 };
                 Ok(Choice::Claims { picks, relation })
             }
-            Ask::Text {
-                fields,
-                slots,
-                numbers,
-                periods,
-                changes,
-                levels,
-                scoped,
-                titles,
-                mark,
-                places,
-                members,
-                unasked,
-            } => {
+            Ask::Text(text_ask) => {
+                let TextAsk {
+                    fields,
+                    slots,
+                    numbers,
+                    periods,
+                    changes,
+                    levels,
+                    scoped,
+                    titles,
+                    leads,
+                    mark,
+                    places,
+                    members,
+                    unasked,
+                    ..
+                } = &**text_ask;
                 let text = strings(&map["text"])
                     .ok_or_else(|| self.refuse("text must map field numbers to wording"))?;
                 for (id, revised) in &text {
@@ -1354,6 +1374,13 @@ impl Ask {
                     }
                     if let Err(why) = same_placeholders(draft, revised) {
                         return Err(self.refuse(format!("field '{id}': {why}")));
+                    }
+                    // The same placeholders in another order can turn a comparison ("B higher than A" for "A higher than B"): a pair the draft
+                    // compares keeps its order.
+                    if let Some((first, second)) = order_turned(revised, draft) {
+                        return Err(self.refuse(format!(
+                            "field '{id}': {{{second}}} now stands before {{{first}}}; {ORDER_RULE}, e.g. '{draft}'"
+                        )));
                     }
                     // A count of the places the page draws (四国 on a page of four) is the data's own count (user 11-07).
                     let counted = place_count_free(revised, *places);
@@ -1397,6 +1424,19 @@ impl Ask {
                             level_rule(levels)
                         )));
                     }
+                    // A number prints its size; the draft's word says which way it went, read from its fact's sign. A
+                    // rewording that says the other way next to a placeholder turns the number (rose 75% for a fall of 75%).
+                    if let Some((word, own)) = direction_against(revised, draft) {
+                        let way = direction_families()
+                            .into_iter()
+                            .flat_map(|(up, down)| [up, down])
+                            .find(|words| words.contains(&own))
+                            .unwrap_or_default();
+                        return Err(self.refuse(format!(
+                            "field '{id}': '{word}' says the other way than the draft's '{own}'; {DIRECTION_RULE} (this field's words: {}), e.g. '{draft}'",
+                            way.join(", ")
+                        )));
+                    }
                     // On a scoped page a ranking word holds only among the kept places: refused here, so the model words
                     // it again, rather than put back after acceptance (next_page Drafts::scoped).
                     // the set phrase is the registry's words, which may rank the set itself (人口最多的): read without it
@@ -1413,13 +1453,26 @@ impl Ask {
                             scope_rule(scoped)
                         )));
                     }
-                    // A title is a label or a conclusion: a question there is refused with the field's own draft, a title
-                    // of this page's kind that passes every check above.
+                    // A title is a label, a conclusion or a question (user 12-03 22:40). A question states no finding, so it
+                    // passes only over a lead that states one (lead_gap: a number from the data and a comparison word in its
+                    // first sentence), the lead as this answer words it, else its draft; otherwise it is refused with the
+                    // lead's gap and the field's own draft, a title of this page's kind that passes every check above.
+                    let lead_said = || match leads
+                        .first()
+                        .and_then(|n| text.get(n).or(fields.get(n)).map(|w| (n, w)))
+                    {
+                        Some((n, lead)) => {
+                            lead_gap(lead, mark).map(|why| format!("its lead (field {n}) {why}"))
+                        }
+                        None => Some("the ask holds no lead to state the finding".to_string()),
+                    };
                     if let Some(word) = question_word(revised).filter(|_| titles.contains(id)) {
-                        return Err(self.refuse(format!(
-                            "field '{id}': '{word}' makes it a question{}, e.g. '{draft}'",
-                            title_rule(titles)
-                        )));
+                        if let Some(gap) = lead_said() {
+                            return Err(self.refuse(format!(
+                                "field '{id}': '{word}' makes it a question; {gap}{}, e.g. '{draft}'",
+                                title_rule(titles, leads)
+                            )));
+                        }
                     }
                     // A place or part the page draws is named through its placeholder, which the program fills from the
                     // data: one the question does not write, typed where the draft does not, names what no fact gave.
@@ -1435,6 +1488,17 @@ impl Ask {
                         {
                             return Err(self.refuse(format!(
                                 "field '{id}': '{word}' {TITLE_FINDING_RULE}, e.g. '{draft}'"
+                            )));
+                        }
+                    }
+                    // A colon label (colon_label: two parts joined by a colon, no fact) states no finding either, so it is
+                    // held to the same lead, as the page check (next_ledger check_question_lead) holds a label h1; checked
+                    // last, so a label that says where a drawn place stands is told that first.
+                    if titles.contains(id) && colon_label(revised) {
+                        if let Some(gap) = lead_said() {
+                            return Err(self.refuse(format!(
+                                "field '{id}': '{revised}' is a colon label; {gap}{}, e.g. '{draft}'",
+                                title_rule(titles, leads)
                             )));
                         }
                     }
@@ -1631,6 +1695,55 @@ fn table_answer(
                 .map(|(k, count)| (k.clone(), value(*count)))
                 .collect(),
         );
+    }
+    answer
+}
+
+/// A refused table answer's example (stand-in q2 11-28: an example of every item 1 undid the picked breakdown and was
+/// refused again): the answer's own params over `picks`, each value in range kept, a missing or out-of-range one 1, and
+/// the items its picked splits leave out not there (their dimensions' items; the years item of a split that takes the
+/// ring's years; a years option it does not draw with is its first), so the example passes the same params checks.
+fn table_example(
+    picks: &[usize],
+    items: &[Vec<(String, usize)>],
+    splits: &[Vec<Split>],
+    given: Option<&Map<String, Value>>,
+) -> Value {
+    let mut answer = table_answer(picks, items, |_| json!(1));
+    let Some(params) = answer.get_mut("params").and_then(Value::as_object_mut) else {
+        return answer;
+    };
+    for (key, count) in picked_items(picks, items) {
+        if let Some(n) = given
+            .and_then(|g| g.get(key))
+            .and_then(Value::as_u64)
+            .filter(|n| (1..=*count as u64).contains(n))
+        {
+            params.insert(key.clone(), json!(n));
+        }
+    }
+    for &n in picks {
+        let breakdown = params
+            .get(&format!("t{n}.breakdown"))
+            .and_then(Value::as_u64);
+        let Some(split) = splits
+            .get(n - 1)
+            .into_iter()
+            .flatten()
+            .find(|s| Some(s.option as u64) == breakdown)
+        else {
+            continue;
+        };
+        for item in split.left_items(n, items.get(n - 1).map_or(&[][..], Vec::as_slice)) {
+            params.remove(&item);
+        }
+        let years_key = format!("t{n}.{}", next_params::YEARS_KEY);
+        let years = params.get(&years_key).and_then(Value::as_u64);
+        if split.years.is_empty() {
+            params.remove(&years_key);
+        } else if years.is_some_and(|y| !split.years.contains(&(y as usize))) {
+            params.insert(years_key, json!(split.years[0]));
+        }
     }
     answer
 }
@@ -2235,10 +2348,14 @@ pub const SCOPE_RULE: &str = "this page's chart shows only the places the progra
      and keeps that set phrase word for word where its draft says it";
 
 /// The rule of the title field (Ask::Text titles), said to the model in the ask and in a refusal, with a label and a
-/// conclusion that pass (neither ranks, asks a level nor types a number); the words are QUESTION_WORDS.
-pub const TITLE_RULE: &str = "the title is a label (what the page is about, e.g. '各地的高低分布') or a conclusion (what \
-     the chart shows, e.g. '少数地区明显偏高'), never a question: no ？ or ?, and none of 为什么, 什么, 为何, 怎么, 怎样, 如何, 多少, \
-     多大, 谁, 哪, 吗, 几";
+/// conclusion that pass (neither ranks, asks a level nor types a number); the words that make a question are QUESTION_WORDS.
+/// A question passes only over a lead that states the finding (lead_gap), as the story page's lead test (story.py) holds
+/// an h1 that prints no number from the ledger to (user 12-03 22:40); the numbers stay the data's, through placeholders.
+pub const TITLE_RULE: &str = "the title is a label (what the page is about, e.g. '各地的高低分布'), a conclusion (what \
+     the chart shows, e.g. '少数地区明显偏高') or a question (with ？ or ?, or one of 为什么, 什么, 为何, 怎么, 怎样, 如何, 多少, \
+     多大, 谁, 哪, 吗, 几); a question states no finding, so it is allowed only when the lead states one: the lead keeps a \
+     {placeholder} the program fills with a number from the data (type none) and a comparison word, both in its first \
+     sentence; a label of two parts joined by a colon (full-width or ASCII) is held to the same lead";
 /// Words that make a wording ask; 几乎 (almost) is none of them. Longest first, so a refusal names the whole word.
 pub const QUESTION_WORDS: [&str; 12] = [
     "为什么",
@@ -2255,12 +2372,86 @@ pub const QUESTION_WORDS: [&str; 12] = [
     "几",
 ];
 
-/// TITLE_RULE with the field it holds for; empty when the ask holds no title.
-fn title_rule(titles: &[String]) -> String {
+/// LEAD_COMPARE_ZH (the knowledge group's word list) split at its punctuation, as story.py splits the word table's (re.split(r"\W+")).
+pub fn lead_compare() -> Vec<&'static str> {
+    crate::next_knowledge::LEAD_COMPARE_ZH
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+/// Why a lead cannot state the finding a question or colon-label title leaves to it (TITLE_RULE, colon_label), None when it
+/// can: its first sentence (up to its first ., else the whole lead, as next_ledger check_question_lead reads the page's
+/// dek) prints a number from the data (prints_fact) and holds a lead_compare() word outside the compounds that compare
+/// nothing (compare_read: "share", "latest"). A fact or a comparison only in a later sentence is none. The scope phrase (`mark`:
+/// the set's words, its count a placeholder) counts as neither: its "most" character ranks the set, not the finding.
+pub fn lead_gap(lead: &str, mark: &str) -> Option<&'static str> {
+    let own = if mark.is_empty() {
+        lead.to_string()
+    } else {
+        lead.replace(mark, "")
+    };
+    let first = own
+        .find('\u{3002}')
+        .map_or(own.as_str(), |i| &own[..i + '\u{3002}'.len_utf8()]);
+    if !prints_fact(first) {
+        Some("prints no number from the data (no fact placeholder in its first sentence)")
+    } else if first_of(&compare_read(first), &lead_compare()).is_none() {
+        Some("holds no comparison word")
+    } else {
+        None
+    }
+}
+
+/// Whether a wording prints a number from the data: a placeholder the program fills with a fact (a fact's own key,
+/// `{lead}`, or a row's value, `{max.v}`; not a name, `{name.SE}` or `{max.v.geo}`, nor a time, `{lead1.t}` or
+/// `{first.year}`), as next_ledger check_question_lead reads a fact on the page (a `fact:` data-src, not its `.t`).
+fn prints_fact(text: &str) -> bool {
+    placeholders(text).is_ok_and(|held| {
+        held.iter().any(|p| {
+            let path = p.split('|').next().unwrap_or(p);
+            !path.contains('.') || path.ends_with(".v")
+        })
+    })
+}
+
+/// The marks that make a title a label of two parts (a full-width colon or an ASCII one: the run's block label, name
+/// KICKER_JOIN frame, and findings.py's "{measure}:{scope}"). Vocabulary: next_ledger check_question_lead reads a page's h1
+/// by the same marks, so the text step and the page check call the same titles labels.
+pub const LABEL_COLONS: [char; 2] = ['\u{ff1a}', ':'];
+
+/// Whether a title is a colon label (TITLE_RULE's label in the two-part form): it holds a LABEL_COLONS mark and prints no
+/// number from the data (prints_fact), as next_ledger check_question_lead calls an h1 a label. A label states no finding,
+/// so, as a question, it passes only over a lead that states one (lead_gap). A label with no colon (a bare frame such as
+/// "the changes of all sides") is not held here, as the page check does not hold it either.
+pub fn colon_label(text: &str) -> bool {
+    text.contains(LABEL_COLONS) && !prints_fact(text)
+}
+
+/// A text with each word of next_knowledge COMPARE_FREE_ZH read as a space, as direction_read reads DIRECTION_FREE_ZH: a
+/// compound that holds a lead_compare() character and compares nothing (a share's name, "share"; a time, "latest") is no comparison
+/// word, and no new word forms across the gap it leaves ("share-than"…"high" character keeps its "than" character).
+fn compare_read(text: &str) -> String {
+    split_words(crate::next_knowledge::COMPARE_FREE_ZH)
+        .into_iter()
+        .fold(text.to_string(), |t, free| t.replace(free, " "))
+}
+
+/// TITLE_RULE with the field it holds for, the lead's field and the comparison words; empty when the ask holds no title.
+fn title_rule(titles: &[String], leads: &[String]) -> String {
     if titles.is_empty() {
         String::new()
     } else {
-        format!("; {TITLE_RULE} (field {})", titles.join(", "))
+        let lead = if leads.is_empty() {
+            "none, so no question".to_string()
+        } else {
+            leads.join(", ")
+        };
+        format!(
+            "; {TITLE_RULE} (field {}; the lead: field {lead}; comparison words: {})",
+            titles.join(", "),
+            lead_compare().join(", ")
+        )
     }
 }
 
@@ -2356,6 +2547,41 @@ pub fn finding_word(revised: &str, draft: &str) -> Option<&'static str> {
 }
 
 /// MEMBER_RULE with the names it holds for, and TITLE_FINDING_RULE with the title field; empty when the ask knows no names.
+/// The question's own terms that hold a numeral and name no number (Ask::Text terms), said so the model keeps them rather than
+/// drop them for the number rules (dev n15 "under five", e11 PM2.5, n10 "per hundred people": the names lost the term the question asked);
+/// empty when the question writes none.
+fn terms_rule(terms: &[String]) -> String {
+    if terms.is_empty() {
+        return String::new();
+    }
+    format!(
+        "; the question's own terms {} name no number: keep them as written where they belong",
+        terms.join(", ")
+    )
+}
+
+/// The runs of `text` that number_free_text blanks (an age band, a rate's base, a coded name such as PM2.5), each once, in
+/// the order the text writes them: the terms with a numeral that name no number.
+pub fn number_free_terms(text: &str) -> Vec<String> {
+    let blank: Vec<char> = number_free_text(text).chars().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut run = String::new();
+    for (c, b) in text.chars().zip(blank) {
+        if b == ' ' && c != ' ' {
+            run.push(c);
+        } else if !run.is_empty() {
+            let t = std::mem::take(&mut run);
+            if !out.contains(&t) {
+                out.push(t);
+            }
+        }
+    }
+    if !run.is_empty() && !out.contains(&run) {
+        out.push(run);
+    }
+    out
+}
+
 fn member_rule(unasked: &[String], titles: &[String], members: &[String]) -> String {
     let mut rule = String::new();
     if !unasked.is_empty() {
@@ -2389,6 +2615,186 @@ pub fn change_word(text: &str) -> Option<&'static str> {
         .iter()
         .fold(text.to_string(), |t, term| t.replace(term.as_str(), ""));
     CHANGE_WORDS.iter().copied().find(|w| read.contains(*w))
+}
+
+/// Why a reworded field may not turn its number's way (Ask::Text, direction_against): said after the words in a refusal.
+pub const DIRECTION_RULE: &str = "the draft says which way its number went, a way the program read from the data's sign, and \
+     the number prints its size only: a clause of the reworded field that holds a {placeholder} keeps that way and says no \
+     word of the other";
+
+/// A knowledge group word list (next_knowledge DIRECTION_RISE_ZH, DIRECTION_FALL_ZH) split at its punctuation, as lead_compare
+/// splits LEAD_COMPARE_ZH.
+fn split_words(list: &'static str) -> Vec<&'static str> {
+    list.split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+/// The rise words and the fall words (next_knowledge DIRECTION_RISE_ZH, DIRECTION_FALL_ZH).
+pub fn direction_words() -> (Vec<&'static str>, Vec<&'static str>) {
+    (
+        split_words(crate::next_knowledge::DIRECTION_RISE_ZH),
+        split_words(crate::next_knowledge::DIRECTION_FALL_ZH),
+    )
+}
+
+/// The pairs of word lists a reworded field may not turn, each read as the rise and fall words are (direction_against): the
+/// rise and the fall words (direction_words), the top and the bottom end of a set, and the two units of a comparison
+/// (next_knowledge DIRECTION_TOP_ZH, DIRECTION_BOTTOM_ZH, DIRECTION_TIMES_ZH, DIRECTION_POINTS_ZH).
+pub fn direction_families() -> [(Vec<&'static str>, Vec<&'static str>); 3] {
+    use crate::next_knowledge::{
+        DIRECTION_BOTTOM_ZH, DIRECTION_POINTS_ZH, DIRECTION_TIMES_ZH, DIRECTION_TOP_ZH,
+    };
+    [
+        direction_words(),
+        (
+            split_words(DIRECTION_TOP_ZH),
+            split_words(DIRECTION_BOTTOM_ZH),
+        ),
+        (
+            split_words(DIRECTION_TIMES_ZH),
+            split_words(DIRECTION_POINTS_ZH),
+        ),
+    ]
+}
+
+/// A text's own words (own_words) with each word of next_knowledge DIRECTION_FREE_ZH read as a space: a compound that holds a
+/// direction word's character and says no direction (a weather measure, a measure's name) is no direction word, and no new
+/// word forms across the gap it leaves.
+fn direction_read(text: &str) -> String {
+    split_words(crate::next_knowledge::DIRECTION_FREE_ZH)
+        .into_iter()
+        .fold(own_words(text), |t, free| t.replace(free, " "))
+}
+
+/// The marks a clause ends at: the full-width and ASCII comma, full stop (full-width only), semicolon, colon, exclamation
+/// and question marks.
+const CLAUSE_MARKS: [char; 11] = [
+    '\u{ff0c}', ',', '\u{3002}', '\u{ff1b}', ';', '\u{ff1a}', ':', '\u{ff01}', '!', '\u{ff1f}', '?',
+];
+
+/// The clauses of a text, cut at the CLAUSE_MARKS outside its placeholders.
+fn clauses(text: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut depth = 0usize;
+    for c in text.chars() {
+        match c {
+            '{' => depth += 1,
+            '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 && CLAUSE_MARKS.contains(&c) {
+            out.push(String::new());
+        } else if let Some(last) = out.last_mut() {
+            last.push(c);
+        }
+    }
+    out
+}
+
+/// A reworded field that turns the way its draft says its number went: Some((the reworded word, the draft's word)). The way
+/// is the draft's, not the value's sign: the program picks it by the finding case the fact's sign holds (DEK_FINDINGS, HERO_LABELS)
+/// and the fact is then the size (a fall's {lead} is the earlier value minus the later, above 0; the lowest place's gap is the
+/// next value minus its own), so the draft's word is the sign read the right way round. Only a draft that holds a placeholder
+/// and, in its own words (own_words), words of one way (direction_words) has a way; then each clause of the rewording that
+/// holds a placeholder and a word of the other way, with none of the draft's way, turns it. A clause with no placeholder, or
+/// a rewording of a draft with no way or both, is left alone. The same holds for each other pair of direction_families (the
+/// top and the bottom end, "times" word and "percentage points"), each pair read on its own, the first turned one returned. Both texts are read
+/// without the words that hold a direction word's character and say none (direction_read: "precipitation", "value added").
+pub fn direction_against(revised: &str, draft: &str) -> Option<(&'static str, &'static str)> {
+    if !draft.contains('{') {
+        return None;
+    }
+    let drafted = direction_read(draft);
+    let said: Vec<String> = clauses(revised)
+        .iter()
+        .filter(|clause| clause.contains('{'))
+        .map(|clause| direction_read(clause))
+        .collect();
+    direction_families().iter().find_map(|(up, down)| {
+        let (own, mine, other) = match (first_of(&drafted, up), first_of(&drafted, down)) {
+            (Some(w), None) => (w, up.as_slice(), down.as_slice()),
+            (None, Some(w)) => (w, down.as_slice(), up.as_slice()),
+            _ => return None,
+        };
+        said.iter()
+            .filter(|words| first_of(words, mine).is_none())
+            .find_map(|words| first_of(words, other))
+            .map(|word| (word, own))
+    })
+}
+
+/// Why a reworded field may not turn the order of two placeholders its draft compares (Ask::Text, order_turned): said after
+/// the two in a refusal.
+pub const ORDER_RULE: &str = "the draft compares these two in this order (a comparison word between them, or two names in a \
+     clause that compares), and the comparison reads one way only: keep the drafted order, so the larger stays the one the \
+     draft says is larger";
+
+/// The {placeholders} of a text in order, each with the byte span of its braces (the text's placeholders() must read).
+fn placeholder_spans(text: &str) -> Vec<(String, usize, usize)> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(open) = text[from..].find('{').map(|i| from + i) {
+        let Some(close) = text[open..].find('}').map(|i| open + i) else {
+            break;
+        };
+        out.push((text[open + 1..close].to_string(), open, close + 1));
+        from = close + 1;
+    }
+    out
+}
+
+/// A reworded field that turns the order of two placeholders its draft compares: Some((the first, the second)) as the draft
+/// has them. In each clause of the draft (clauses), two placeholders are compared when a lead_compare() word ("than" character, "higher than", "times" word, "lead"
+/// ...) stands in the draft's own words between them, or when both are names ({name.<code>}) and the clause holds such a word
+/// ("A is B's"N"times" word, where the word stands after both). The rewording then has the second's first place before the first's:
+/// "B higher than A" for the draft's "A higher than B", a number the data gives one way read the other. Placeholders with no comparison between
+/// them (a year moved within the clause) are left alone; a rewording that turns the places and the comparison word at once
+/// ("B lower than A" for "A higher than B", mirrored) is let through; the places turned with the same word are refused.
+pub fn order_turned(revised: &str, draft: &str) -> Option<(String, String)> {
+    let compare = lead_compare();
+    let first_at = |key: &str| revised.find(&format!("{{{key}}}"));
+    for clause in clauses(draft) {
+        let spans = placeholder_spans(&clause);
+        let compares = first_of(&own_words(&clause), &compare).is_some();
+        for (i, (a, _, a_end)) in spans.iter().enumerate() {
+            for (b, b_start, _) in &spans[i + 1..] {
+                if a == b {
+                    continue;
+                }
+                let between = first_of(&own_words(&clause[*a_end..*b_start]), &compare).is_some();
+                let names = a.starts_with("name.") && b.starts_with("name.");
+                if !(between || (names && compares)) {
+                    continue;
+                }
+                if let (Some(at_a), Some(at_b)) = (first_at(a.as_str()), first_at(b.as_str())) {
+                    if at_b < at_a && !mirrored(&clause, revised) {
+                        return Some((a.clone(), b.clone()));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// A rewording that turns the compared seats and one comparison word of next_knowledge DIRECTION_MIRROR_A_ZH / _B_ZH at once
+/// ("B lower than A" for "A higher than B"): the draft's clause holds one side of a pair and not the other, and the rewording holds the other
+/// side and not the first. The same words with the places swapped say the opposite, and are refused.
+fn mirrored(clause: &str, revised: &str) -> bool {
+    let (draft, rewording) = (own_words(clause), own_words(revised));
+    let a = split_words(crate::next_knowledge::DIRECTION_MIRROR_A_ZH);
+    let b = split_words(crate::next_knowledge::DIRECTION_MIRROR_B_ZH);
+    a.iter().zip(b).any(|(x, y)| {
+        let has = |t: &str, w: &str| t.contains(w);
+        (has(&draft, x) && !has(&draft, y) && has(&rewording, y) && !has(&rewording, x))
+            || (has(&draft, y) && !has(&draft, x) && has(&rewording, x) && !has(&rewording, y))
+    })
+}
+
+/// The first of `words` a text holds.
+fn first_of(text: &str, words: &[&'static str]) -> Option<&'static str> {
+    words.iter().copied().find(|w| text.contains(*w))
 }
 
 /// The terms of next_knowledge::LEVEL_TERMS_ZH, read once; a file that does not parse gives none, so every change word
@@ -2681,6 +3087,9 @@ pub struct Recorder<'a> {
     step_from: usize,
     serial: u64,
     turns: usize,
+    /// Per domain (the findings child's request `domain`), the skeleton the run's last page of it was built as, as the findings
+    /// child declared it (next_run story_findings): plain data handed back to the child as a later page's `last_skeleton`.
+    skeletons: BTreeMap<String, String>,
 }
 
 impl<'a> Recorder<'a> {
@@ -2701,7 +3110,19 @@ impl<'a> Recorder<'a> {
             step_from: 0,
             serial: 0,
             turns: 0,
+            skeletons: BTreeMap::new(),
         }
+    }
+
+    /// The skeleton the run's last page of `domain` was built as (keep_skeleton); none before such a page.
+    pub fn last_skeleton(&self, domain: &str) -> Option<&str> {
+        self.skeletons.get(domain).map(String::as_str)
+    }
+
+    /// Keeps the skeleton a page of `domain` was built as, the findings child's own word for it, over the one kept before.
+    pub fn keep_skeleton(&mut self, domain: &str, skeleton: &str) {
+        self.skeletons
+            .insert(domain.to_string(), skeleton.to_string());
     }
 
     /// After a step that may not stop the run was refused in every round: later program calls hang under the last accepted
@@ -3198,6 +3619,40 @@ pub trait Catalogue: Sync {
     fn asks_total(&self, _question_zh: &str) -> bool {
         false
     }
+    /// The first n at one end the Chinese question asks for, with whether it is the low end (the knowledge group's reading of
+    /// its words, through its door); None when this catalogue reads none.
+    fn asks_top(&self, _question_zh: &str) -> Option<(usize, bool)> {
+        None
+    }
+    /// The second place the Chinese question compares its end with, the top's (false) or the bottom's (true) (the
+    /// knowledge group's reading of its words, through its door); None when this catalogue reads none.
+    fn asks_second(&self, _question_zh: &str) -> Option<bool> {
+        None
+    }
+    /// Whether the Chinese question asks how its places fell (the knowledge group's reading of its words, through its
+    /// door); false when this catalogue reads none.
+    fn asks_fall(&self, _question_zh: &str) -> bool {
+        false
+    }
+    /// The level threshold the Chinese question holds its members against (the knowledge group's reading of its words,
+    /// through its door: answer_plan::level_line); None when this catalogue reads none.
+    fn level_line(&self, _question_zh: &str) -> Option<crate::answer_plan::LevelLine> {
+        None
+    }
+    /// Whether the Chinese question asks where one place stands in its ranking (the knowledge group's reading of its
+    /// words, through its door); false when this catalogue reads none.
+    fn asks_position(&self, _question_zh: &str) -> bool {
+        false
+    }
+    /// The direction, the period and the scope groups the Chinese question asks (the knowledge group's reading of its words,
+    /// through its door: answer_plan::asked_ways), plain data a story page reads; none when this catalogue reads none.
+    fn asked_ways(&self, _question_zh: &str) -> crate::answer_plan::AskedWays {
+        crate::answer_plan::AskedWays {
+            direction: None,
+            period: None,
+            groups: Vec::new(),
+        }
+    }
     /// The whole class of question the knowledge group refuses from its words before any search (scope-refusal-zh.json, user
     /// 11-08 item 1); None when no class takes it.
     fn scope_refused(
@@ -3274,6 +3729,24 @@ pub trait Catalogue: Sync {
         _rows: &BTreeMap<String, Vec<next_knowledge::CompanionRow>>,
     ) -> (
         Vec<next_knowledge::Companion>,
+        Vec<(String, next_knowledge::DropWhy)>,
+    ) {
+        (Vec::new(), Vec::new())
+    }
+    /// The links of the main's event chain a story page fetches (the knowledge group's chain_links); none when this
+    /// catalogue reads no chain.
+    fn chain_links(&self, _main: &str) -> Vec<next_knowledge::ChainLink> {
+        Vec::new()
+    }
+    /// The chain links kept from the fetched rows of the main and of each fetched link, the page holding `on_page`, and
+    /// each link not kept with why (the knowledge group's chain_companions).
+    fn chain_companions(
+        &self,
+        _main: &str,
+        _on_page: &[&str],
+        _rows: &BTreeMap<String, Vec<next_knowledge::CompanionRow>>,
+    ) -> (
+        Vec<next_knowledge::ChainCompanion>,
         Vec<(String, next_knowledge::DropWhy)>,
     ) {
         (Vec::new(), Vec::new())
@@ -3402,6 +3875,16 @@ pub trait Catalogue: Sync {
             next_knowledge::Request::TableZh { id },
         ))
     }
+    /// The short name of the quantity a table holds through the knowledge group's command (MeasureShort); none when no
+    /// measure family lists the table.
+    fn measure_short(&self, id: &str) -> Result<Option<String>, String> {
+        measure_short_reply(knowledge_call(
+            &Mutex::new(Vec::new()),
+            "measure_short",
+            json!({"id": id}),
+            next_knowledge::Request::MeasureShort { id },
+        ))
+    }
     /// The ids of the quantities the Chinese question asks for once `table` is chosen, through the knowledge group's
     /// command (AskedBeside): the table's reviewed name said whole in the question is one quantity.
     fn asked_beside(&self, question: &str, table: &str) -> Result<Vec<String>, String> {
@@ -3417,6 +3900,11 @@ pub trait Catalogue: Sync {
     /// codes either step has nothing for, or a table that is not the pinned one.
     fn place_points(&self, codes: &[String]) -> Result<BTreeMap<String, [f64; 2]>, String> {
         place_points_call(&Mutex::new(Vec::new()), codes)
+    }
+    /// The codes grouped by M49 sub-region (the knowledge group's M49Groups, through its door): {"groups", "moved",
+    /// "missing"}, as data for a page that compares named groups.
+    fn place_groups(&self, codes: &[String]) -> Result<Value, String> {
+        place_groups_call(&Mutex::new(Vec::new()), codes)
     }
     /// The iso3 code of each iso2 code by the knowledge group's name table (Iso3Of, through its door); a code it has none
     /// for is left out.
@@ -3436,10 +3924,22 @@ pub trait Catalogue: Sync {
     fn countries(&self, _codes: &[String]) -> Result<Vec<String>, String> {
         Err("this catalogue opens no reference lists".into())
     }
+    /// Which of these World Bank codes (iso3) name an economy, not an aggregate (the knowledge group's Economies, through its
+    /// door), in the order asked: World or a region a World Bank table's places hold (TableMeta places, so that a question
+    /// may name it) is none. Err when this catalogue opens no World Bank country list.
+    fn economies(&self, _codes: &[String]) -> Result<Vec<String>, String> {
+        Err("this catalogue opens no World Bank country list".into())
+    }
     /// The members of an aggregate geo code (the knowledge group's Members, through its door); Err when the member list has
     /// none, or this catalogue opens no reference lists.
     fn members(&self, _aggregate: &str) -> Result<Vec<String>, String> {
         Err("this catalogue opens no reference lists".into())
+    }
+    /// The target rows the knowledge group's targets registry holds for a main table (each {src "target:<id>", main, table,
+    /// dims, time, value}, read back like any row): what a story page runs against (has_target). None for a catalogue that
+    /// opens no targets registry.
+    fn targets(&self, _main: &str) -> Vec<Value> {
+        Vec::new()
     }
     /// The `GROUP_CALL_EVENT`s of the group calls made since the last take; none for a catalogue that calls no group.
     fn take_calls(&self) -> Vec<Value> {
@@ -3582,6 +4082,19 @@ fn place_points_call(
     place_points_reply(codes, &iso3_of, reply)
 }
 
+/// Catalogue::place_groups through the knowledge group's command, kept in `calls`.
+fn place_groups_call(calls: &Mutex<Vec<Value>>, codes: &[String]) -> Result<Value, String> {
+    match knowledge_call(
+        calls,
+        "m49_groups",
+        json!({"codes": codes}),
+        next_knowledge::Request::M49Groups { codes },
+    )? {
+        next_knowledge::Reply::M49Groups(groups) => Ok(groups),
+        _ => unreachable!("the knowledge group answered m49_groups with another reply"),
+    }
+}
+
 /// The words a refusal of the map points starts with when the table has no point for a code (an aggregate), the only
 /// refusal a recipe on the map reads as not its shape (next_run on_the_map).
 pub const NO_POINT: &str = "the map point table has no point for";
@@ -3626,6 +4139,15 @@ fn place_points_reply(
         Ok(found)
     } else {
         Err(format!("{NO_POINT} {}", none.join(", ")))
+    }
+}
+
+fn measure_short_reply(
+    reply: Result<next_knowledge::Reply, String>,
+) -> Result<Option<String>, String> {
+    match reply? {
+        next_knowledge::Reply::MeasureShort(name) => Ok(name),
+        _ => unreachable!("the knowledge group answered measure_short with another reply"),
     }
 }
 
@@ -3746,6 +4268,7 @@ pub(crate) fn knowledge_call<'a>(
         Ok(Reply::Names(names)) => json!(names),
         Ok(Reply::Members(members)) => json!({"members": members}),
         Ok(Reply::Countries(countries)) => json!({"countries": countries}),
+        Ok(Reply::Targets(rows)) => json!({"targets": rows}),
         Ok(Reply::Table(meta)) => json!(meta.as_ref().map(
             |m| json!({"id": m.id, "worldbank": m.worldbank, "dims": m.dims,
             "end_year": m.end_year, "places": m.places})
@@ -3763,11 +4286,23 @@ pub(crate) fn knowledge_call<'a>(
         Ok(Reply::Shape(shape)) => json!({"shape": format!("{shape:?}")}),
         Ok(Reply::ZhNames { names, missing }) => json!({"names": names, "missing": missing}),
         Ok(Reply::TableZh(name)) => json!({"zh": name}),
+        Ok(Reply::MeasureShort(name)) => json!({"measure_short": name}),
         Ok(Reply::AskedIds(ids)) => json!({"asked": ids}),
         Ok(Reply::Iso3 { iso3, missing }) => json!({"iso3": iso3, "missing": missing}),
+        Ok(Reply::M49Groups(groups)) => groups.clone(),
         Ok(Reply::RankAsked(asked)) => json!({"rank_asked": asked}),
         Ok(Reply::AsksLowest(low)) => json!({"asks_lowest": low}),
         Ok(Reply::AsksTotal(total)) => json!({"asks_total": total}),
+        Ok(Reply::AsksTop(top)) => {
+            json!({"asks_top": top.map(|(n, low)| json!({"n": n, "low": low}))})
+        }
+        Ok(Reply::AsksSecond(second)) => {
+            json!({"asks_second": second.map(|low| json!({"low": low}))})
+        }
+        Ok(Reply::AsksFall(fall)) => json!({"asks_fall": fall}),
+        Ok(Reply::LevelLine(line)) => json!({ "level_line": line }),
+        Ok(Reply::AsksPosition(position)) => json!({"asks_position": position}),
+        Ok(Reply::AskedWays(ways)) => json!({ "asked_ways": ways }),
         Ok(Reply::ScopeRefused(refused)) => json!({"scope_refused": refused}),
         Ok(Reply::SplitAsk(ask)) => json!({"shape_ask": ask}),
         Ok(Reply::AnswerPlan(Ok(plan))) => json!({"plan": plan}),
@@ -3788,6 +4323,11 @@ pub(crate) fn knowledge_call<'a>(
         Ok(Reply::Companions(found, dropped)) => json!({"kept": format!("{found:?}"),
             "dropped": dropped.iter().map(|(t, why)| json!({"table": t, "why": why})).collect::<Vec<_>>()}),
         Ok(Reply::HubOrigin(found)) => json!(format!("{found:?}")),
+        Ok(Reply::ChainLinks(links)) => json!(links.iter().map(|l| &l.table).collect::<Vec<_>>()),
+        Ok(Reply::ChainCompanions(found, dropped)) => {
+            json!({"kept": found.iter().map(|c| &c.id).collect::<Vec<_>>(),
+            "dropped": dropped.iter().map(|(t, why)| json!({"table": t, "why": why})).collect::<Vec<_>>()})
+        }
     };
     let request = json!({"request": kind, "args": args});
     let event = json!({"group": "knowledge", "request": kind,
@@ -3858,6 +4398,17 @@ pub(crate) fn visual_call<'a>(
             width,
             runtime,
         } => format!("{kind} {tables:?} {width} {}", runtime.display()),
+        Request::IllusHero {
+            tables,
+            lead,
+            subject,
+            width,
+            runtime,
+        } => format!(
+            "{kind} {tables:?} {lead:?} {subject:?} {width} {}",
+            runtime.display()
+        ),
+        Request::Story { request, runtime } => format!("{kind} {request} {}", runtime.display()),
         Request::NodeDeclare { layer, page_in } => format!("{kind} {layer} {page_in}"),
         Request::NodeDraw {
             fill,
@@ -3912,17 +4463,50 @@ pub(crate) fn visual_call<'a>(
         Ok(Reply::Strip { strip, note }) => {
             format!("{} {note}", strip.as_ref().map_or("", |s| s.svg.as_str()))
         }
+        Ok(Reply::Opening {
+            drawn,
+            instead,
+            bands,
+            note,
+            ..
+        }) => {
+            let mut kept = format!(
+                "{} {} {note}",
+                drawn.as_ref().map_or("", |s| s.svg.as_str()),
+                instead.as_ref().map_or("", |s| s.svg.as_str())
+            );
+            // a reply with no further pictures hashes as before
+            for b in bands {
+                kept.push_str(&format!(" {:?} {}", b.anchor, b.strip.svg));
+            }
+            kept
+        }
         Ok(Reply::NodeDeclared(declared)) => format!("{declared:?}"),
         Ok(Reply::NodesDrawn(drawn)) => format!("{drawn:?}"),
+        Ok(Reply::Story(reply)) => reply.to_string(),
     };
     let mut event = json!({"group": "visual", "request": kind,
         "request_sha256": crate::hash::sha256_bytes(asked.as_bytes()),
         "reply_sha256": crate::hash::sha256_bytes(kept.as_bytes()), "ms": ms, "ok": reply.is_ok()});
     // the strip is the page's only piece that may be left off: what was drawn, or why none, is kept in its own words
     match &reply {
-        Ok(Reply::Strip { note, .. }) => event["note"] = json!(note),
-        Err(why) if kind == "illus_strip" => event["note"] = json!(why),
+        Ok(Reply::Strip { note, .. }) | Ok(Reply::Opening { note, .. }) => {
+            event["note"] = json!(note)
+        }
+        Err(why) if kind == "illus_strip" || kind == "illus_hero" => event["note"] = json!(why),
         _ => {}
+    }
+    // every opening call logs whether it drew its picture and, when it did not, the visual group's code; a failed call
+    // drew none and has no code
+    if kind == "illus_hero" {
+        let code = match &reply {
+            Ok(Reply::Opening { fell_back, .. }) => fell_back.as_deref(),
+            _ => None,
+        };
+        event["fell_back"] = json!(reply.is_err() || code.is_some());
+        if let Some(code) = code {
+            event["reason"] = json!(code);
+        }
     }
     // an external node's call: which node, the child's and the core's milliseconds, and how many failure lines stopped it
     if let Some(node) = node {
@@ -3969,6 +4553,8 @@ pub struct Published {
     pub dropped: Vec<(String, String)>,
     /// What the bake measured of the page's type (next_leaf::Baked), for the page checks; none, both of them fail.
     pub type_measured: Option<Value>,
+    /// What the bake measured of the page's layout (next_leaf::Baked), for the page checks (next_run layout_check).
+    pub layout_measured: Option<Value>,
     /// The radius scales the layers drew at (next_leaf Panel::scales: layer, r_used, r_steps, r_min_lifted, r_min_codes), for the run's event.
     pub scales: Vec<Value>,
     /// What the visual group's drawn check compared on each external layer (next_visual LeafDrawn), for the run's event.
@@ -4113,6 +4699,7 @@ pub fn publish_leaf_page(
         html_sha256,
         dropped: drawn.dropped,
         type_measured: drawn.type_measured,
+        layout_measured: drawn.layout_measured,
         scales: drawn.scales,
         headed: drawn.headed,
         drawn_checked: drawn.drawn_checked,
@@ -4228,6 +4815,20 @@ impl Catalogue for GroupCatalogue {
         }
     }
 
+    fn targets(&self, main: &str) -> Vec<Value> {
+        // A registry that fails its checks offers no target: the page then runs without one (its test names the entry).
+        match knowledge_call(
+            &self.calls,
+            "targets",
+            json!({"main": main}),
+            next_knowledge::Request::Targets { main },
+        ) {
+            Ok(next_knowledge::Reply::Targets(rows)) => rows,
+            Ok(_) => unreachable!("the knowledge group answered targets with another reply"),
+            Err(_) => Vec::new(),
+        }
+    }
+
     fn hub_origin(
         &self,
         dims: &BTreeMap<String, BTreeSet<String>>,
@@ -4254,6 +4855,43 @@ impl Catalogue for GroupCatalogue {
         match self.call("companions", json!({"main": main, "rows": counts}), request) {
             next_knowledge::Reply::Companions(found, dropped) => (found, dropped),
             _ => unreachable!("the knowledge group answered companions with another reply"),
+        }
+    }
+
+    fn chain_links(&self, main: &str) -> Vec<next_knowledge::ChainLink> {
+        let request = next_knowledge::Request::ChainLinks {
+            catalogue: &self.opened,
+            main,
+        };
+        match self.call("chain_links", json!({"main": main}), request) {
+            next_knowledge::Reply::ChainLinks(links) => links,
+            _ => unreachable!("the knowledge group answered chain_links with another reply"),
+        }
+    }
+
+    fn chain_companions(
+        &self,
+        main: &str,
+        on_page: &[&str],
+        rows: &BTreeMap<String, Vec<next_knowledge::CompanionRow>>,
+    ) -> (
+        Vec<next_knowledge::ChainCompanion>,
+        Vec<(String, next_knowledge::DropWhy)>,
+    ) {
+        let request = next_knowledge::Request::ChainCompanions {
+            catalogue: &self.opened,
+            main,
+            on_page,
+            rows,
+        };
+        let counts: BTreeMap<&String, usize> = rows.iter().map(|(id, r)| (id, r.len())).collect();
+        match self.call(
+            "chain_companions",
+            json!({"main": main, "on_page": on_page, "rows": counts}),
+            request,
+        ) {
+            next_knowledge::Reply::ChainCompanions(found, dropped) => (found, dropped),
+            _ => unreachable!("the knowledge group answered chain_companions with another reply"),
         }
     }
 
@@ -4318,6 +4956,17 @@ impl Catalogue for GroupCatalogue {
         match self.call("table", json!({"id": id}), request) {
             next_knowledge::Reply::Table(meta) => meta,
             _ => unreachable!("the knowledge group answered table with another reply"),
+        }
+    }
+
+    fn economies(&self, codes: &[String]) -> Result<Vec<String>, String> {
+        let request = next_knowledge::Request::Economies {
+            catalogue: &self.opened,
+            codes,
+        };
+        match self.call("economies", json!({"codes": codes}), request) {
+            next_knowledge::Reply::Countries(found) => Ok(found),
+            _ => unreachable!("the knowledge group answered economies with another reply"),
         }
     }
 
@@ -4425,6 +5074,66 @@ impl Catalogue for GroupCatalogue {
         match self.call("asks_total", json!({"question": question_zh}), request) {
             next_knowledge::Reply::AsksTotal(total) => total,
             _ => unreachable!("the knowledge group answered asks_total with another reply"),
+        }
+    }
+
+    fn asks_top(&self, question_zh: &str) -> Option<(usize, bool)> {
+        let request = next_knowledge::Request::AsksTop {
+            question: question_zh,
+        };
+        match self.call("asks_top", json!({"question": question_zh}), request) {
+            next_knowledge::Reply::AsksTop(top) => top,
+            _ => unreachable!("the knowledge group answered asks_top with another reply"),
+        }
+    }
+
+    fn asks_second(&self, question_zh: &str) -> Option<bool> {
+        let request = next_knowledge::Request::AsksSecond {
+            question: question_zh,
+        };
+        match self.call("asks_second", json!({"question": question_zh}), request) {
+            next_knowledge::Reply::AsksSecond(second) => second,
+            _ => unreachable!("the knowledge group answered asks_second with another reply"),
+        }
+    }
+
+    fn asks_fall(&self, question_zh: &str) -> bool {
+        let request = next_knowledge::Request::AsksFall {
+            question: question_zh,
+        };
+        match self.call("asks_fall", json!({"question": question_zh}), request) {
+            next_knowledge::Reply::AsksFall(fall) => fall,
+            _ => unreachable!("the knowledge group answered asks_fall with another reply"),
+        }
+    }
+
+    fn level_line(&self, question_zh: &str) -> Option<crate::answer_plan::LevelLine> {
+        let request = next_knowledge::Request::LevelLine {
+            question: question_zh,
+        };
+        match self.call("level_line", json!({"question": question_zh}), request) {
+            next_knowledge::Reply::LevelLine(line) => line,
+            _ => unreachable!("the knowledge group answered level_line with another reply"),
+        }
+    }
+
+    fn asks_position(&self, question_zh: &str) -> bool {
+        let request = next_knowledge::Request::AsksPosition {
+            question: question_zh,
+        };
+        match self.call("asks_position", json!({"question": question_zh}), request) {
+            next_knowledge::Reply::AsksPosition(position) => position,
+            _ => unreachable!("the knowledge group answered asks_position with another reply"),
+        }
+    }
+
+    fn asked_ways(&self, question_zh: &str) -> crate::answer_plan::AskedWays {
+        let request = next_knowledge::Request::AskedWays {
+            question: question_zh,
+        };
+        match self.call("asked_ways", json!({"question": question_zh}), request) {
+            next_knowledge::Reply::AskedWays(ways) => ways,
+            _ => unreachable!("the knowledge group answered asked_ways with another reply"),
         }
     }
 
@@ -4546,6 +5255,15 @@ impl Catalogue for GroupCatalogue {
         ))
     }
 
+    fn measure_short(&self, id: &str) -> Result<Option<String>, String> {
+        measure_short_reply(knowledge_call(
+            &self.calls,
+            "measure_short",
+            json!({"id": id}),
+            next_knowledge::Request::MeasureShort { id },
+        ))
+    }
+
     fn asked_beside(&self, question: &str, table: &str) -> Result<Vec<String>, String> {
         asked_beside_reply(knowledge_call(
             &self.calls,
@@ -4557,6 +5275,10 @@ impl Catalogue for GroupCatalogue {
 
     fn place_points(&self, codes: &[String]) -> Result<BTreeMap<String, [f64; 2]>, String> {
         place_points_call(&self.calls, codes)
+    }
+
+    fn place_groups(&self, codes: &[String]) -> Result<Value, String> {
+        place_groups_call(&self.calls, codes)
     }
 
     fn rank(&self, shape: &Shape, registered: &[&str], used_before: &[Relation]) -> Matched {
@@ -4618,6 +5340,15 @@ impl Catalogue for GroupCatalogue {
 }
 
 /// Records the group calls the catalogue made since the last time, each as a program event under the current step.
+/// The stop of a question refused for its whole class (scope_refused): the same words at the search step and, for a
+/// refusal held for a target year, at the page step.
+pub fn scope_stop(r: &crate::l5geo::ScopeRefusal) -> Stop {
+    Stop::NoTable(format!(
+        "the question is out of scope ({}, \"{}\"): {}",
+        r.class, r.hit, r.reason_zh
+    ))
+}
+
 pub fn record_group_calls(
     recorder: &mut Recorder<'_>,
     catalogue: &dyn Catalogue,
@@ -4696,6 +5427,30 @@ pub struct Prepared {
     /// The data relation the table step kept for the main table (table_relation): on the main table only, None on every
     /// other and when the answer gave none or it was dropped. The page step passes over a recipe that answers another.
     pub relation: Option<Relation>,
+    /// The links of the main's event chain fetched and kept (chain_tables), in the chain's order: on the main table only,
+    /// empty on every other and when no chain holds the main. Only a story page reads them.
+    pub chain: Vec<ChainFetched>,
+    /// The rows fetched for a recipe's wants (wanted_rows): on the main table only, None on every other and when no recipe
+    /// wanted any or the fetch did not answer as sum inputs. Only a recipe that declares the same wants reads them.
+    pub wanted: Option<Wanted>,
+}
+
+/// The one fetch made for a recipe's wants (wanted_rows): the recipe the shape-only pick found short of its minimums, its
+/// wants as the registry declares them, and the fetched file under the run folder (sum inputs of the main: no candidate,
+/// no claim).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wanted {
+    pub recipe: String,
+    pub wants: Vec<crate::next_leaf::Want>,
+    pub file: String,
+}
+
+/// One event-chain link a story page may read (chain_tables): the knowledge group's link as kept and its fetched file
+/// under the run folder.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChainFetched {
+    pub link: next_knowledge::ChainCompanion,
+    pub file: String,
 }
 
 /// The spec step that fetches this catalogue table: same dataset, and for a World Bank id the indicator before "@2".
@@ -4777,6 +5532,11 @@ fn reason(called: &Called) -> String {
 /// The waits before the second and the third fetch of one request when the source did not answer (source_unreachable); with the
 /// first fetch that is the source circuit's own limit of 3 (evidence_gate.mjs createSourceAccessCircuit), which stays as it is.
 pub const FETCH_RETRY_WAITS_MS: [u64; 2] = [2_000, 4_000];
+/// The waits when the source answered with a server error (HTTP 500 to 599, read from "returned HTTP <code>"): Eurostat's short
+/// outages (11-22 23:38: three 500s in 9 s, the same request answered minutes later; 8 of 3087 stand-in runs, always in windows of
+/// minutes) outlast the default waits. A connection error, a timeout, a 429 and the rest keep FETCH_RETRY_WAITS_MS. The source
+/// circuit's limit of 3 fetches is the same either way.
+pub const SERVER_ERROR_WAITS_MS: [u64; 2] = [10_000, 20_000];
 /// The event of one more fetch of the same request: the try it starts, the dataset, the last failure (addresses removed) and the wait.
 pub const FETCH_RETRY_EVENT: &str = "next_fetch_retry";
 /// The event of a fetch that held no row in the years asked and was moved back by newsroom_data_prepare (its details.years_back): the
@@ -4825,8 +5585,13 @@ fn asked_values(args: &Map<String, Value>, dim: &str) -> Option<Vec<String>> {
         .collect()
 }
 
-/// A grouped-total fetch's dimension, its total code and each group's input codes.
-type TotalAndGroups = (String, String, Vec<(String, Vec<String>)>);
+/// A grouped-total fetch's dimension, its total code, each group's input codes and the leaves its slice leaves out.
+type TotalAndGroups = (
+    String,
+    String,
+    Vec<(String, Vec<String>)>,
+    Vec<next_params::LeftOut>,
+);
 
 /// A grouped-total fetch's args and the event's fields beside the file.
 pub type FetchArgsAndEvent = (Map<String, Value>, Value);
@@ -4849,7 +5614,7 @@ fn composition_dim(main: &Prepared, least: usize) -> Result<Option<TotalAndGroup
         .flatten()
         .filter_map(|f| f["dimension"].as_str().map(str::to_string))
         .collect();
-    for dim in dims {
+    for dim in dims.clone() {
         let total = next_params::parts(&main.id, &dim)
             .into_iter()
             .find(|p| p.level == next_params::PART_LEVELS[0]);
@@ -4860,9 +5625,17 @@ fn composition_dim(main: &Prepared, least: usize) -> Result<Option<TotalAndGroup
         let Some(total) = total.filter(asks) else {
             continue;
         };
-        let inputs = next_params::group_inputs(&main.id, &dim)?;
+        // the codes the fetch fixes its other dimensions at (each one it asks one value of): a leaf the registry leaves out of
+        // that slice is no input (next_params::group_inputs_at, which reads only the codes a leaf is registered excluded from)
+        let fixed: Vec<String> = dims
+            .iter()
+            .filter(|d| **d != dim)
+            .filter_map(|d| asked_values(&main.args, d).filter(|v| v.len() == 1))
+            .flatten()
+            .collect();
+        let (inputs, left_out) = next_params::group_inputs_at(&main.id, &dim, &fixed)?;
         if !inputs.is_empty() {
-            return Ok(Some((dim, total.code, inputs)));
+            return Ok(Some((dim, total.code, inputs, left_out)));
         }
     }
     Ok(None)
@@ -4884,7 +5657,7 @@ pub fn composition_fetch(
     catalogue: &dyn Catalogue,
     least: usize,
 ) -> Result<Option<FetchArgsAndEvent>, String> {
-    let Some((dim, total, inputs)) = composition_dim(main, least)? else {
+    let Some((dim, total, inputs, excluded)) = composition_dim(main, least)? else {
         return Ok(None);
     };
     let filters: Vec<Value> = main
@@ -4963,8 +5736,18 @@ pub fn composition_fetch(
         "sum_input".into(),
         json!({"main": main.file, "sheet": main.sheet}),
     );
-    let event = json!({"table": main.id, "dim": dim, "groups": inputs, "places": top, "year": year, "ranked_by": total,
+    let mut event = json!({"table": main.id, "dim": dim, "groups": inputs, "places": top, "year": year, "ranked_by": total,
         "top": next_params::NARROW_TOP, "reserve": COMPOSITION_RESERVE, "left_out": left_out});
+    // each leaf the registry leaves out of the slice, with its group and the registry row's source
+    if !excluded.is_empty() {
+        event["excluded"] = excluded
+            .iter()
+            .map(|x| {
+                json!({"group": x.group, "code": x.part.code, "from": x.part.excluded_from,
+                "registry": next_params::PARTS_SOURCE, "source": x.part.excluded_source})
+            })
+            .collect();
+    }
     Ok(Some((args, event)))
 }
 
@@ -4975,6 +5758,32 @@ pub const PAGE_TABLES_MAX: usize = 3;
 pub const COMPANION_FETCH_LIMIT: Duration = Duration::from_secs(10);
 /// The whole companion stage may take this long: a candidate it has no time left for is not fetched.
 pub const COMPANION_STAGE_LIMIT: Duration = Duration::from_secs(20);
+
+/// The HTTP status a failure text names ("returned HTTP 503 (1/3)"), none when it names no status (a timeout, a connection error).
+fn http_status_of(text: &str) -> Option<u16> {
+    text.split("returned HTTP ")
+        .nth(1)
+        .and_then(|rest| rest.get(..3))
+        .and_then(|code| code.parse::<u16>().ok())
+}
+
+/// The wait before fetch number `tries + 1` after `called` failed, and what it was read from: the server-error waits for a
+/// SOURCE_ACCESS_FAILED that names an HTTP 5xx status, the default waits for any other failure. None when the table has no
+/// wait left for that try (the circuit's third fetch was the last).
+fn retry_wait(called: &Called, tries: usize) -> Option<(u64, Option<u16>)> {
+    let text = words_of(called);
+    let server = text
+        .contains("SOURCE_ACCESS_FAILED")
+        .then(|| http_status_of(&text))
+        .flatten()
+        .filter(|code| (500..600).contains(code));
+    let waits = if server.is_some() {
+        &SERVER_ERROR_WAITS_MS
+    } else {
+        &FETCH_RETRY_WAITS_MS
+    };
+    waits.get(tries - 1).map(|&wait| (wait, server))
+}
 
 /// Whether a failed fetch is the source not answering, and whether one more fetch may help. The words are the source circuit's
 /// (evidence_gate.mjs; shared vocabulary): a timeout, a connection that failed, HTTP 429 or 5xx may pass; any other HTTP status is the
@@ -4990,12 +5799,7 @@ fn source_unreachable(called: &Called) -> Option<bool> {
     if !text.contains("SOURCE_ACCESS_FAILED") {
         return None;
     }
-    let status = text
-        .split("returned HTTP ")
-        .nth(1)
-        .and_then(|rest| rest.get(..3))
-        .and_then(|code| code.parse::<u16>().ok());
-    match status {
+    match http_status_of(&text) {
         Some(code) if code != 429 && code < 500 => None,
         _ => Some(!text.contains("This host will not be tried again in this run.")),
     }
@@ -5036,8 +5840,7 @@ async fn prepare_fetch<R: ToolRunner + Send + ?Sized>(
         } else {
             break;
         };
-        let Some(&wait) = FETCH_RETRY_WAITS_MS
-            .get(tries - 1)
+        let Some((wait, server_status)) = retry_wait(&called, tries)
             .filter(|_| again && !cancel.load(std::sync::atomic::Ordering::Relaxed))
         else {
             return Err(Stop::SourceUnreachable {
@@ -5049,7 +5852,9 @@ async fn prepare_fetch<R: ToolRunner + Send + ?Sized>(
         tries += 1;
         recorder.program_event(
             FETCH_RETRY_EVENT,
-            json!({"dataset": dataset, "try": tries, "after": reason(&called), "waited_ms": wait}),
+            // `server_status` is the 5xx the longer wait was read from; null for a wait of FETCH_RETRY_WAITS_MS
+            json!({"dataset": dataset, "try": tries, "after": reason(&called), "waited_ms": wait,
+                "server_status": server_status}),
         )?;
         tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
         called = recorder
@@ -5123,7 +5928,8 @@ fn main_cut(args: &Map<String, Value>, details: Option<&Value>) -> Option<Cut> {
 /// countries are its places). A World Bank main's countries go to a World Bank companion as they are (the catalogue lists
 /// no dimension for either: the same codes in the same place dimension). None when one of them cannot be fixed (the
 /// companion lists none of the main's codes, or lacks the main's place dimension): open, it would fetch every code of a
-/// dimension the main fixed or cut, every place of the world where the main asked for some.
+/// dimension the main fixed or cut, every place of the world where the main asked for some. The wholes among its asked codes
+/// go along (next_params::insert_wholes).
 fn companion_args(
     main: &Map<String, Value>,
     cut: Option<&Cut>,
@@ -5229,7 +6035,77 @@ fn companion_args(
             }
         }
     }
+    // the main's cut codes hold its total (main_cut): the companion has no cut of its own, so its candidates leave the whole out
+    next_params::insert_wholes(&mut args, table);
     Some(args)
+}
+
+/// A data step's arguments with what the claim tool shows its candidate sentences with in place of codes (newsroom.ts
+/// candidateNames), set beside next_params::insert_wholes: `code_names`, for each dimension of a Eurostat fetch the name table
+/// has a scheme for (geo by iso2, any other dimension by its own id, as code-names-zh.json lists it), the names of its asked
+/// codes (a filter's codes, or every catalogue code of a dimension left open); and `measure_word`, the table's short measure
+/// name. Both are asked of the knowledge group (Catalogue::zh_names, Catalogue::measure_short: its ZhNames and MeasureShort
+/// requests) and only passed through: nothing is named, picked or worded here. A code the name table lacks is left out (the
+/// tool drops a candidate that names it), a dimension with no scheme is left out (the tool shows its codes, as before), and
+/// nothing is set for a World Bank table or a sum_input fetch. A picks call repeats these arguments, so it carries the same.
+fn with_code_names(
+    mut args: Map<String, Value>,
+    table: &TableMeta,
+    catalogue: &dyn Catalogue,
+) -> Map<String, Value> {
+    if table.worldbank || args.contains_key("sum_input") {
+        return args;
+    }
+    let filters = args
+        .get("filters")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut by_dim = Map::new();
+    for (dim, codes) in &table.dims {
+        let asked: Vec<String> = match filters
+            .iter()
+            .find(|f| f["dimension"].as_str() == Some(dim.as_str()))
+        {
+            Some(f) => f["values"].as_array().map_or_else(Vec::new, |v| {
+                v.iter()
+                    .filter_map(Value::as_str)
+                    .map(String::from)
+                    .collect()
+            }),
+            None => codes.iter().map(|(c, _)| c.clone()).collect(),
+        };
+        let scheme = if dim.as_str() == "geo" {
+            "iso2"
+        } else {
+            dim.as_str()
+        };
+        // Err lists the codes the table lacks (ask again for the others), or holds the one reason it has no such scheme
+        let held = match catalogue.zh_names(scheme, &asked) {
+            Ok(held) => held,
+            Err(missing) => {
+                let rest: Vec<String> = asked
+                    .iter()
+                    .filter(|c| !missing.contains(*c))
+                    .cloned()
+                    .collect();
+                if rest.is_empty() || rest.len() == asked.len() {
+                    continue;
+                }
+                catalogue.zh_names(scheme, &rest).unwrap_or_default()
+            }
+        };
+        if !held.is_empty() {
+            by_dim.insert(dim.clone(), json!(held));
+        }
+    }
+    if !by_dim.is_empty() {
+        args.insert("code_names".into(), Value::Object(by_dim));
+    }
+    if let Ok(Some(word)) = catalogue.measure_short(&table.id) {
+        args.insert("measure_word".into(), json!(word));
+    }
+    args
 }
 
 /// The years a monthly table is fetched for to hold `months` months up to its last month (the catalogue's monthly span,
@@ -5346,9 +6222,9 @@ async fn companion_tables<R: ToolRunner + Send + ?Sized>(
         let meta = catalogue.table(&candidate.id);
         // The main's window gives a monthly twin its own months (ring.months), not the main's years.
         let months = twin_months.filter(|_| candidate.grain == Some("M"));
-        let args = meta
-            .as_ref()
-            .and_then(|m| companion_args(main_args, cut, m, months));
+        let args = meta.as_ref().and_then(|m| {
+            companion_args(main_args, cut, m, months).map(|a| with_code_names(a, m, catalogue))
+        });
         let outcome = match (meta, args) {
             _ if began.elapsed() >= COMPANION_STAGE_LIMIT => {
                 Err("the companion stage is out of time".to_string())
@@ -5361,6 +6237,7 @@ async fn companion_tables<R: ToolRunner + Send + ?Sized>(
                 // A request the tool finds too large is sent once more as the main's narrowed request, cut to this table.
                 let narrowed = main_narrowed
                     .and_then(|n| companion_args(n, cut, &meta, months))
+                    .map(|n| with_code_names(n, &meta, catalogue))
                     .filter(|n| *n != args);
                 let mut result = Err("not fetched".to_string());
                 for args in std::iter::once(args).chain(narrowed) {
@@ -5462,6 +6339,167 @@ async fn companion_tables<R: ToolRunner + Send + ?Sized>(
         .collect())
 }
 
+/// The event of the chain stage (chain_tables): the main, each link fetched with its outcome and seconds, the links kept and
+/// the ones dropped with why.
+pub const CHAIN_EVENT: &str = "next_chain";
+
+/// The links of the main's event chain (the knowledge group's chain_links), fetched at the main's places and years and the
+/// link's own slice, one after another inside COMPANION_STAGE_LIMIT, each inside COMPANION_FETCH_LIMIT; the knowledge
+/// group keeps the ones whose rows share enough places and years with the main's (chain_companions). A link that is not
+/// fetched, or not kept, is left off with why in CHAIN_EVENT; the page goes on without it. Empty when no chain holds the
+/// main.
+#[allow(clippy::too_many_arguments)]
+async fn chain_tables<R: ToolRunner + Send + ?Sized>(
+    recorder: &mut Recorder<'_>,
+    tools: &mut R,
+    catalogue: &dyn Catalogue,
+    main: &str,
+    main_args: &Map<String, Value>,
+    main_file: &str,
+    on_page: &[&str],
+    cancel: &AtomicBool,
+) -> Result<Vec<ChainFetched>, Stop> {
+    let links = catalogue.chain_links(main);
+    record_group_calls(recorder, catalogue)?;
+    if links.is_empty() {
+        return Ok(Vec::new());
+    }
+    let began = Instant::now();
+    let run_dir = recorder.run_dir.clone();
+    let read_rows = |id: &str, file: &str| -> Result<Vec<next_knowledge::CompanionRow>, String> {
+        let table = catalogue
+            .table(id)
+            .ok_or_else(|| "not in the catalogue".to_string())?;
+        let csv = std::fs::read_to_string(run_dir.join(file))
+            .map_err(|e| format!("the fetched file cannot be read: {e}"))?;
+        catalogue.companion_rows(&table, &csv)
+    };
+    let mut rows = BTreeMap::new();
+    let mut files = BTreeMap::new();
+    let mut entries = Vec::new();
+    match read_rows(main, main_file) {
+        Ok(found) => {
+            rows.insert(main.to_string(), found);
+        }
+        Err(why) => {
+            entries.push(json!({"table": main, "outcome": format!("main rows unread: {why}")}))
+        }
+    }
+    record_group_calls(recorder, catalogue)?;
+    let links = if rows.contains_key(main) {
+        links
+    } else {
+        Vec::new()
+    };
+    for link in &links {
+        let started = Instant::now();
+        let limit =
+            COMPANION_FETCH_LIMIT.min(COMPANION_STAGE_LIMIT.saturating_sub(began.elapsed()));
+        let outcome: Result<(), String> = match catalogue.table(&link.table) {
+            _ if limit.is_zero() => Err("the chain stage is out of time".into()),
+            None => Err("not in the catalogue".into()),
+            Some(meta) => match chain_args(main_args, &meta, &link.slice) {
+                None => Err("cannot be fixed to the main's places".into()),
+                Some(args) => {
+                    let (called, stopped) = timed_prepare(
+                        recorder,
+                        tools,
+                        catalogue,
+                        Value::Object(args),
+                        cancel,
+                        limit,
+                    )
+                    .await?;
+                    record_group_calls(recorder, catalogue)?;
+                    let file = called
+                        .details
+                        .as_ref()
+                        .and_then(|d| d["filePath"].as_str())
+                        .map(String::from);
+                    match (stopped, mode_of(&called).as_str(), file) {
+                        (true, _, _) => Err(format!("stopped at {} s", limit.as_secs_f64())),
+                        (false, "candidates", Some(file)) => {
+                            let found = read_rows(&link.table, &file);
+                            record_group_calls(recorder, catalogue)?;
+                            found.map(|found| {
+                                rows.insert(link.table.clone(), found);
+                                files.insert(link.table.clone(), file);
+                            })
+                        }
+                        (false, mode, _) => Err(format!("mode {mode}: {}", reason(&called))),
+                    }
+                }
+            },
+        };
+        entries.push(
+            json!({"table": link.table, "seconds": started.elapsed().as_secs_f64(),
+            "outcome": outcome.err().unwrap_or_else(|| "fetched".into())}),
+        );
+    }
+    let (kept, dropped) = catalogue.chain_companions(main, on_page, &rows);
+    record_group_calls(recorder, catalogue)?;
+    recorder.program_event(
+        CHAIN_EVENT,
+        json!({"main": main, "tables": entries,
+            "kept": kept.iter().map(|c| json!({"table": c.id, "overlap": {"places": c.overlap.places,
+                "years": c.overlap.years, "first": c.overlap.first, "last": c.overlap.last}})).collect::<Vec<_>>(),
+            "dropped": dropped.iter().map(|(t, why)| json!({"table": t, "why": why})).collect::<Vec<_>>(),
+            "seconds": began.elapsed().as_secs_f64()}),
+    )?;
+    Ok(kept
+        .into_iter()
+        .filter_map(|link| {
+            let file = files.remove(&link.id)?;
+            Some(ChainFetched { link, file })
+        })
+        .collect())
+}
+
+/// The fetch of one chain link: its table at the main's places (the main's place filter, each code the table holds) and
+/// years, and every dimension of the link's slice at its codes. None when the table holds none of the main's places.
+fn chain_args(
+    main: &Map<String, Value>,
+    table: &TableMeta,
+    slice: &BTreeMap<String, Vec<String>>,
+) -> Option<Map<String, Value>> {
+    let mut args = Map::new();
+    args.insert("dataset".into(), json!(table.id));
+    let place = main
+        .get("filters")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|f| f["dimension"] == next_params::GEO_DIM)?;
+    let (_, codes) = table.dims.iter().find(|(d, _)| d == next_params::GEO_DIM)?;
+    let mut places: Vec<String> = Vec::new();
+    for code in place["values"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        if let Some(own) =
+            own_code(next_params::GEO_DIM, code, codes).filter(|c| !places.contains(c))
+        {
+            places.push(own);
+        }
+    }
+    if places.is_empty() {
+        return None;
+    }
+    let mut filters = vec![json!({"dimension": next_params::GEO_DIM, "values": places})];
+    filters.extend(
+        slice
+            .iter()
+            .map(|(dim, codes)| json!({"dimension": dim, "values": codes})),
+    );
+    args.insert("filters".into(), Value::Array(filters));
+    if let Some(years) = main.get("years") {
+        args.insert("years".into(), years.clone());
+    }
+    Some(args)
+}
+
 /// The mode newsroom_data_prepare returned, or "error" for an error result.
 fn mode_of(called: &Called) -> String {
     if called.is_error {
@@ -5552,11 +6590,15 @@ fn ring_window(
 /// breakdown item. The event keeps the offered options and, for each left out, the shape and the reasons rank gave.
 ///
 /// A split that takes the ring's window and draws with no filled template there (16 citizens over 5 years: more lines
-/// than a line chart holds) is tried once more without the window, for years option 1: the fill's years for a table with
-/// no window, the ones the question names, else the table's last year. When that draws (one varying dimension: a
-/// ranking), the split is kept with years option 1 and leaves the window (window_without), so the answer is filled as
-/// predicted; the offered option keeps both tries ("tried"). A split left out then keeps both in its "why", each marked
-/// with the "window" it was tried in.
+/// than a line chart holds) is tried once more without the window, for every years option as a split with no window is
+/// (the fill's years for a table with no window: the ones the question names, else the latest year or the last ten).
+/// When one draws, the split is kept with the years options that draw and leaves the window (window_without), so the
+/// answer is filled as predicted; the offered option keeps every try ("tried"). A split left out then keeps every try in
+/// its "why", each marked with the "window" it was tried in.
+///
+/// Any split, windowed or not, that only the latest year draws and whose fetch is narrowed (ten_too) is kept with the last
+/// ten years too, so Split::program_years gives none and the answer takes the annual table's ten; the windowed try over
+/// ten is marked latest_year_drawn. A split with no narrow (a flow, a category, a dozen places) keeps the latest year alone.
 fn drawable_splits(
     draft: &mut next_params::Draft,
     n: usize,
@@ -5601,6 +6643,24 @@ fn drawable_splits(
             Err(e) => Err(json!({"years": y, "error": e})),
         }
     };
+    // A narrowed split (an open place dimension over a chart's rows) keeps the same codes over the last ten years as for the
+    // latest (the narrow does not depend on the years), and the chart step draws each claim's own series, the latest year's
+    // ranking among them: so the ten draw when the latest year alone does, the trend's lines being the page's pick.
+    let ten_too = |draft: &next_params::Draft, i: usize, years: &mut Vec<usize>| {
+        let picks = BTreeMap::from([
+            (format!("t{n}.breakdown"), i + 2),
+            (
+                format!("t{n}.{}", next_params::YEARS_KEY),
+                next_params::ANNUAL_YEARS,
+            ),
+        ]);
+        let narrowed = next_params::fill(draft, n, &picks, places, this_year)
+            .is_ok_and(|f| f.args.contains_key("narrow"));
+        if years.as_slice() == [1] && narrowed && next_params::annual(&draft.table) {
+            years.push(next_params::ANNUAL_YEARS);
+        }
+        years.contains(&next_params::ANNUAL_YEARS)
+    };
     for (i, dim) in draft.breakdown.iter().enumerate() {
         let mut years = Vec::new();
         let mut why = Vec::new();
@@ -5617,6 +6677,9 @@ fn drawable_splits(
                 Err(w) => why.push(w),
             }
         }
+        if !windowed {
+            ten_too(&*draft, i, &mut years);
+        }
         let mut both = Value::Null;
         if windowed && years.is_empty() {
             for w in &mut why {
@@ -5632,17 +6695,27 @@ fn drawable_splits(
                         window: left,
                         ..draft.clone()
                     };
-                    match tried_years(&own, i, 1) {
-                        Ok(mut w) => {
-                            w["window"] = json!("none");
-                            both = json!([why[0], w]);
-                            years.push(1);
-                            unwindowed.push(dim.clone());
-                        }
-                        Err(mut w) => {
-                            w["window"] = json!("none");
-                            why.push(w);
-                        }
+                    let mut tries = vec![why[0].clone()];
+                    for y in 1..=next_params::YEARS_OPTIONS.len() {
+                        let mut w = match tried_years(&own, i, y) {
+                            Ok(w) => {
+                                years.push(y);
+                                w
+                            }
+                            Err(w) => w,
+                        };
+                        w["window"] = json!("none");
+                        tries.push(w);
+                    }
+                    let drawn = tries[next_params::ANNUAL_YEARS].get("drawn").is_some();
+                    if ten_too(&own, i, &mut years) && !drawn {
+                        tries[next_params::ANNUAL_YEARS]["latest_year_drawn"] = json!(true);
+                    }
+                    if years.is_empty() {
+                        why = tries;
+                    } else {
+                        both = Value::Array(tries);
+                        unwindowed.push(dim.clone());
                     }
                 }
                 Err(e) => why.push(json!({"years": 1, "window": "none", "error": e})),
@@ -5897,11 +6970,12 @@ fn fill_steps(
             next_params::fill(draft, n, params, &places, this_year).map_err(Stop::NoTable)?;
         events.push(filled.event);
         steps.push(PrepareStep {
-            args: filled.args,
+            args: with_code_names(filled.args, &draft.table, catalogue),
             narrowed: None,
             window: filled.window,
         });
     }
+    record_group_calls(recorder, catalogue)?;
     recorder.program_event(
         PARAMS_EVENT,
         json!({"params": if params.is_empty() { "program-only" } else { "model" }, "picks": params, "tables": events}),
@@ -5979,15 +7053,16 @@ pub async fn prepare_planned<R: ToolRunner + Send + ?Sized>(
     // a whole class the new route cannot answer, read by the knowledge group from the question's words (user 11-08 item 1):
     // stopped before the catalogue is searched, nothing searched or fetched; the group's call is recorded under the search
     // answer, as every group call follows a model answer (the program never calls on its own, Stop::NoModelParent)
+    let mut held_for = None;
     if steps.is_empty() {
         let refused =
             catalogue.scope_refused(question, chrono::Datelike::year(&chrono::Local::now()));
         record_group_calls(recorder, catalogue)?;
-        if let Some(r) = refused {
-            return Err(Stop::NoTable(format!(
-                "the question is out of scope ({}, \"{}\"): {}",
-                r.class, r.hit, r.reason_zh
-            )));
+        held_for = refused.as_ref().and_then(|r| r.target_year);
+        // a refusal held for a target year goes on to the page step, which stops with it unless the page runs against
+        // that year's target (crate::next_run::page_of_block, owner 11-22 23:59)
+        if let Some(r) = refused.filter(|r| r.target_year.is_none()) {
+            return Err(scope_stop(&r));
         }
     }
     let plan = if steps.is_empty() {
@@ -5996,7 +7071,7 @@ pub async fn prepare_planned<R: ToolRunner + Send + ?Sized>(
         None
     };
     // The search words go to the catalogue and into this event only: no later prompt, fetch or page reads them.
-    let texts = vec![query];
+    let texts = vec![next_params::without_freq_words(&query, question)];
     let this_year = chrono::Datelike::year(&chrono::Local::now());
     let ranking = catalogue.top5(
         question,
@@ -6140,6 +7215,7 @@ pub async fn prepare_planned<R: ToolRunner + Send + ?Sized>(
         if let Some(d) = d.as_mut() {
             d.window = ring_window(d, i + 1, &places, this_year, catalogue);
             d.named_years = next_params::question_years(question, this_year);
+            d.with_whole = held_for.is_some();
             d.ranked = rank_asked.clone();
         }
     }
@@ -6569,6 +7645,7 @@ pub async fn prepare_planned<R: ToolRunner + Send + ?Sized>(
     }
     let mut companion_titles = BTreeMap::new();
     let mut companion_files = Vec::new();
+    let mut chain_files = Vec::new();
     if let (Some((main, main_args, _, _)), Some(file)) = (tables.first().cloned(), main_file) {
         let room = PAGE_TABLES_MAX.saturating_sub(tables.len());
         let found = companion_tables(
@@ -6589,6 +7666,16 @@ pub async fn prepare_planned<R: ToolRunner + Send + ?Sized>(
             companion_titles.insert(kept.id.clone(), (kept.title, kept.role));
             companion_files.push((kept.id.clone(), kept.file));
             tables.push((kept.id, kept.args, kept.sheet, kept.candidates));
+        }
+        // the main's event chain, for a story page: read by the page step only, never offered as claims; fetched only for a
+        // question held for a target year, the one a story page answers (review 11-23: any other question would pay its
+        // fetches and never read them)
+        if held_for.is_some() {
+            let on_page: Vec<&str> = tables.iter().map(|(id, _, _, _)| id.as_str()).collect();
+            chain_files = chain_tables(
+                recorder, tools, catalogue, &main, &main_args, &file, &on_page, cancel,
+            )
+            .await?;
         }
     }
     let mut lines = vec![format!("Question: {question}")];
@@ -6701,6 +7788,12 @@ pub async fn prepare_planned<R: ToolRunner + Send + ?Sized>(
             } else {
                 Vec::new()
             },
+            chain: if prepared.is_empty() {
+                std::mem::take(&mut chain_files)
+            } else {
+                Vec::new()
+            },
+            wanted: None,
         });
     }
     // each block's own fetch of a shared table, as (its block in the plan, its index in prepared), in block order
@@ -6715,15 +7808,17 @@ pub async fn prepare_planned<R: ToolRunner + Send + ?Sized>(
             .collect()
     };
     shared.sort();
-    // the main's sum inputs, and each later block's own fetch of a shared table's, when its breakdown asks for them
-    let with_sums: Vec<usize> = std::iter::once(0)
-        .chain(shared.iter().map(|(_, k)| *k).filter(|k| *k > 0))
-        .filter(|k| *k < prepared.len())
-        .collect();
+    let with_sums = sums_fetched(&prepared, &shared, &shared_blocks, catalogue);
     // parts across two or more places; a shared table's block may be one place's own parts
     let least = if shared.is_empty() { 2 } else { 1 };
     for k in with_sums {
         composition_inputs(recorder, tools, catalogue, &mut prepared[k], cancel, least).await?;
+    }
+    // at most one fetch for a recipe's wants, of a one-block page's main only: a page of blocks reads each block's own fetch
+    if blocks.is_none() && shared.is_empty() && plan.as_ref().is_none_or(|p| p.blocks.len() <= 1) {
+        if let Some(main) = prepared.first_mut() {
+            wanted_rows(recorder, tools, catalogue, main, question, cancel).await?;
+        }
     }
     let block_tables = blocks
         .iter()
@@ -6741,6 +7836,49 @@ pub async fn prepare_planned<R: ToolRunner + Send + ?Sized>(
         block_tables,
         shared,
     })
+}
+
+/// The copies in `prepared` whose sum inputs composition_inputs is asked for: the main's, and each later block's own fetch of
+/// a shared table's (`shared`, its blocks' relations `shared_blocks`) when its breakdown asks for them and its block's recipes
+/// read them (next_run companion_of); a copy fetched as an earlier one was (same table, same arguments) is not fetched
+/// again: it takes that one's sum inputs where its page is built (next_run routed).
+pub(crate) fn sums_fetched(
+    prepared: &[Prepared],
+    shared: &[(usize, usize)],
+    shared_blocks: &[(usize, crate::answer_plan::Rel)],
+    catalogue: &dyn Catalogue,
+) -> Vec<usize> {
+    let reads_sums = |k: usize| {
+        shared
+            .iter()
+            .find(|(_, x)| *x == k)
+            .and_then(|(b, _)| shared_blocks.iter().find(|(x, _)| x == b))
+            .and_then(|(_, rel)| {
+                crate::answer_plan::RECIPE_RELATIONS
+                    .iter()
+                    .find(|(r, _)| r == rel)
+            })
+            .is_some_and(|(_, relation)| {
+                crate::next_run::block_recipes(catalogue, Some(*relation))
+                    .iter()
+                    .any(|r| {
+                        crate::next_run::companion_of(r) == Some(crate::next_run::Companion::Own)
+                    })
+            })
+    };
+    let mut with_sums: Vec<usize> = Vec::new();
+    for k in std::iter::once(0)
+        .chain(shared.iter().map(|(_, k)| *k).filter(|k| *k > 0))
+        .filter(|k| *k < prepared.len())
+    {
+        let again = with_sums
+            .iter()
+            .any(|&j| prepared[j].id == prepared[k].id && prepared[j].args == prepared[k].args);
+        if k == 0 || (reads_sums(k) && !again) {
+            with_sums.push(k);
+        }
+    }
+    with_sums
 }
 
 /// The blocks of a plan whose blocks share one quantity (no table set per block, `per_block` false) that a recipe draws
@@ -6881,6 +8019,223 @@ async fn composition_inputs<R: ToolRunner + Send + ?Sized>(
     event["file"] = json!(file);
     recorder.program_event(COMPOSITION_FETCH_EVENT, event)?;
     main.companions.push((main.id.clone(), file));
+    Ok(())
+}
+
+/// The event of the one fetch made for a recipe's wants (wanted_rows): the table, the recipe and its wants, and either the
+/// args asked, the mode, the file and rows it gave and its milliseconds, or why nothing was fetched or kept.
+pub const WANTS_EVENT: &str = "next_wants";
+/// The fetch for a recipe's wants may take as long as one companion fetch; past it the page goes on without its rows.
+pub const WANTS_FETCH_LIMIT: Duration = COMPANION_FETCH_LIMIT;
+
+/// The fetch args of a recipe's wants (wanted_rows): the main's own args without its sheet, picks, narrow and sum_year;
+/// for Want::AllPlaces a World Bank main's country filter dropped (the local copy holds every place at once) and a Eurostat
+/// main's geo filter set to every geo code the table lists that the knowledge group calls a country (Catalogue::countries:
+/// no EU27_2020, EA20 or other aggregate is asked; run sm5-1206 055152: nama_10_gdp with geo left open was still
+/// downloading when the 10 s limit stopped it, while 111 recorded Eurostat downloads naming 21 codes or more took 0.78 s
+/// at the median and 3.4 s at most); its other filters as they are; its years from n - 1 before its last when it wants HistoryYears(n) and starts later; marked sum_input with the
+/// main's file and candidate sheet, so its rows become no candidate, sheet or claim (newsroom.ts sumInputProblem), and as
+/// a widening (wants: true), so a failed one is no failed data step of the tool's count (newsroom.ts pageBuildPrepare). Err
+/// names why there is no such fetch: no AllPlaces among the wants (the one layer 1 fetches by), a companion want (not
+/// fetched yet), the main's rows holding two codes or more of another dimension (every place would multiply them), the
+/// main's args holding no years, a Eurostat table listing no country among its geo codes, or a request whose rows could
+/// pass the provider's row limit (next_params MAX_ROWS_*).
+pub fn wants_args(
+    main: &Prepared,
+    wants: &[crate::next_leaf::Want],
+    meta: &TableMeta,
+    rows: &[Value],
+    catalogue: &dyn Catalogue,
+) -> Result<Map<String, Value>, String> {
+    use crate::next_leaf::Want;
+    if !wants.contains(&Want::AllPlaces) {
+        return Err("no all_places among the wants: layer 1 fetches by that one".into());
+    }
+    if let Some(Want::Companion(r)) = wants.iter().find(|w| matches!(w, Want::Companion(_))) {
+        return Err(format!(
+            "a companion want ({r}) is not fetched by layer 1 yet"
+        ));
+    }
+    let place = if meta.worldbank {
+        next_params::WB_PLACE_DIM
+    } else {
+        next_params::GEO_DIM
+    };
+    let mut held: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for r in rows {
+        for (d, c) in r["dims"].as_object().into_iter().flatten() {
+            if d != place {
+                held.entry(d.as_str()).or_default().extend(c.as_str());
+            }
+        }
+    }
+    if let Some((d, c)) = held.iter().find(|(_, c)| c.len() > 1) {
+        return Err(format!(
+            "the main holds {} codes of {d}: every place would multiply them",
+            c.len()
+        ));
+    }
+    let mut args = main.args.clone();
+    for key in ["sheet", "picks", "narrow", "sum_year"] {
+        args.remove(key);
+    }
+    let mut filters: Vec<Value> = args
+        .get("filters")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|f| f["dimension"] != place)
+        .cloned()
+        .collect();
+    let countries = match meta.worldbank {
+        true => Vec::new(),
+        false => {
+            let geo: Vec<String> = meta
+                .dims
+                .iter()
+                .find(|(d, _)| d == place)
+                .map(|(_, codes)| codes.iter().map(|(c, _)| c.clone()).collect())
+                .unwrap_or_default();
+            let countries = catalogue.countries(&geo)?;
+            if countries.is_empty() {
+                return Err(format!(
+                    "{} lists no country among its {} {place} codes",
+                    meta.id,
+                    geo.len()
+                ));
+            }
+            filters.push(json!({"dimension": place, "values": countries}));
+            countries
+        }
+    };
+    args.insert("filters".into(), Value::Array(filters));
+    let year = |k: &str| args.get("years").and_then(|y| y[k].as_i64());
+    let (Some(mut start), Some(end)) = (year("start"), year("end")) else {
+        return Err(format!(
+            "the main's args hold no years: {:?}",
+            args.get("years")
+        ));
+    };
+    for w in wants {
+        if let Want::HistoryYears(n) = w {
+            start = start.min(end - i64::from(*n) + 1);
+        }
+    }
+    args.insert("years".into(), json!({"start": start, "end": end}));
+    let (places, limit) = if meta.worldbank {
+        (meta.places.len(), next_params::MAX_ROWS_WORLDBANK)
+    } else {
+        (countries.len(), next_params::MAX_ROWS_EUROSTAT)
+    };
+    let estimate = places as u64 * (end - start + 1).max(0) as u64;
+    if estimate > limit {
+        return Err(format!(
+            "about {estimate} rows ({places} places over {} years), past the limit of {limit}",
+            end - start + 1
+        ));
+    }
+    args.insert(
+        "sum_input".into(),
+        json!({"main": main.file, "sheet": main.sheet, "wants": true}),
+    );
+    Ok(args)
+}
+
+/// The one fetch for a recipe's wants, made by the program after the claims pick and any composition fetch, never chosen by
+/// a model: when the registry holds a recipe that wants rows beyond its main's, the main's rows are read and the shape-only
+/// pick (next_run wanted_by) names the recipe a one-block page would be short for; its args (wants_args) are fetched once,
+/// within WANTS_FETCH_LIMIT, as sum inputs of the main, and the file kept as Prepared::wanted. One WANTS_EVENT when a recipe
+/// was named or something failed; any failure leaves `wanted` None and the page goes on as without wants (unlike the
+/// composition's fetch, which stops). A registry with no recipe that wants anything reads and fetches nothing.
+async fn wanted_rows<R: ToolRunner + Send + ?Sized>(
+    recorder: &mut Recorder<'_>,
+    tools: &mut R,
+    catalogue: &dyn Catalogue,
+    main: &mut Prepared,
+    question: &str,
+    cancel: &AtomicBool,
+) -> Result<(), Stop> {
+    let wanting = catalogue.recipes().iter().any(|r| !r.wants.is_empty());
+    record_group_calls(recorder, catalogue)?;
+    if !wanting {
+        return Ok(());
+    }
+    let began = Instant::now();
+    let meta = catalogue.table(&main.id);
+    let rows = match &meta {
+        None => Err(format!("the catalogue lists no {}", main.id)),
+        Some(meta) => std::fs::read_to_string(recorder.run_dir.join(&main.file))
+            .map_err(|e| format!("the fetched file {}: {e}", main.file))
+            .and_then(|csv| catalogue.series_rows(meta, &csv)),
+    };
+    let picked = rows
+        .as_ref()
+        .ok()
+        .and_then(|rows| crate::next_run::wanted_by(&*main, rows, catalogue, question));
+    record_group_calls(recorder, catalogue)?;
+    let (rows, meta) = match (rows, meta) {
+        (Ok(rows), Some(meta)) => (rows, meta),
+        (Err(why), _) => {
+            recorder.program_event(
+                WANTS_EVENT,
+                json!({"table": main.id, "outcome": "not read", "why": why}),
+            )?;
+            return Ok(());
+        }
+        (Ok(_), None) => unreachable!("rows are read only with the table's dimensions"),
+    };
+    let Some(recipe) = picked else {
+        return Ok(());
+    };
+    let wants: Vec<String> = recipe.wants.iter().map(|w| format!("{w:?}")).collect();
+    let mut event = json!({"table": main.id, "recipe": recipe.name, "wants": wants});
+    let asked = wants_args(main, &recipe.wants, &meta, &rows, catalogue);
+    record_group_calls(recorder, catalogue)?;
+    let args = match asked {
+        Ok(args) => args,
+        Err(why) => {
+            event["outcome"] = json!("not asked");
+            event["why"] = json!(why);
+            recorder.program_event(WANTS_EVENT, event)?;
+            return Ok(());
+        }
+    };
+    event["args"] = Value::Object(args.clone());
+    let (called, stopped) = timed_prepare(
+        recorder,
+        tools,
+        catalogue,
+        Value::Object(args),
+        cancel,
+        WANTS_FETCH_LIMIT,
+    )
+    .await?;
+    record_group_calls(recorder, catalogue)?;
+    let mode = mode_of(&called);
+    let details = called.details.clone().unwrap_or(Value::Null);
+    event["mode"] = json!(mode);
+    event["ms"] = json!(began.elapsed().as_millis() as u64);
+    match (stopped, details["filePath"].as_str()) {
+        (false, Some(file)) if mode == SUM_INPUT_MODE => {
+            event["outcome"] = json!("fetched");
+            event["file"] = json!(file);
+            event["rows"] = details["rows"].clone();
+            main.wanted = Some(Wanted {
+                recipe: recipe.name.clone(),
+                wants: recipe.wants.clone(),
+                file: file.to_string(),
+            });
+        }
+        _ => {
+            event["outcome"] = json!("not fetched");
+            event["why"] = json!(if stopped {
+                format!("stopped at {} s", WANTS_FETCH_LIMIT.as_secs_f64())
+            } else {
+                reason(&called)
+            });
+        }
+    }
+    recorder.program_event(WANTS_EVENT, event)?;
     Ok(())
 }
 
@@ -7232,7 +8587,7 @@ mod tests {
     }
 
     fn text_ask() -> Ask {
-        Ask::Text {
+        Ask::Text(Box::new(TextAsk {
             fields: BTreeMap::from([
                 ("1".to_string(), "{max.v.geo}最多（{max.v}）".to_string()),
                 ("2".to_string(), "各国发电量".to_string()),
@@ -7244,11 +8599,13 @@ mod tests {
             levels: Vec::new(),
             scoped: Vec::new(),
             titles: Vec::new(),
+            leads: Vec::new(),
             mark: String::new(),
             places: None,
             members: Vec::new(),
             unasked: Vec::new(),
-        }
+            terms: Vec::new(),
+        }))
     }
 
     #[test]
@@ -7371,12 +8728,15 @@ mod tests {
             pair.allowed["params"],
             json!({"t1.years": [1], "t1.breakdown": 2})
         );
+        // the example keeps the picked breakdown and leaves the split's item out, and passes when sent back
         assert_eq!(
             pair.example,
-            json!({"step": "table", "pick": [1], "params": {"t1.years": 1, "t1.breakdown": 1, "t1.nrg_bal": 1}})
+            json!({"step": "table", "pick": [1], "params": {"t1.years": 1, "t1.breakdown": 2}})
         );
+        assert!(ask.check(&pair.example).is_ok());
         let years = ask.check(&json!({"step": "table", "pick": [1], "params": {"t1.years": 2, "t1.breakdown": 2}})).unwrap_err();
         assert_eq!(years.problem, "t1.breakdown 2 (nrg_bal) with t1.years 2 gives a page no filled chart can draw: set t1.years to one of [1], or t1.breakdown 1");
+        assert_eq!(years.example, pair.example);
         assert_eq!(
             ask.check(
                 &json!({"step": "table", "pick": [1], "params": {"t1.years": 1, "t1.breakdown": 2}})
@@ -7394,6 +8754,11 @@ mod tests {
             missing.problem,
             "params needs item 't1.nrg_bal' as one of its option numbers 1 to 4"
         );
+        assert_eq!(
+            missing.example["params"],
+            json!({"t1.years": 1, "t1.breakdown": 1, "t1.nrg_bal": 1})
+        );
+        assert!(ask.check(&missing.example).is_ok());
         assert!(ask.check(&json!({"step": "table", "pick": [1], "params": {"t1.years": 2, "t1.breakdown": 1, "t1.nrg_bal": 1}})).is_ok());
         // out of range stays the range refusal
         let range = ask.check(&json!({"step": "table", "pick": [1], "params": {"t1.years": 3, "t1.breakdown": 2}})).unwrap_err();
@@ -7443,8 +8808,9 @@ mod tests {
         assert_eq!(given.allowed["params"], json!({"t1.breakdown": 4}));
         assert_eq!(
             given.example,
-            json!({"step": "table", "pick": [1], "params": {"t1.breakdown": 1, "t1.nrg_bal": 1}})
+            json!({"step": "table", "pick": [1], "params": {"t1.breakdown": 4}})
         );
+        assert!(ask.check(&given.example).is_ok());
         // left out, the program gives the flow's years (the latest only)
         assert_eq!(
             ask.check(&json!({"step": "table", "pick": [1], "params": {"t1.breakdown": 4}})),
@@ -7549,6 +8915,11 @@ mod tests {
         );
         assert_eq!(given.allowed["params"], json!({"t1.breakdown": 2}));
         assert_eq!(
+            given.example,
+            json!({"step": "table", "pick": [1], "params": {"t1.breakdown": 2}})
+        );
+        assert!(ask.check(&given.example).is_ok());
+        assert_eq!(
             ask.check(&json!({"step": "table", "pick": [1], "params": {"t1.breakdown": 2}})),
             Ok(Choice::Table {
                 relation: None,
@@ -7572,6 +8943,127 @@ mod tests {
         assert_eq!(
             missing.problem,
             "params needs item 't1.years' as one of its option numbers 1 to 2"
+        );
+    }
+
+    /// Stand-in q2 11-28: t1.breakdown 3 with t1.nrg_bal missing was refused with an example of every item 1; the model
+    /// copied its t2.nrg_bal 1 beside t2.breakdown 4 and was refused again. The example is the answer's own: valid values
+    /// as given, a missing one 1, the items a picked split leaves out not there; sent back, it passes.
+    #[test]
+    fn a_refused_table_answer_s_example_keeps_its_picks_and_passes_when_sent_back() {
+        let table = |n: usize| {
+            vec![
+                (format!("t{n}.breakdown"), 4),
+                (format!("t{n}.nrg_bal"), 8),
+                (format!("t{n}.unit"), 3),
+            ]
+        };
+        let energy = || {
+            vec![
+                Split {
+                    option: 2,
+                    dim: "nrg_bal".into(),
+                    years: vec![1, 2],
+                    member: true,
+                },
+                Split {
+                    option: 3,
+                    dim: "siec".into(),
+                    years: vec![1, 2],
+                    member: false,
+                },
+                Split {
+                    option: 4,
+                    dim: "siec>nrg_bal".into(),
+                    years: vec![1],
+                    member: true,
+                },
+            ]
+        };
+        let q2 = Ask::Table {
+            count: 2,
+            most: 2,
+            items: vec![table(1), table(2)],
+            splits: vec![energy(), energy()],
+            relation_due: false,
+            held: Vec::new(),
+        };
+        let kept = json!({"step": "table", "pick": [1, 2], "params": {"t1.breakdown": 3, "t1.nrg_bal": 1, "t1.unit": 1, "t2.breakdown": 4, "t2.unit": 1}});
+        let passed = Ok(Choice::Table {
+            relation: None,
+            picks: vec![1, 2],
+            params: BTreeMap::from([
+                ("t1.breakdown".into(), 3),
+                ("t1.nrg_bal".into(), 1),
+                ("t1.unit".into(), 1),
+                ("t2.breakdown".into(), 4),
+                ("t2.unit".into(), 1),
+                ("t2.years".into(), 1),
+            ]),
+        });
+        // reply 3: t1.nrg_bal missing
+        let missing = q2.check(&json!({"step": "table", "pick": [1, 2], "params": {"t1.breakdown": 3, "t1.unit": 1, "t2.breakdown": 4, "t2.unit": 1}})).unwrap_err();
+        assert_eq!(
+            missing.problem,
+            "params needs item 't1.nrg_bal' as one of its option numbers 1 to 8"
+        );
+        assert_eq!(missing.example, kept);
+        assert_eq!(q2.check(&missing.example), passed);
+        // reply 4: t2.nrg_bal beside t2.breakdown 4
+        let placed = q2.check(&json!({"step": "table", "pick": [1, 2], "params": {"t1.breakdown": 3, "t1.nrg_bal": 1, "t1.unit": 1, "t2.breakdown": 4, "t2.nrg_bal": 1, "t2.unit": 1}})).unwrap_err();
+        assert!(
+            placed
+                .problem
+                .starts_with("t2.breakdown 4 (siec>nrg_bal) takes"),
+            "{}",
+            placed.problem
+        );
+        assert_eq!(placed.example, kept);
+        assert_eq!(q2.check(&placed.example), passed);
+        // a citizen split that takes the ring's years, beside a table with no split: the years item is left out of t1 only,
+        // t2's valid years kept and its missing unit 1
+        let ring = Ask::Table {
+            count: 2,
+            most: 2,
+            items: vec![
+                vec![("t1.years".into(), 2), ("t1.breakdown".into(), 2)],
+                vec![("t2.years".into(), 2), ("t2.unit".into(), 3)],
+            ],
+            splits: vec![
+                vec![Split {
+                    option: 2,
+                    dim: "citizen".into(),
+                    years: Vec::new(),
+                    member: false,
+                }],
+                Vec::new(),
+            ],
+            relation_due: false,
+            held: Vec::new(),
+        };
+        let years = ring.check(&json!({"step": "table", "pick": [1, 2], "params": {"t1.years": 1, "t1.breakdown": 2, "t2.years": 2}})).unwrap_err();
+        assert!(
+            years
+                .problem
+                .starts_with("t1.breakdown 2 (citizen) takes the ring's years"),
+            "{}",
+            years.problem
+        );
+        assert_eq!(
+            years.example,
+            json!({"step": "table", "pick": [1, 2], "params": {"t1.breakdown": 2, "t2.years": 2, "t2.unit": 1}})
+        );
+        assert_eq!(
+            ring.check(&years.example),
+            Ok(Choice::Table {
+                relation: None,
+                picks: vec![1, 2],
+                params: BTreeMap::from([
+                    ("t1.breakdown".into(), 2),
+                    ("t2.unit".into(), 1),
+                    ("t2.years".into(), 2),
+                ]),
+            })
         );
     }
 
@@ -7955,7 +9447,7 @@ mod tests {
         assert_eq!(schema["properties"]["answers"]["required"], json!(ids));
         assert_eq!(
             schema["properties"]["answers"]["properties"]["single_focus"]["description"],
-            "yes if the page has one visual focal point and uses one accent colour for it"
+            "yes if each colour means one thing; the one accent colour is the title's subject"
         );
     }
 
@@ -8052,19 +9544,23 @@ mod tests {
             "1".to_string(),
             "{first.name}在{first.year}最高".to_string(),
         )]);
-        let ask = |periods: &[&str]| Ask::Text {
-            fields: fields.clone(),
-            slots: Vec::new(),
-            numbers: Vec::new(),
-            periods: periods.iter().map(|p| p.to_string()).collect(),
-            changes: Vec::new(),
-            levels: Vec::new(),
-            scoped: Vec::new(),
-            titles: Vec::new(),
-            mark: String::new(),
-            places: None,
-            members: Vec::new(),
-            unasked: Vec::new(),
+        let ask = |periods: &[&str]| {
+            Ask::Text(Box::new(TextAsk {
+                fields: fields.clone(),
+                slots: Vec::new(),
+                numbers: Vec::new(),
+                periods: periods.iter().map(|p| p.to_string()).collect(),
+                changes: Vec::new(),
+                levels: Vec::new(),
+                scoped: Vec::new(),
+                titles: Vec::new(),
+                leads: Vec::new(),
+                mark: String::new(),
+                places: None,
+                members: Vec::new(),
+                unasked: Vec::new(),
+                terms: Vec::new(),
+            }))
         };
         let answer = |t: &str| json!({"step": "text", "text": {"1": t}, "names": {}});
         let monthly = ask(&["2026-08"]);
@@ -8109,22 +9605,26 @@ mod tests {
         ] {
             assert_eq!(level_question(change), None, "{change}");
         }
-        let ask = |changes: &[&str]| Ask::Text {
-            fields: BTreeMap::from([
-                ("1".to_string(), "变化多大".to_string()),
-                ("2".to_string(), "各自变了多少".to_string()),
-            ]),
-            slots: Vec::new(),
-            numbers: Vec::new(),
-            periods: Vec::new(),
-            changes: changes.iter().map(|c| c.to_string()).collect(),
-            levels: Vec::new(),
-            scoped: Vec::new(),
-            titles: Vec::new(),
-            mark: String::new(),
-            places: None,
-            members: Vec::new(),
-            unasked: Vec::new(),
+        let ask = |changes: &[&str]| {
+            Ask::Text(Box::new(TextAsk {
+                fields: BTreeMap::from([
+                    ("1".to_string(), "变化多大".to_string()),
+                    ("2".to_string(), "各自变了多少".to_string()),
+                ]),
+                slots: Vec::new(),
+                numbers: Vec::new(),
+                periods: Vec::new(),
+                changes: changes.iter().map(|c| c.to_string()).collect(),
+                levels: Vec::new(),
+                scoped: Vec::new(),
+                titles: Vec::new(),
+                leads: Vec::new(),
+                mark: String::new(),
+                places: None,
+                members: Vec::new(),
+                unasked: Vec::new(),
+                terms: Vec::new(),
+            }))
         };
         let answer = |n: &str, t: &str| json!({"step": "text", "text": {n: t}, "names": {}});
         let refused = ask(&["1"]).check(&answer("1", "哪国最高")).unwrap_err();
@@ -8185,19 +9685,23 @@ mod tests {
     /// as the example; a wording with none passes, and so does every field of a page with no level title.
     #[test]
     fn a_change_word_is_refused_in_a_level_title() {
-        let ask = |levels: &[&str]| Ask::Text {
-            fields: BTreeMap::from([("1".to_string(), "各国温室气体排放量".to_string())]),
-            slots: Vec::new(),
-            numbers: Vec::new(),
-            periods: Vec::new(),
-            changes: Vec::new(),
-            levels: levels.iter().map(|c| c.to_string()).collect(),
-            scoped: Vec::new(),
-            titles: Vec::new(),
-            mark: String::new(),
-            places: None,
-            members: Vec::new(),
-            unasked: Vec::new(),
+        let ask = |levels: &[&str]| {
+            Ask::Text(Box::new(TextAsk {
+                fields: BTreeMap::from([("1".to_string(), "各国温室气体排放量".to_string())]),
+                slots: Vec::new(),
+                numbers: Vec::new(),
+                periods: Vec::new(),
+                changes: Vec::new(),
+                levels: levels.iter().map(|c| c.to_string()).collect(),
+                scoped: Vec::new(),
+                titles: Vec::new(),
+                leads: Vec::new(),
+                mark: String::new(),
+                places: None,
+                members: Vec::new(),
+                unasked: Vec::new(),
+                terms: Vec::new(),
+            }))
         };
         let answer = |t: &str| json!({"step": "text", "text": {"1": t}, "names": {}});
         for (title, word) in [
@@ -8280,27 +9784,371 @@ mod tests {
         }
     }
 
+    /// The finding sentences a run drafts its dek from (DEK_FINDINGS), filled as finding_of fills them: the place's name
+    /// placeholder, the two ends' times and the finding's fact {lead}, whose value is the size of the change.
+    fn finding_dek(finding: crate::shape_registry::Finding) -> String {
+        crate::shape_registry::DEK_FINDINGS
+            .iter()
+            .find(|(f, _, _)| *f == finding)
+            .expect("a dek per finding")
+            .1
+            .replace("{y0}", "{lead0.t}")
+            .replace("{y1}", "{lead1.t}")
+            .replace("{name}", "{name.DE}")
+            .replace("{value}", "{lead}")
+    }
+
+    /// A text ask of a title and a dek (field 2) drafted as given.
+    fn dek_ask(dek: &str) -> Ask {
+        Ask::Text(Box::new(TextAsk {
+            fields: BTreeMap::from([
+                ("1".to_string(), "各方的变化".to_string()),
+                ("2".to_string(), dek.to_string()),
+            ]),
+            slots: Vec::new(),
+            numbers: Vec::new(),
+            periods: Vec::new(),
+            changes: Vec::new(),
+            levels: Vec::new(),
+            scoped: Vec::new(),
+            titles: Vec::new(),
+            leads: Vec::new(),
+            mark: String::new(),
+            places: None,
+            members: Vec::new(),
+            unasked: Vec::new(),
+            terms: Vec::new(),
+        }))
+    }
+
+    /// A number prints its size (a change of -75% prints 75%): the dek's word says which way, picked from the fact's sign
+    /// (Shrank for a change below 0, Grew above). A rewording that says the other way next to the placeholder ("rose 75%" for
+    /// a fall) is refused with both words, the rule, this way's words and the draft; the draft's way, no way word, a clause with
+    /// no placeholder, a measure's name that holds a way's character, and a draft that says no way (a level) pass.
+    #[test]
+    fn a_rewording_that_turns_a_signed_numbers_way_is_refused() {
+        use crate::shape_registry::Finding;
+        let answer = |t: &str| json!({"step": "text", "text": {"2": t}, "names": {}});
+        // -75%: the run drafts the fall's sentence, its {lead} the earlier value minus the later
+        let fell = finding_dek(Finding::Shrank);
+        assert_eq!(fell, "{lead0.t}至{lead1.t}，{name.DE}下降{lead}");
+        let refused = dek_ask(&fell)
+            .check(&answer("{lead0.t}至{lead1.t}，{name.DE}上涨{lead}"))
+            .unwrap_err();
+        assert!(
+            refused
+                .problem
+                .starts_with("field '2': '涨' says the other way than the draft's '降'; "),
+            "{}",
+            refused.problem
+        );
+        let (_, fall) = direction_words();
+        assert!(
+            refused.problem.contains(DIRECTION_RULE)
+                && refused.problem.contains(&fall.join(", "))
+                && refused.problem.ends_with(&format!("e.g. '{fell}'")),
+            "{}",
+            refused.problem
+        );
+        assert!(dek_ask(&fell)
+            .check(&answer("{lead0.t}至{lead1.t}，{name.DE}大幅下降{lead}"))
+            .is_ok());
+        assert!(dek_ask(&fell)
+            .check(&answer("{lead0.t}至{lead1.t}，{name.DE}回落{lead}"))
+            .is_ok());
+        // +75%: the rise's sentence; a fall word next to its number is refused
+        let grew = finding_dek(Finding::Grew);
+        let refused = dek_ask(&grew)
+            .check(&answer("{lead0.t}至{lead1.t}，{name.DE}下降{lead}"))
+            .unwrap_err();
+        assert!(
+            refused
+                .problem
+                .starts_with("field '2': '降' says the other way than the draft's '增'; "),
+            "{}",
+            refused.problem
+        );
+        // the largest fall's dek: either clause that holds a placeholder may not turn it
+        let fall_most = finding_dek(Finding::Fall);
+        for turned in [
+            "{lead0.t}至{lead1.t}，{name.DE}降幅最大，增加{lead}",
+            "{lead0.t}至{lead1.t}，{name.DE}增幅最大，减少{lead}",
+        ] {
+            assert!(
+                dek_ask(&fall_most).check(&answer(turned)).is_err(),
+                "{turned}"
+            );
+        }
+        // no way word: left alone, the draft's way is not forced on it
+        assert!(dek_ask(&fell)
+            .check(&answer("{lead0.t}至{lead1.t}，{name.DE}变动{lead}"))
+            .is_ok());
+        // a clause with no placeholder says what no number of the page shows: left alone
+        assert!(dek_ask(&fell)
+            .check(&answer(
+                "{lead0.t}至{lead1.t}，{name.DE}下降{lead}，此前曾经上升"
+            ))
+            .is_ok());
+        // a measure's name ("value added (measure)", LEVEL_TERMS_ZH) holds a rise word's character and says no way
+        assert!(dek_ask(&fell)
+            .check(&answer(
+                "{lead0.t}至{lead1.t}，{name.DE}工业增加值下降{lead}"
+            ))
+            .is_ok());
+        // an unsigned fact (a level, op last) under a draft that says no way: ignored
+        let level = "{lead1.t}，{name.DE}为{lead1}";
+        assert!(dek_ask(level)
+            .check(&answer("{lead1.t}，{name.DE}升至{lead1}"))
+            .is_ok());
+        assert_eq!(direction_against("{name.DE}升至{lead1}", level), None);
+        // a draft with no placeholder (a title frame) has no number to turn
+        assert_eq!(direction_against("各方下降", "各方的增长"), None);
+    }
+
+    /// The direction words read the program's own sentences the way their finding says: every rise and growth finding's dek
+    /// and headline one way up, every fall and shrink one way down, the others (a level, a share, a part, a position) no way;
+    /// each such draft passes as itself. The two lists share no word, and none is a bare "more" character or "less" character.
+    #[test]
+    fn the_direction_words_read_the_findings_own_way() {
+        use crate::shape_registry::{Finding, DEK_FINDINGS, HEADLINES, HERO_LABELS};
+        let (rise, fall) = direction_words();
+        assert!(rise.len() >= 5 && fall.len() >= 5, "{rise:?} {fall:?}");
+        assert!(rise.iter().all(|w| !fall.contains(w)));
+        assert!(!rise.contains(&"多") && !fall.contains(&"少"));
+        let way = |text: &str| {
+            let own = own_words(text);
+            match (first_of(&own, &rise), first_of(&own, &fall)) {
+                (Some(_), None) => Some(true),
+                (None, Some(_)) => Some(false),
+                _ => None,
+            }
+        };
+        let rows = DEK_FINDINGS
+            .iter()
+            .map(|(f, plain, scoped)| (*f, [*plain, *scoped]))
+            .chain(
+                HEADLINES
+                    .iter()
+                    .map(|(f, plain, scoped)| (*f, [*plain, *scoped])),
+            );
+        for (finding, words) in rows {
+            let want = match finding {
+                Finding::Rise | Finding::Grew => Some(true),
+                Finding::Fall | Finding::Shrank => Some(false),
+                _ => None,
+            };
+            for text in words {
+                assert_eq!(way(text), want, "{finding:?}: {text}");
+                assert_eq!(direction_against(text, text), None, "{text}");
+            }
+        }
+        for (kind, label) in HERO_LABELS {
+            assert_eq!(direction_against(label, label), None, "{kind}: {label}");
+        }
+    }
+
+    /// 12-04: the same placeholders in another order can turn a comparison (same_placeholders reads a set, so every rewording
+    /// here passed it). A pair the draft compares, a lead_compare word between them or two names in a clause that compares,
+    /// keeps its order: the names swapped, or the numbers swapped, is refused with both placeholders, ORDER_RULE and the
+    /// draft. The draft as itself, a word added, and a year moved where no comparison stands pass; the mirror ("B lower than A" for "A higher than B") passes, and the same word with the
+    /// places turned is refused.
+    #[test]
+    fn a_rewording_that_swaps_compared_placeholders_is_refused() {
+        let answer = |t: &str| json!({"step": "text", "text": {"2": t}, "names": {}});
+        let draft = "{lead1.t}，{name.DE}比{name.FR}高{lead}";
+        let swapped = "{lead1.t}，{name.FR}比{name.DE}高{lead}";
+        // the old check alone: the swapped wording holds the draft's placeholder set
+        assert!(same_placeholders(draft, swapped).is_ok());
+        let refused = dek_ask(draft).check(&answer(swapped)).unwrap_err();
+        assert!(
+            refused
+                .problem
+                .starts_with("field '2': {name.FR} now stands before {name.DE}; ")
+                && refused.problem.contains(ORDER_RULE)
+                && refused.problem.ends_with(&format!("e.g. '{draft}'")),
+            "{}",
+            refused.problem
+        );
+        // the numbers swapped under the names: "higher than" stands between {lead1} and {name.FR}
+        let numbers = "{name.DE}的{lead1}高于{name.FR}的{lead0}";
+        assert_eq!(
+            order_turned("{name.DE}的{lead0}高于{name.FR}的{lead1}", numbers),
+            Some(("lead1".to_string(), "name.FR".to_string()))
+        );
+        // two names under "is" word…"de" particle…"times" word: the comparison word stands after both
+        assert_eq!(
+            order_turned(
+                "{name.FR}是{name.DE}的{times}倍",
+                "{name.DE}是{name.FR}的{times}倍"
+            ),
+            Some(("name.DE".to_string(), "name.FR".to_string()))
+        );
+        // the mirror: the places and the comparison word turned at once say the same thing, and pass
+        assert_eq!(
+            order_turned("{lead1.t}，{name.FR}比{name.DE}低{lead}", draft),
+            None
+        );
+        assert!(dek_ask(draft)
+            .check(&answer("{lead1.t}，{name.FR}比{name.DE}低{lead}"))
+            .is_ok());
+        // the places turned and the word kept: refused. (The word turned and the places kept, "than" character..."low" character for "than" character..."high" character, is a direction
+        // swap the rise/fall lists do not hold single "high" character/"low" character for; not covered here.)
+        assert_eq!(
+            order_turned("{lead1.t}，{name.FR}比{name.DE}高出{lead}", draft),
+            Some(("name.DE".to_string(), "name.FR".to_string()))
+        );
+        // positive controls: the draft as itself, a word added
+        assert!(dek_ask(draft).check(&answer(draft)).is_ok());
+        assert!(dek_ask(draft)
+            .check(&answer("{lead1.t}，{name.DE}比{name.FR}高出{lead}"))
+            .is_ok());
+        // no comparison between them: the years and the name move freely
+        let fell = "{lead0.t}至{lead1.t}，{name.DE}下降{lead}";
+        let moved = "{name.DE}在{lead0.t}至{lead1.t}间下降{lead}";
+        assert_eq!(order_turned(moved, fell), None);
+        assert!(dek_ask(fell).check(&answer(moved)).is_ok());
+        // two names in a clause that compares nothing
+        assert_eq!(
+            order_turned("{name.FR}和{name.DE}", "{name.DE}和{name.FR}"),
+            None
+        );
+    }
+
+    /// 12-04: the top and the bottom end of a set, and the two units of a comparison ("times" word, "percentage points"), are pairs a rewording may
+    /// not turn, read as the rise and fall words are (direction_families). Each turn here passed before (the rise and fall
+    /// words alone); a draft that says both ends ("highest" … "lowest") has no side and is left alone, as a draft of both ways is.
+    #[test]
+    fn a_rewording_that_swaps_an_extreme_or_a_unit_is_refused() {
+        let answer = |t: &str| json!({"step": "text", "text": {"2": t}, "names": {}});
+        let top = "{max.v.geo}最高，为{max.v}";
+        assert_eq!(
+            direction_against("{max.v.geo}最低，为{max.v}", top),
+            Some(("最低", "最高"))
+        );
+        let refused = dek_ask(top)
+            .check(&answer("{max.v.geo}最低，为{max.v}"))
+            .unwrap_err();
+        let [_, (ends, _), _] = direction_families();
+        assert!(
+            refused
+                .problem
+                .starts_with("field '2': '最低' says the other way than the draft's '最高'; ")
+                && refused.problem.contains(DIRECTION_RULE)
+                && refused.problem.contains(&ends.join(", ")),
+            "{}",
+            refused.problem
+        );
+        assert_eq!(
+            direction_against("{min.v.geo}最多，为{min.v}", "{min.v.geo}最少，为{min.v}"),
+            Some(("最多", "最少"))
+        );
+        // the unit turned: points for times, times for points
+        assert_eq!(
+            direction_against(
+                "{name.DE}比{name.FR}高{gap}倍",
+                "{name.DE}比{name.FR}高{gap}个百分点"
+            ),
+            Some(("倍", "百分点"))
+        );
+        assert_eq!(
+            direction_against(
+                "{name.DE}比{name.FR}高{times}个百分点",
+                "{name.DE}是{name.FR}的{times}倍"
+            ),
+            Some(("百分点", "倍"))
+        );
+        // the draft's own side kept: passes
+        assert_eq!(direction_against("{max.v.geo}居首，为{max.v}", top), None);
+        assert!(dek_ask(top).check(&answer(top)).is_ok());
+        // a draft that says both ends has no side: left alone
+        let both = "{y1}，{name}最高，为{value}，比最低的{other}高{gap}";
+        assert_eq!(
+            direction_against("{y1}，{name}最低，为{value}，比最高的{other}高{gap}", both),
+            None
+        );
+        // no word is on both sides of a pair, and no pair repeats the rise and fall words
+        let (rise, fall) = direction_words();
+        for (up, down) in direction_families() {
+            assert!(!up.is_empty() && !down.is_empty());
+            assert!(up.iter().all(|w| !down.contains(w)), "{up:?} {down:?}");
+        }
+        for (up, down) in direction_families().into_iter().skip(1) {
+            assert!(
+                up.iter()
+                    .chain(&down)
+                    .all(|w| !rise.contains(w) && !fall.contains(w)),
+                "{up:?} {down:?}"
+            );
+        }
+    }
+
+    /// 12-04: a single "fall" character, "rise" character or "reduce" character inside a compound that says no direction ("precipitation", "value added", "emission cut") is no direction word: read
+    /// without the knowledge group's DIRECTION_FREE_ZH. Before, "precipitation is up" under a rise draft was refused as a fall, "value-added tax" under a
+    /// fall draft as a rise, and a draft "precipitation rises" ("fall" character and "rise" character both) had no way, so its turn passed; now the first two pass and
+    /// the turn is refused.
+    #[test]
+    fn a_compound_word_says_no_direction() {
+        // a rise drafted; "precipitation" (rain and snow) says no fall
+        assert_eq!(
+            direction_against("{name.DE}的降水量多出{lead}", "{name.DE}增加{lead}"),
+            None
+        );
+        // a fall drafted; "value-added tax" says no rise
+        assert_eq!(
+            direction_against("{name.DE}增值税少了{lead}", "{name.DE}减少{lead}"),
+            None
+        );
+        // "emission cut" under a rise draft says no fall
+        assert_eq!(
+            direction_against("{name.DE}的减排量多出{lead}", "{name.DE}增加{lead}"),
+            None
+        );
+        // a draft that names "precipitation" keeps its rise, and a fall word next to its number turns it
+        let rain = "{name.DE}降水量增加{lead}";
+        assert_eq!(
+            direction_against("{name.DE}降水量减少{lead}", rain),
+            Some(("减", "增"))
+        );
+        assert_eq!(
+            direction_against("{name.DE}降水量下降{lead}", rain),
+            Some(("降", "增"))
+        );
+        assert_eq!(direction_against(rain, rain), None);
+        // each free word holds a rise or fall word's character and is none of them itself
+        let (rise, fall) = direction_words();
+        let free = split_words(crate::next_knowledge::DIRECTION_FREE_ZH);
+        assert!(free.len() >= 8, "{free:?}");
+        for w in free {
+            assert!(!rise.contains(&w) && !fall.contains(&w), "{w}");
+            assert!(first_of(w, &rise).or(first_of(w, &fall)).is_some(), "{w}");
+        }
+    }
+
     /// A scoped stand-in title ranked and was put back after acceptance, unsaid: on a field `scoped` lists, a wording that
     /// differs from its draft and holds a SUPERLATIVES word is refused with the word, the rule and its example; a field as
     /// drafted, and every field of a page not scoped, pass as before.
     #[test]
     fn a_ranking_word_is_refused_only_in_a_reworded_field_of_a_scoped_page() {
-        let ask = |scoped: &[&str]| Ask::Text {
-            fields: BTreeMap::from([
-                ("1".to_string(), "变化多大".to_string()),
-                ("2".to_string(), "{max.v.geo}最多".to_string()),
-            ]),
-            slots: Vec::new(),
-            numbers: Vec::new(),
-            periods: Vec::new(),
-            changes: vec!["1".to_string()],
-            levels: Vec::new(),
-            scoped: scoped.iter().map(|s| s.to_string()).collect(),
-            titles: Vec::new(),
-            mark: String::new(),
-            places: None,
-            members: Vec::new(),
-            unasked: Vec::new(),
+        let ask = |scoped: &[&str]| {
+            Ask::Text(Box::new(TextAsk {
+                fields: BTreeMap::from([
+                    ("1".to_string(), "变化多大".to_string()),
+                    ("2".to_string(), "{max.v.geo}最多".to_string()),
+                ]),
+                slots: Vec::new(),
+                numbers: Vec::new(),
+                periods: Vec::new(),
+                changes: vec!["1".to_string()],
+                levels: Vec::new(),
+                scoped: scoped.iter().map(|s| s.to_string()).collect(),
+                titles: Vec::new(),
+                leads: Vec::new(),
+                mark: String::new(),
+                places: None,
+                members: Vec::new(),
+                unasked: Vec::new(),
+                terms: Vec::new(),
+            }))
         };
         let answer = |n: &str, t: &str| json!({"step": "text", "text": {n: t}, "names": {}});
         let both = ask(&["1", "2"]);
@@ -8351,31 +10199,54 @@ mod tests {
         }
     }
 
-    /// The four stand-in titles asked ("…谁升得更快", "…谁的变化最大", "…从哪里来"): on the field `titles` lists, a wording
-    /// with a question mark or a QUESTION_WORDS word is refused with the field, the word, the rule and the field's draft as
-    /// the example; a label and a conclusion pass, and so does a question in any other field. Every wording a rule suggests
-    /// passes the title check on a change page that is scoped, so on every page kind.
+    /// The four stand-in titles asked ("…"who rises faster"", "…"whose change is largest"", "…"where from""). A title is a label, a conclusion or a
+    /// question (user 12-03 22:40): on the field `titles` lists, a wording with a question mark or a QUESTION_WORDS word
+    /// passes only over a lead (the `leads` field, as the same answer words it, else as drafted) that prints a number from
+    /// the data through a fact placeholder and holds a lead_compare() word. Over a lead that does not (a frame's dek with no
+    /// placeholder, a lead of a name and a time only, one with no comparison, one reworded in the same answer to drop its
+    /// comparison, one whose only "most" character is the scope phrase's) or with no lead field, it is refused with the field, the word,
+    /// the lead's gap, the rule and the field's draft as the example. A label and a conclusion pass over any lead, and a
+    /// question in any other field passes. Every wording a rule suggests passes the title check on a change page that is
+    /// scoped, so on every page kind.
     #[test]
-    fn a_question_in_the_title_field_is_refused_and_a_label_or_a_conclusion_passes() {
-        let ask = |titles: &[&str], changes: &[&str], scoped: &[&str]| Ask::Text {
-            fields: BTreeMap::from([
-                ("1".to_string(), "各方的变化".to_string()),
-                ("2".to_string(), "各自变化的方向和幅度".to_string()),
-            ]),
-            slots: Vec::new(),
-            numbers: Vec::new(),
-            periods: Vec::new(),
-            changes: changes.iter().map(|c| c.to_string()).collect(),
-            levels: Vec::new(),
-            scoped: scoped.iter().map(|s| s.to_string()).collect(),
-            titles: titles.iter().map(|t| t.to_string()).collect(),
-            mark: String::new(),
-            places: None,
-            members: Vec::new(),
-            unasked: Vec::new(),
+    fn a_question_in_the_title_field_passes_only_over_a_lead_that_states_the_finding_and_a_label_or_a_conclusion_passes(
+    ) {
+        const FRAME: &str = "各自变化的方向和幅度";
+        const STATED: &str = "{lead1.t}，{name.SE}升幅最大，增加{lead}";
+        const MARK: &str = "在人口最多的{drawn}个经济体中";
+        let over =
+            |lead: &str, leads: &[&str], titles: &[&str], changes: &[&str], scoped: &[&str]| {
+                Ask::Text(Box::new(TextAsk {
+                    fields: BTreeMap::from([
+                        ("1".to_string(), "各方的变化".to_string()),
+                        ("2".to_string(), lead.to_string()),
+                    ]),
+                    slots: Vec::new(),
+                    numbers: Vec::new(),
+                    periods: Vec::new(),
+                    changes: changes.iter().map(|c| c.to_string()).collect(),
+                    levels: Vec::new(),
+                    scoped: scoped.iter().map(|s| s.to_string()).collect(),
+                    titles: titles.iter().map(|t| t.to_string()).collect(),
+                    leads: leads.iter().map(|l| l.to_string()).collect(),
+                    mark: if lead.contains(MARK) {
+                        MARK.to_string()
+                    } else {
+                        String::new()
+                    },
+                    places: None,
+                    members: Vec::new(),
+                    unasked: Vec::new(),
+                    terms: Vec::new(),
+                }))
+            };
+        let ask = |titles: &[&str], changes: &[&str], scoped: &[&str]| {
+            over(FRAME, &["2"], titles, changes, scoped)
         };
         let answer = |n: &str, t: &str| json!({"step": "text", "text": {n: t}, "names": {}});
         let titled = ask(&["1"], &[], &[]);
+        let stated = over(STATED, &["2"], &["1"], &[], &[]);
+        let no_number = "prints no number from the data";
         for (asked, word) in [
             ("欧盟各国可再生能源占比：谁升得更快", "谁"),
             ("欧盟庇护申请人从哪里来", "哪"),
@@ -8386,11 +10257,12 @@ mod tests {
             ("各国占比的变化？", "？"),
             ("各国占比的变化?", "?"),
         ] {
+            // over the frame's dek, which prints no number, a question is refused as before, now with the lead's gap
             let refused = titled.check(&answer("1", asked)).unwrap_err();
             assert!(
-                refused
-                    .problem
-                    .starts_with(&format!("field '1': '{word}' makes it a question; ")),
+                refused.problem.starts_with(&format!(
+                    "field '1': '{word}' makes it a question; its lead (field 2) {no_number}"
+                )),
                 "{asked}: {}",
                 refused.problem
             );
@@ -8402,7 +10274,38 @@ mod tests {
             );
             assert_eq!(
                 refused.allowed["titles"],
-                json!({"fields": ["1"], "words": QUESTION_WORDS})
+                json!({"fields": ["1"], "words": QUESTION_WORDS, "lead": ["2"], "compare": lead_compare()})
+            );
+            // over a lead that states the finding (a fact placeholder and a comparison word) the question passes
+            assert!(stated.check(&answer("1", asked)).is_ok(), "{asked}");
+            let both =
+                |lead: &str| json!({"step": "text", "text": {"1": asked, "2": lead}, "names": {}});
+            assert!(
+                stated
+                    .check(&both("{lead1.t}，{name.SE}增加{lead}，升幅居首"))
+                    .is_ok(),
+                "{asked}: reworded, the lead still compares"
+            );
+            let dropped = stated
+                .check(&both("{lead1.t}，{name.SE}增加{lead}"))
+                .unwrap_err();
+            assert!(
+                dropped.problem.starts_with(&format!(
+                    "field '1': '{word}' makes it a question; its lead (field 2) holds no comparison word"
+                )),
+                "{asked}: {}",
+                dropped.problem
+            );
+            // with no lead field a question has nothing to leave its finding to
+            let leadless = over(STATED, &[], &["1"], &[], &[])
+                .check(&answer("1", asked))
+                .unwrap_err();
+            assert!(
+                leadless.problem.starts_with(&format!(
+                    "field '1': '{word}' makes it a question; the ask holds no lead to state the finding"
+                )),
+                "{}",
+                leadless.problem
             );
             // only the title is a title: the dek may ask, and an ask with no title field refuses none of it
             assert!(titled.check(&answer("2", asked)).is_ok(), "{asked}");
@@ -8411,16 +10314,51 @@ mod tests {
                 "{asked}"
             );
         }
+        // what a lead must print: a fact (its own key or a row's value), not a name or a time alone; and a comparison that is
+        // the finding's, not the scope phrase's
+        for (lead, gap) in [
+            (STATED, None),
+            ("{max.v.geo}最多，为{max.v}", None),
+            ("{max.v.geo}最多，为{max.v|1}", None),
+            (FRAME, Some(no_number)),
+            ("{lead1.t}，{name.SE}最高", Some(no_number)),
+            ("{max.v.geo}最多", Some(no_number)),
+            (
+                "{lead0.t}至{lead1.t}，{name.SE}增长{lead}",
+                Some("holds no comparison word"),
+            ),
+            (
+                "{lead1.t}，在人口最多的{drawn}个经济体中，{name.SE}增长{lead}",
+                Some("holds no comparison word"),
+            ),
+            (
+                "{lead1.t}，在人口最多的{drawn}个经济体中，{name.SE}居首，为{lead}",
+                None,
+            ),
+        ] {
+            let mark = if lead.contains(MARK) { MARK } else { "" };
+            assert_eq!(
+                lead_gap(lead, mark).map(|g| g.starts_with(gap.unwrap_or("-"))),
+                gap.map(|_| true),
+                "{lead}"
+            );
+            let checked = over(lead, &["2"], &["1"], &[], &[]).check(&answer("1", "谁升得最快"));
+            assert_eq!(checked.is_ok(), gap.is_none(), "{lead}: {checked:?}");
+        }
         for (label_or_conclusion, kind) in [
             ("欧盟各国可再生能源占比", "a label"),
             ("各国庇护申请的来源", "a label"),
             ("北欧国家占比升幅居前", "a conclusion"),
             ("几乎每国的占比都在上升", "几乎 is no question"),
         ] {
-            assert!(
-                titled.check(&answer("1", label_or_conclusion)).is_ok(),
-                "{kind}: {label_or_conclusion}"
-            );
+            for lead in [FRAME, STATED] {
+                assert!(
+                    over(lead, &["2"], &["1"], &[], &[])
+                        .check(&answer("1", label_or_conclusion))
+                        .is_ok(),
+                    "{kind}: {label_or_conclusion} over {lead}"
+                );
+            }
         }
         assert!(ask(&[], &[], &[]).allowed().get("titles").is_none());
         let described = |a: &Ask| {
@@ -8430,8 +10368,16 @@ mod tests {
                 .to_string()
         };
         assert!(described(&titled).contains(TITLE_RULE));
+        assert!(
+            described(&titled).contains(&format!(
+                "(field 1; the lead: field 2; comparison words: {})",
+                lead_compare().join(", ")
+            )),
+            "{}",
+            described(&titled)
+        );
         assert!(!described(&ask(&[], &[], &[])).contains(TITLE_RULE));
-        // The rule names every word it refuses for; a wording a rule suggests asks nothing and passes as the title of a
+        // The rule names every word that makes a question; a wording a rule suggests asks nothing and passes as the title of a
         // scoped change page, the title check, the level check and the scope check together.
         assert!(QUESTION_WORDS.iter().all(|w| TITLE_RULE.contains(w)));
         let every = ask(&["1"], &["1"], &["1", "2"]);
@@ -8466,6 +10412,209 @@ mod tests {
                 "{suggested} is no rule's example"
             );
         }
+    }
+
+    /// A lead whose only "than" character or "most" character stands in a compound that compares nothing (next_knowledge COMPARE_FREE_ZH: a share's name,
+    /// "share", "ratio"; a time, "latest", "final") holds no comparison word, so a question title over it is refused as over a lead with no
+    /// comparison; a real comparison ("is" word…"de" particleN"times" word, "than" character…"high" character, and "share-than"…"high" character, where the compound goes and its "than" character stays) still passes.
+    #[test]
+    fn a_question_title_is_refused_over_a_lead_whose_only_comparison_character_is_in_a_compound_that_compares_nothing(
+    ) {
+        let over = |lead: &str| {
+            Ask::Text(Box::new(TextAsk {
+                fields: BTreeMap::from([
+                    ("1".to_string(), "各方的变化".to_string()),
+                    ("2".to_string(), lead.to_string()),
+                ]),
+                slots: Vec::new(),
+                numbers: Vec::new(),
+                periods: Vec::new(),
+                changes: Vec::new(),
+                levels: Vec::new(),
+                scoped: Vec::new(),
+                titles: vec!["1".to_string()],
+                leads: vec!["2".to_string()],
+                mark: String::new(),
+                places: None,
+                members: Vec::new(),
+                unasked: Vec::new(),
+                terms: Vec::new(),
+            }))
+        };
+        let asked = json!({"step": "text", "text": {"1": "谁升得最快"}, "names": {}});
+        for lead in [
+            "{lead1.t}，瑞典的可再生能源占比为{lead}",
+            "{lead1.t}，{name.SE}的可再生能源比例为{lead}",
+            "{lead1.t}，{name.SE}的工业比重为{lead}，比率稳定",
+            "最近，{name.SE}的可再生能源份额为{lead}",
+            "{name.SE}的最新数据为{lead}，最终和最初一样",
+            "{name.SE}最后一年为{lead}，最早一年更少见",
+            "比如{name.SE}，{lead1.t}为{lead}",
+        ] {
+            assert_eq!(
+                lead_gap(lead, ""),
+                Some("holds no comparison word"),
+                "{lead}"
+            );
+            let refused = over(lead).check(&asked).unwrap_err();
+            assert!(
+                refused.problem.starts_with(
+                    "field '1': '谁' makes it a question; its lead (field 2) holds no comparison word"
+                ),
+                "{lead}: {}",
+                refused.problem
+            );
+        }
+        for lead in [
+            "{lead1.t}，{name.SE}的占比是{name.BE}的{lead}倍",
+            "{lead1.t}，{name.SE}比{name.BE}高{lead}",
+            "{lead1.t}，{name.SE}的占比比{name.BE}高{lead}",
+            "{lead1.t}，{name.SE}的占比最高，为{lead}",
+            "最近，{name.SE}的比例高于{name.BE}，为{lead}",
+        ] {
+            assert_eq!(lead_gap(lead, ""), None, "{lead}");
+            assert!(over(lead).check(&asked).is_ok(), "{lead}");
+        }
+        // each compound is read as a space: no comparison word forms across the gap
+        assert_eq!(compare_read("占比比例"), "  ");
+        assert!(crate::next_knowledge::COMPARE_FREE_ZH
+            .split('、')
+            .all(|free| lead_compare().iter().all(|w| *w != free)));
+    }
+
+    /// A colon-label title (colon_label: two parts joined by a LABEL_COLONS mark, no fact; the run's block label, name
+    /// KICKER_JOIN frame, has the form) states no finding, so, as a question, it passes only over a lead whose FIRST sentence
+    /// (up to its first ., as next_ledger check_question_lead reads the page's dek) prints a fact and holds a comparison
+    /// word. A fact or a comparison only in a later sentence is none: the whole-lead read let such a lead through, and the
+    /// page check then refused the page. Refused, the title is told the lead's gap, the rule and its draft as the example. A
+    /// question title's lead is read in its first sentence the same. A title that prints a fact, a label with no colon and
+    /// a conclusion are no colon labels, and pass over any lead.
+    #[test]
+    fn a_colon_label_title_passes_only_over_a_lead_whose_first_sentence_states_the_finding() {
+        let over = |lead: &str| {
+            Ask::Text(Box::new(TextAsk {
+                fields: BTreeMap::from([
+                    ("1".to_string(), "各方的变化".to_string()),
+                    ("2".to_string(), lead.to_string()),
+                ]),
+                slots: Vec::new(),
+                numbers: Vec::new(),
+                periods: Vec::new(),
+                changes: Vec::new(),
+                levels: Vec::new(),
+                scoped: Vec::new(),
+                titles: vec!["1".to_string()],
+                leads: vec!["2".to_string()],
+                mark: String::new(),
+                places: None,
+                members: Vec::new(),
+                unasked: Vec::new(),
+                terms: Vec::new(),
+            }))
+        };
+        let titled = |t: &str| json!({"step": "text", "text": {"1": t}, "names": {}});
+        let block = format!("人口{}历年走势", crate::shape_registry::KICKER_JOIN);
+        for label in [block.as_str(), "可再生能源占比:各国对比"] {
+            assert!(colon_label(label), "{label}");
+            // the first sentence prints a fact and compares: "most" character ("share" read as a space), "than" character…"high" character, "is" word…"de" particleN"times" word
+            for lead in [
+                "{lead1.t}，{name.SE}的占比最高，为{lead}。各国差距在缩小",
+                "{lead1.t}，{name.SE}比{name.BE}高{lead}",
+                "{lead1.t}，{name.SE}的人口是{name.BE}的{lead}倍。此后变化不大",
+            ] {
+                assert_eq!(lead_gap(lead, ""), None, "{lead}");
+                assert!(
+                    over(lead).check(&titled(label)).is_ok(),
+                    "{label} over {lead}"
+                );
+            }
+            for (lead, gap) in [
+                // no comparison word at all
+                (
+                    "{lead1.t}，{name.SE}的人口为{lead}",
+                    "holds no comparison word",
+                ),
+                // the comparison only in the second sentence: the whole-lead read accepted it
+                (
+                    "{lead1.t}，{name.SE}的人口为{lead}。{name.SE}比{name.BE}高",
+                    "holds no comparison word",
+                ),
+                // a comparison but no fact in the first sentence (a name and a time only), the fact after it
+                (
+                    "{lead1.t}，{name.SE}比{name.BE}高。人口为{lead}",
+                    "prints no number from the data",
+                ),
+                ("{name.SE}的人口最多。", "prints no number from the data"),
+            ] {
+                assert!(
+                    lead_gap(lead, "").is_some_and(|g| g.starts_with(gap)),
+                    "{lead}: {:?}",
+                    lead_gap(lead, "")
+                );
+                let refused = over(lead).check(&titled(label)).unwrap_err();
+                assert!(
+                    refused.problem.starts_with(&format!(
+                        "field '1': '{label}' is a colon label; its lead (field 2) {gap}"
+                    )),
+                    "{label} over {lead}: {}",
+                    refused.problem
+                );
+                assert!(refused.problem.contains(TITLE_RULE), "{}", refused.problem);
+                assert!(
+                    refused.problem.ends_with(", e.g. '各方的变化'"),
+                    "{}",
+                    refused.problem
+                );
+            }
+        }
+        // a question title's lead is read in its first sentence too, as the page check reads it
+        let later = over("{lead1.t}，{name.SE}的人口为{lead}。{name.SE}比{name.BE}高")
+            .check(&titled("谁的人口最多"))
+            .unwrap_err();
+        assert!(
+            later.problem.starts_with(
+                "field '1': '谁' makes it a question; its lead (field 2) holds no comparison word"
+            ),
+            "{}",
+            later.problem
+        );
+        // no colon labels: a title that prints a fact, a bare label (an older gap the text step leaves), a conclusion
+        for title in ["人口：{lead}", "各方的变化", "瑞典人口最多"] {
+            assert!(!colon_label(title), "{title}");
+        }
+        for title in ["各方的变化", "瑞典人口最多"] {
+            assert!(
+                over("从最高到最低，看各自的位置")
+                    .check(&titled(title))
+                    .is_ok(),
+                "{title}"
+            );
+        }
+        // the marks are the page check's, and the block label's join is one of them
+        assert_eq!(LABEL_COLONS, ['：', ':']);
+        assert!(crate::shape_registry::KICKER_JOIN
+            .chars()
+            .all(|c| LABEL_COLONS.contains(&c)));
+    }
+
+    /// The text step's comparison words are the story page's lead test's: runtime/leaves_py/words.zh.json story.lead.compare
+    /// as written, split at its punctuation as story.py splits it (LEAD_COMPARE), so the text step asks for no lead the
+    /// page check refuses.
+    #[test]
+    fn the_lead_comparison_words_are_the_word_tables() {
+        let table: Value =
+            serde_json::from_str(include_str!("../runtime/leaves_py/words.zh.json")).unwrap();
+        assert_eq!(
+            table["story.lead.compare"],
+            json!(crate::next_knowledge::LEAD_COMPARE_ZH)
+        );
+        assert_eq!(
+            lead_compare(),
+            [
+                "比", "倍", "最", "居首", "高于", "低于", "超过", "不及", "不到", "差距", "领先",
+                "落后", "多于", "少于"
+            ]
+        );
     }
 
     #[test]
@@ -8669,24 +10818,85 @@ mod tests {
         }
     }
 
+    /// Dev n15 ("under five"), e11 (PM2.5) and n10 ("per hundred people"), rounds 17-19: the stand-ins left the term the question asked out of the
+    /// chart names, reading "no number" as barring it. The question's own number-free terms are named on the text ask (the
+    /// fields' and the names' descriptions), and a name that keeps one passes the checks as before; a question with none
+    /// adds nothing.
+    #[test]
+    fn the_text_ask_names_the_question_s_own_number_free_terms() {
+        assert_eq!(
+            number_free_terms("2023 年各国五岁以下儿童死亡率排名"),
+            vec!["五岁以下".to_string()]
+        );
+        assert_eq!(
+            number_free_terms("2010 年以来，中国、印度、印尼、泰国的 PM2.5 年均浓度各降了多少？"),
+            vec!["PM2.5".to_string()]
+        );
+        assert_eq!(
+            number_free_terms("二十国集团里，2023 年每百人移动电话签约数最高的五个是谁？"),
+            vec!["每百人".to_string()]
+        );
+        assert!(number_free_terms("欧盟各国失业率最新排名").is_empty());
+        let ask = |terms: Vec<String>| {
+            Ask::Text(Box::new(TextAsk {
+                fields: BTreeMap::from([("1".to_string(), "{first.name}最高".to_string())]),
+                slots: vec!["s1".to_string()],
+                numbers: Vec::new(),
+                periods: Vec::new(),
+                changes: Vec::new(),
+                levels: Vec::new(),
+                scoped: Vec::new(),
+                titles: Vec::new(),
+                leads: Vec::new(),
+                mark: String::new(),
+                places: None,
+                members: Vec::new(),
+                unasked: Vec::new(),
+                terms,
+            }))
+        };
+        let with = ask(vec!["五岁以下".to_string()]);
+        let schema = with.schema();
+        for key in ["text", "names"] {
+            let said = schema["properties"][key]["description"].as_str().unwrap();
+            assert!(
+                said.contains("the question's own terms 五岁以下 name no number"),
+                "{key}: {said}"
+            );
+        }
+        let without = ask(Vec::new()).schema();
+        assert!(!without["properties"]["names"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("own terms"));
+        // the checks are as before: the term passes in a name, a bare age does not
+        let named = |n: &str| json!({"step": "text", "text": {}, "names": {"s1": n}});
+        assert!(with.check(&named("五岁以下儿童死亡率")).is_ok());
+        assert!(with.check(&named("五岁儿童死亡率")).is_err());
+    }
+
     /// User 11-07: a count of places (三国, 两国, 四个经济体, 5个国家) is a number, allowed on the text step only when it is the
     /// number of places the page draws; at any other count, or an unknown one, it is refused as before, and a numeral that
     /// counts no place stays a number.
     #[test]
     fn a_count_of_places_passes_only_when_the_page_draws_that_many() {
-        let ask = |places: Option<usize>| Ask::Text {
-            fields: BTreeMap::from([("1".to_string(), "{first.name}最高".to_string())]),
-            slots: Vec::new(),
-            numbers: Vec::new(),
-            periods: Vec::new(),
-            changes: Vec::new(),
-            levels: Vec::new(),
-            scoped: Vec::new(),
-            titles: Vec::new(),
-            mark: String::new(),
-            places,
-            members: Vec::new(),
-            unasked: Vec::new(),
+        let ask = |places: Option<usize>| {
+            Ask::Text(Box::new(TextAsk {
+                fields: BTreeMap::from([("1".to_string(), "{first.name}最高".to_string())]),
+                slots: Vec::new(),
+                numbers: Vec::new(),
+                periods: Vec::new(),
+                changes: Vec::new(),
+                levels: Vec::new(),
+                scoped: Vec::new(),
+                titles: Vec::new(),
+                leads: Vec::new(),
+                mark: String::new(),
+                places,
+                members: Vec::new(),
+                unasked: Vec::new(),
+                terms: Vec::new(),
+            }))
         };
         let said = |text: &str| json!({"step": "text", "text": {"1": text}, "names": {}});
         for (text, n) in [
@@ -8745,7 +10955,7 @@ mod tests {
     /// checked as usual; any other string, and every other key, is left as sent.
     #[test]
     fn a_stringified_object_is_decoded_once_and_only_where_an_object_is_due() {
-        let text = Ask::Text {
+        let text = Ask::Text(Box::new(TextAsk {
             fields: BTreeMap::from([("1".to_string(), "{first.name}最高".to_string())]),
             slots: vec!["s1".into()],
             numbers: Vec::new(),
@@ -8754,11 +10964,13 @@ mod tests {
             levels: Vec::new(),
             scoped: Vec::new(),
             titles: Vec::new(),
+            leads: Vec::new(),
             mark: String::new(),
             places: None,
             members: Vec::new(),
             unasked: Vec::new(),
-        };
+            terms: Vec::new(),
+        }));
         let good = json!({"step": "text", "text": json!({"1": "{first.name}居首"}).to_string(), "names": json!({"s1": "占比"}).to_string()});
         assert_eq!(text.decode(&good).1, vec!["text", "names"]);
         assert!(text.check(&good).is_ok());
@@ -9748,7 +11960,7 @@ mod tests {
         assert!(of_type(&drove.events, YEARS_BACK_EVENT).is_empty());
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_source_that_does_not_answer_is_fetched_again_twice_then_stops_as_unreachable() {
         let _command = crate::group_guard::command_for_test("investigate");
         let failed = |why: &str| json!({"mode": "failed", "text": format!("Data preparation failed: SOURCE_ACCESS_FAILED: network evidence fetch {why}. Do not substitute synthetic data; try a bounded alternative source.")});
@@ -9888,6 +12100,110 @@ mod tests {
             );
             assert_eq!(drove.tools.args.len(), fetches);
         }
+    }
+
+    /// I17: a server error (HTTP 5xx) waits 10 s then 20 s before the next fetch, any other failure 2 s then 4 s, and the
+    /// circuit's three fetches are the same either way. The clock is paused, so the time is read off it, never slept.
+    #[tokio::test(start_paused = true)]
+    async fn a_server_error_waits_longer_than_other_failures_and_the_event_says_why() {
+        let _command = crate::group_guard::command_for_test("investigate");
+        let failed = |why: &str| json!({"mode": "failed", "text": format!("Data preparation failed: SOURCE_ACCESS_FAILED: network evidence fetch {why}. Do not substitute synthetic data; try a bounded alternative source.")});
+        let fetch = |details: Vec<Value>| {
+            drive(
+                &[],
+                vec![
+                    search_reply(),
+                    call("toolu_r", json!({"step": "table", "pick": [4]})),
+                ],
+                details,
+                offers(),
+            )
+        };
+        let waits = |drove: &Drove| {
+            of_type(&drove.events, FETCH_RETRY_EVENT)
+                .iter()
+                .map(|e| (e["waited_ms"].clone(), e["server_status"].clone()))
+                .collect::<Vec<_>>()
+        };
+        let timed = |details: Vec<Value>| async {
+            let began = tokio::time::Instant::now();
+            let drove = fetch(details).await;
+            (drove, began.elapsed())
+        };
+        let secs = std::time::Duration::from_secs;
+        // 1. a 500 and then the source answers: one retry after 10 s, the status in the event
+        let (drove, took) = timed(vec![
+            failed("returned HTTP 500 (1/3)"),
+            json!({"mode": "no_candidates"}),
+        ])
+        .await;
+        assert!(
+            matches!(drove.result, Err(Stop::TooFewClaims { .. })),
+            "{:?}",
+            drove.result
+        );
+        assert_eq!(drove.tools.args.len(), 2);
+        assert_eq!(waits(&drove), [(json!(10_000), json!(500))]);
+        assert_eq!(took, secs(10));
+        // 2. a server error on every fetch: three fetches (the circuit's limit), waits 10 s and 20 s, then the stop
+        let (drove, took) = timed(vec![
+            failed("returned HTTP 500 (1/3)"),
+            failed("returned HTTP 502 (2/3)"),
+            failed("returned HTTP 503 (3/3)"),
+        ])
+        .await;
+        assert!(
+            matches!(&drove.result, Err(Stop::SourceUnreachable { tries: 3, .. })),
+            "{:?}",
+            drove.result
+        );
+        assert_eq!(drove.tools.args.len(), 3);
+        assert_eq!(
+            waits(&drove),
+            [(json!(10_000), json!(500)), (json!(20_000), json!(502))]
+        );
+        assert_eq!(took, secs(30));
+        // 3. a connection error, a timeout and a 429 keep 2 s and 4 s, with no server status in the event
+        for first in [
+            "could not connect to the source",
+            "timed out or was cancelled (1/3)",
+            "returned HTTP 429 (1/3)",
+        ] {
+            let (drove, took) = timed(vec![
+                failed(first),
+                failed("timed out or was cancelled (2/3)"),
+                failed("timed out or was cancelled (3/3)"),
+            ])
+            .await;
+            assert!(
+                matches!(&drove.result, Err(Stop::SourceUnreachable { tries: 3, .. })),
+                "{first}: {:?}",
+                drove.result
+            );
+            assert_eq!(
+                waits(&drove),
+                [(json!(2_000), Value::Null), (json!(4_000), Value::Null)]
+            );
+            assert_eq!(took, secs(6), "{first}");
+        }
+        // 4. each wait follows the failure before it: a 503, then a timeout, then the source answers
+        let (drove, took) = timed(vec![
+            failed("returned HTTP 503 (1/3)"),
+            failed("timed out or was cancelled (2/3)"),
+            json!({"mode": "no_candidates"}),
+        ])
+        .await;
+        assert_eq!(drove.tools.args.len(), 3);
+        assert_eq!(
+            waits(&drove),
+            [(json!(10_000), json!(503)), (json!(4_000), Value::Null)]
+        );
+        assert_eq!(took, secs(14));
+        // 5. an answer that is not a server error (404) is not retried at all, and a 4xx is not read as one
+        let (drove, took) = timed(vec![failed("returned HTTP 404 (1/3)")]).await;
+        assert!(waits(&drove).is_empty() && took == secs(0));
+        assert_eq!(http_status_of("returned HTTP 404 (1/3)"), Some(404));
+        assert_eq!(http_status_of("timed out or was cancelled (1/3)"), None);
     }
 
     struct Drove {
@@ -10695,6 +13011,7 @@ mod tests {
                     class: "cause".into(),
                     reason_zh: "原因".into(),
                     hit: "为什么".into(),
+                    target_year: None,
                 })
             }
         }
@@ -11245,6 +13562,51 @@ mod tests {
         assert_ne!(kept[0]["request_sha256"], kept[1]["request_sha256"]);
     }
 
+    /// Every opening call's event says whether it fell back: a drawn picture false with no reason, a hero child that exits
+    /// with no reply true, reason crashed; the note is kept as before.
+    #[test]
+    fn an_opening_call_says_whether_it_fell_back_and_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let js = dir.path().join("leaves_js");
+        std::fs::create_dir_all(&js).unwrap();
+        for f in std::fs::read_dir("runtime/leaves_js").unwrap() {
+            let f = f.unwrap();
+            std::fs::copy(f.path(), js.join(f.file_name())).unwrap();
+        }
+        std::fs::create_dir_all(dir.path().join("illus_hero")).unwrap();
+        let svg = r##"<g transform="scale(0.79167)"><path d="M0 0 L1 1" stroke="#301a14" stroke-width="1"/></g>"##;
+        let drawn = json!({"svg": svg, "w": 1140.0, "h": 400.0}).to_string();
+        let calls = Mutex::new(Vec::new());
+        let tables = vec!["nrg_ind_ren".to_string()];
+        for child in [
+            format!("import sys\nsys.stdin.readline()\nprint({drawn:?})\n"),
+            "import sys\nsys.stdin.readline()\nsys.exit(1)\n".to_string(),
+        ] {
+            std::fs::write(dir.path().join("illus_hero/run_hero.py"), child).unwrap();
+            let request = next_visual::Request::IllusHero {
+                tables: &tables,
+                lead: None,
+                subject: None,
+                width: 1140.0,
+                runtime: dir.path(),
+            };
+            visual_call(&calls, "illus_hero", request).unwrap();
+        }
+        let kept = calls.lock().unwrap().clone();
+        assert_eq!(
+            (&kept[0]["fell_back"], &kept[0]["reason"]),
+            (&json!(false), &Value::Null)
+        );
+        assert_eq!(
+            (&kept[1]["fell_back"], &kept[1]["reason"]),
+            (&json!(true), &json!("crashed"))
+        );
+        assert!(kept[1]["note"]
+            .as_str()
+            .unwrap()
+            .contains("the leaf exited"));
+    }
+
     #[test]
     fn a_missing_catalogue_is_a_configuration_error_not_cannot_be_answered() {
         let unset = GroupCatalogue::from_env(|_| None).err().unwrap();
@@ -11414,6 +13776,9 @@ mod tests {
                 {"dimension": "freq", "values": ["A"]}, {"dimension": "nrg_bal", "values": ["GEP"]},
                 {"dimension": "siec", "values": ["TOTAL", "G3000", "RA000"]},
                 {"dimension": "unit", "values": ["GWH"]}, {"dimension": "geo", "values": ["DE"]}],
+                "wholes": [{"dimension": "siec", "codes": ["TOTAL"]}],
+                "code_names": {"siec": {"TOTAL": "合计", "G3000": "天然气", "RA000": "可再生能源"}, "geo": {"DE": "德国"}},
+                "measure_word": "发电结构",
                 "years": {"start": 2015, "end": 2024}})
         );
         let events = events.lock().unwrap();
@@ -12896,15 +15261,18 @@ mod tests {
         let years = json!({"start": 2024, "end": 2024});
         assert_eq!(
             tools.args[1],
-            json!({"dataset": "comp_m", "filters": [{"dimension": "geo", "values": ["DE", "FR"]}], "years": years})
+            json!({"dataset": "comp_m", "filters": [{"dimension": "geo", "values": ["DE", "FR"]}], "years": years,
+                "code_names": {"geo": {"DE": "德国", "FR": "法国"}}})
         );
         assert_eq!(
             tools.args[2],
-            json!({"dataset": "comp_x", "filters": [{"dimension": "nrg_bal", "values": ["GEP"]}, {"dimension": "geo", "values": ["DE", "FR"]}], "years": years})
+            json!({"dataset": "comp_x", "filters": [{"dimension": "nrg_bal", "values": ["GEP"]}, {"dimension": "geo", "values": ["DE", "FR"]}], "years": years,
+                "code_names": {"geo": {"DE": "德国", "FR": "法国"}}})
         );
         assert_eq!(
             tools.args[3],
-            json!({"dataset": "comp_x", "filters": [{"dimension": "geo", "values": ["DE"]}], "years": years})
+            json!({"dataset": "comp_x", "filters": [{"dimension": "geo", "values": ["DE"]}], "years": years,
+                "code_names": {"geo": {"DE": "德国"}}})
         );
         assert_eq!(tools.args.len(), 6);
         assert_eq!(prepared.len(), 2);
@@ -13064,8 +15432,9 @@ mod tests {
         assert_eq!(
             Value::Object(companion_args(&main, Some(&cut), &companion, None).unwrap()),
             json!({"dataset": "b", "filters": [{"dimension": "sex", "values": ["T"]}, {"dimension": "citizen", "values": ["SY", "VE", "TOTAL"]}],
-                "years": {"start": 2024, "end": 2024}}),
-            "only the cut codes it lists; its own added dimension stays open"
+                "years": {"start": 2024, "end": 2024}, "wholes": [{"dimension": "citizen", "codes": ["TOTAL"]}]}),
+            "only the cut codes it lists; its own added dimension stays open; the cut's total goes as the citizen whole (the \
+             companion has no cut, so its candidates leave TOTAL out); withdraw's TOTAL beside one part is no whole to leave out"
         );
         assert_eq!(
             companion_args(
@@ -13361,6 +15730,253 @@ mod tests {
         );
     }
 
+    /// The economies a wants test's World Bank table lists (iso2, iso3); its rows may hold an aggregate (WLD) besides.
+    const WANTS_WB: [(&str, &str); 9] = [
+        ("IN", "IND"),
+        ("CN", "CHN"),
+        ("US", "USA"),
+        ("ID", "IDN"),
+        ("PK", "PAK"),
+        ("NG", "NGA"),
+        ("BR", "BRA"),
+        ("BD", "BGD"),
+        ("JP", "JPN"),
+    ];
+
+    /// Series rows of a World Bank table, one per code and year 2016-2025, each value its own.
+    fn wants_wb_rows(id: &str, codes: &[&str]) -> Vec<Value> {
+        let mut out = Vec::new();
+        for (k, c) in codes.iter().enumerate() {
+            for y in 2016usize..=2025 {
+                out.push(json!({"src": format!("series:{id}/{c}:{y}:value"), "table": id,
+                    "dims": {"country": c}, "time": y.to_string(), "value": format!("{}", 100 * (k + 1) + (y - 2016) * (k % 3 + 1))}));
+            }
+        }
+        out
+    }
+
+    /// A World Bank catalogue for the wants fetch: the table lists WANTS_WB, a fetched file is its JSON rows, and the registry
+    /// is the leaf registry's, with page_story wanting every place when `wants` and no other recipe wanting anything (without
+    /// `wants`: no recipe wanting anything, page_short3 and page_named among them).
+    struct WantsCatalogue {
+        wants: bool,
+    }
+    impl Catalogue for WantsCatalogue {
+        fn top5(
+            &self,
+            _: &str,
+            _: &[String],
+            _: bool,
+            _: Option<i32>,
+            _: Option<i32>,
+        ) -> crate::l5geo::Ranking {
+            unreachable!()
+        }
+        fn places_outside(&self, _: &str, _: &[String]) -> Vec<String> {
+            unreachable!()
+        }
+        fn source(&self) -> &Value {
+            &Value::Null
+        }
+        fn table(&self, id: &str) -> Option<TableMeta> {
+            Some(TableMeta {
+                id: id.into(),
+                worldbank: true,
+                dims: Vec::new(),
+                end_year: None,
+                places: WANTS_WB
+                    .iter()
+                    .map(|(a, b)| (a.to_string(), b.to_string()))
+                    .collect(),
+                place_members: Vec::new(),
+                freqs: Vec::new(),
+                unit: Some(crate::l5geo::Unit {
+                    code: "PER".into(),
+                    label: String::new(),
+                    kind: Some("amount"),
+                }),
+            })
+        }
+        fn series_rows(&self, _: &TableMeta, csv: &str) -> Result<Vec<Value>, String> {
+            serde_json::from_str(csv).map_err(|e| e.to_string())
+        }
+        fn countries(&self, codes: &[String]) -> Result<Vec<String>, String> {
+            Ok(codes.iter().filter(|c| c.len() == 2).cloned().collect())
+        }
+        fn zh_names(
+            &self,
+            _: &str,
+            codes: &[String],
+        ) -> Result<BTreeMap<String, String>, Vec<String>> {
+            Ok(codes
+                .iter()
+                .map(|c| (c.clone(), format!("名{c}")))
+                .collect())
+        }
+        fn recipes(&self) -> &'static [crate::next_leaf::Recipe] {
+            static WANTING: std::sync::OnceLock<Vec<crate::next_leaf::Recipe>> =
+                std::sync::OnceLock::new();
+            static NONE: std::sync::OnceLock<Vec<crate::next_leaf::Recipe>> =
+                std::sync::OnceLock::new();
+            let registry = &crate::next_leaf::leaves().recipes;
+            let story = self.wants;
+            let cell = if story { &WANTING } else { &NONE };
+            cell.get_or_init(|| {
+                registry
+                    .iter()
+                    .map(|r| crate::next_leaf::Recipe {
+                        wants: match story && r.name == "page_story" {
+                            true => vec![crate::next_leaf::Want::AllPlaces],
+                            false => Vec::new(),
+                        },
+                        ..r.clone()
+                    })
+                    .collect()
+            })
+        }
+    }
+
+    /// Answers newsroom_data_prepare in `mode` with a file of every economy, keeping the args it was asked.
+    struct WantsTools {
+        mode: &'static str,
+        asked: Vec<Value>,
+    }
+    #[async_trait]
+    impl ToolRunner for WantsTools {
+        async fn run(
+            &mut self,
+            _name: &str,
+            args: &Value,
+            _cancel: &AtomicBool,
+            _progress: &mut Vec<Value>,
+        ) -> anyhow::Result<CallOutcome> {
+            self.asked.push(args.clone());
+            Ok(CallOutcome::Result {
+                content: text_content("Sum inputs: rows kept"),
+                details: Some(json!({"mode": self.mode, "filePath": "data/all.json", "rows": 100})),
+                is_error: false,
+            })
+        }
+        fn exposes(&self, _name: &str) -> bool {
+            true
+        }
+    }
+
+    /// The wants fetch (wanted_rows) on a World Bank main of three economies: with page_story wanting every place, one
+    /// fetch, marked sum inputs of the main, with no country filter, no sheet or picks, the main's years; its file kept as
+    /// the main's wanted rows and one WANTS_EVENT. A fetch answered in another mode keeps nothing and the page goes on (no
+    /// stop). A registry with no recipe that wants anything fetches nothing and records no wants event.
+    #[tokio::test]
+    async fn the_wants_fetch_runs_once_as_sum_inputs_and_a_failed_one_leaves_the_main_as_it_was() {
+        let _command = crate::group_guard::command_for_test("investigate");
+        let id = "SP.POP.TOTL@2";
+        let main_rows = wants_wb_rows(id, &["IND", "CHN", "USA"]);
+        for (wants, mode, kept) in [
+            (true, SUM_INPUT_MODE, true),
+            (true, "candidates", false),
+            (true, "failed", false),
+            (false, SUM_INPUT_MODE, false),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(dir.path().join("data")).unwrap();
+            std::fs::write(
+                dir.path().join("data/main.json"),
+                serde_json::to_string(&main_rows).unwrap(),
+            )
+            .unwrap();
+            let (events, mut sink) = collector();
+            let mut model = ScriptedAsker::new(vec![call(
+                "toolu_t1",
+                json!({"step": "table", "pick": [1]}),
+            )]);
+            let mut tools = WantsTools {
+                mode,
+                asked: Vec::new(),
+            };
+            let cancel = AtomicBool::new(false);
+            let catalogue = WantsCatalogue { wants };
+            let mut main = Prepared {
+                id: id.into(),
+                title: String::new(),
+                file: "data/main.json".into(),
+                args: json!({"provider": "worldbank", "dataset": "SP.POP.TOTL",
+                    "filters": [{"dimension": "country", "values": ["IND", "CHN", "USA"]}],
+                    "years": {"start": 2016, "end": 2025}, "sheet": "0123456789abcdef", "picks": ["c1", "c2", "c3"]})
+                .as_object()
+                .unwrap()
+                .clone(),
+                sheet: "0123456789abcdef".into(),
+                claims: Vec::new(),
+                places_zh: Vec::new(),
+                companions: Vec::new(),
+                asked: json!([]),
+                relation: None,
+                chain: Vec::new(),
+                wanted: None,
+            };
+            let mut recorder = Recorder::new(&mut sink, dir.path(), Vec::new(), Vec::new());
+            recorder
+                .ask_step(
+                    &mut model,
+                    &Ask::Table {
+                        count: 1,
+                        most: 1,
+                        items: vec![],
+                        splits: vec![],
+                        relation_due: false,
+                        held: Vec::new(),
+                    },
+                    "pick the table",
+                    &cancel,
+                )
+                .await
+                .unwrap();
+            wanted_rows(
+                &mut recorder,
+                &mut tools,
+                &catalogue,
+                &mut main,
+                "q",
+                &cancel,
+            )
+            .await
+            .unwrap();
+            drop(recorder);
+            let said = of_type(&events, WANTS_EVENT);
+            if !wants {
+                assert!(tools.asked.is_empty() && said.is_empty() && main.wanted.is_none());
+                continue;
+            }
+            assert_eq!(tools.asked.len(), 1, "one fetch: {:?}", tools.asked);
+            let args = &tools.asked[0];
+            assert_eq!(args["filters"], json!([]), "{args}");
+            assert_eq!(args["years"], json!({"start": 2016, "end": 2025}));
+            assert_eq!(
+                args["sum_input"],
+                json!({"main": "data/main.json", "sheet": "0123456789abcdef", "wants": true})
+            );
+            assert!(
+                args.get("sheet").is_none() && args.get("picks").is_none(),
+                "{args}"
+            );
+            assert_eq!(said.len(), 1, "{said:?}");
+            assert_eq!(said[0]["recipe"], "page_story");
+            assert_eq!(
+                main.wanted,
+                kept.then(|| Wanted {
+                    recipe: "page_story".into(),
+                    wants: vec![crate::next_leaf::Want::AllPlaces],
+                    file: "data/all.json".into(),
+                })
+            );
+            assert_eq!(
+                said[0]["outcome"],
+                if kept { "fetched" } else { "not fetched" },
+                "{said:?}"
+            );
+        }
+    }
+
     fn offers_catalogue() -> FakeCatalogue {
         FakeCatalogue {
             candidates: offers(),
@@ -13429,8 +16045,11 @@ mod tests {
             layers: &layers,
             ledger: &ledger,
             refs: &[],
+            question: "",
             facts: (&spec, &[], &[]),
             strip: None,
+            hero: None,
+            bands: &[],
         };
         let plan = json!({"kind": "leaf_plan", "recipe": "column"});
         publish_leaf_page(
@@ -14122,12 +16741,14 @@ mod tests {
         assert_eq!(dims, [&json!("nrg_bal"), &json!("siec")]);
     }
 
-    /// q6: a citizen split fetched for the hub over the ring's 5 years is narrowed to 16 citizens, 16 lines no line chart
-    /// holds, so it fell back to the total. Without the window, for the table's last year, it is one varying dimension a
-    /// ranking draws: the split is kept with years option 1, leaves the window, and the answer is filled for that one year.
-    /// Red before: the split was dropped after the windowed try alone, so no split was offered.
+    /// q6: a citizen split fetched for the hub over the ring's 5 years is narrowed to 20 citizens, 20 lines no line chart
+    /// holds, so it fell back to the total. Without the window it is tried for every years option: for the table's last
+    /// year it is one varying dimension a ranking draws (20 citizens); over the last ten it keeps the same 20 citizens,
+    /// which the ranking draws too (the trend's lines are the page's pick). The split leaves the window and the answer is filled as any annual table's: the last ten years,
+    /// the top 20 citizens. Red before (12-03 stand-in q6, "origin countries of EU asylum applications"): the try without the window asked the last
+    /// year alone, so the page's main spanned one year and the story page passed it over for the one-chart page.
     #[test]
-    fn a_citizen_split_the_ring_window_refuses_is_kept_for_one_year() {
+    fn a_citizen_split_the_ring_window_refuses_is_kept_for_the_last_ten_years_without_it() {
         let mut table = hub_table(&[]);
         table.dims[2] = ("citizen".into(), place_codes(100));
         let mut draft = next_params::draft(table, &[], &[Place::Region]);
@@ -14137,18 +16758,19 @@ mod tests {
             vec![Split {
                 option: 2,
                 dim: "citizen".into(),
-                years: vec![1],
+                years: vec![1, 2],
                 member: false
             }]
         );
+        assert_eq!(splits[0].program_years(), None);
         let tried = &event["offered"][0]["tried"];
         assert_eq!(tried[0]["window"], "ring");
-        assert_eq!(tried[0]["shape"], json!([["citizen", 16], ["time", 5]]));
+        assert_eq!(tried[0]["shape"], json!([["citizen", 20], ["time", 5]]));
         assert!(
             tried[0]["rejected"]
                 .as_array()
                 .unwrap()
-                .contains(&json!("Change: 16 lines; at most 8")),
+                .contains(&json!("Change: 20 lines; at most 8")),
             "{tried}"
         );
         assert_eq!(tried[1]["window"], "none");
@@ -14160,14 +16782,25 @@ mod tests {
                 .contains(&json!("horizontal_bar")),
             "{tried}"
         );
+        assert_eq!(tried[2]["window"], "none");
+        assert_eq!(tried[2]["shape"], json!([["citizen", 20], ["time", 10]]));
+        assert!(
+            tried[2]["drawn"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("horizontal_bar")),
+            "{tried}"
+        );
+        assert_eq!(tried[2].get("latest_year_drawn"), None);
         assert_eq!(event["dropped"][0]["dim"], "sex");
         // the only split on the window left it: no answer takes the ring's years
         assert_eq!(draft.window, None);
         assert_eq!(draft.breakdown, vec!["citizen".to_string()]);
         let fetch = split_fetch(&draft, &splits[0]);
-        assert_eq!(fetch.args["years"], json!({"start": 2024, "end": 2024}));
+        assert_eq!(fetch.args["years"], json!({"start": 2015, "end": 2024}));
         assert_eq!(fetch.window, None);
-        assert_eq!(fetch.event["years"]["rule"], "split");
+        assert_eq!(fetch.event["years"]["rule"], "annual");
+        assert_eq!(fetch.args["narrow"]["n"], 20);
         let geo = fetch.args["filters"]
             .as_array()
             .unwrap()
@@ -14176,6 +16809,26 @@ mod tests {
             .unwrap()
             .clone();
         assert_eq!(geo["values"], json!(["EU27_2020"]));
+    }
+
+    /// The same narrowed split with no window (geo a country, no hub): 20 citizens over ten years draw no filled template
+    /// whole, the latest year does, so both years options are kept and the answer takes the last ten years, the same 20
+    /// citizens (was: 8 citizens over ten years, the narrow shrunk to the chart's rows).
+    #[test]
+    fn a_narrowed_split_with_no_window_keeps_its_20_codes_over_the_last_ten_years() {
+        let _command = crate::group_guard::command_for_test("investigate");
+        let mut table = hub_table(&[]);
+        table.dims[2] = ("citizen".into(), place_codes(100));
+        let de = [Place::Country("DE".into())];
+        let mut draft = next_params::draft(table, &[], &de);
+        let (splits, _) = drawable_splits(&mut draft, 1, &de, 2026, &offers_catalogue());
+        let citizen = splits.iter().find(|s| s.dim == "citizen").unwrap();
+        assert_eq!(citizen.years, vec![1, 2]);
+        assert_eq!(citizen.program_years(), None);
+        let picks = BTreeMap::from([("t1.breakdown".to_string(), citizen.option)]);
+        let fetch = next_params::fill(&draft, 1, &picks, &de, 2026).unwrap();
+        assert_eq!(fetch.args["years"], json!({"start": 2015, "end": 2024}));
+        assert_eq!(fetch.args["narrow"]["n"], 20);
     }
 
     /// The same rule on another split and another shape: a place dimension of 12 codes is not narrowed, so over 5 years it
@@ -14219,6 +16872,18 @@ mod tests {
             "{tried}"
         );
         assert_eq!(tried[1]["shape"], json!([["c_birth", 12]]));
+        // over the last ten years 12 lines again, which no line chart holds, and 12 codes are no narrowed split: the
+        // latest year alone draws it
+        assert_eq!(tried[2]["shape"], json!([["c_birth", 12], ["time", 10]]));
+        assert!(
+            tried[2]["rejected"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("Change: 12 lines; at most 8")),
+            "{tried}"
+        );
+        assert_eq!(tried[2].get("latest_year_drawn"), None);
+        assert_eq!(splits[1].program_years(), Some(1));
         assert_eq!(draft.window, Some(ring_on(Some(&["citizen"][..]))));
         assert_eq!(
             split_fetch(&draft, &splits[1]).args["years"],
@@ -14229,8 +16894,8 @@ mod tests {
         assert_eq!(citizen.window, Some(ring_on(Some(&["citizen"][..]))));
     }
 
-    /// A split no filled template draws over the ring's years nor for one year (a named partner pair varies too) is still
-    /// left out, its "why" holding both tries; the window is unchanged.
+    /// A split no filled template draws over the ring's years nor without them, for one year or ten (a named partner pair
+    /// varies too), is still left out, its "why" holding every try; the window is unchanged.
     #[test]
     fn a_split_refused_with_and_without_the_ring_window_is_dropped_with_both_reasons() {
         let mut table = hub_table(&[]);
@@ -14261,7 +16926,12 @@ mod tests {
             .unwrap()
             .clone();
         let why = citizen["why"].as_array().unwrap();
-        assert_eq!(why.len(), 2, "{citizen}");
+        assert_eq!(why.len(), 3, "{citizen}");
+        assert_eq!(why[2]["window"], "none");
+        assert_eq!(
+            why[2]["shape"],
+            json!([["partner", 2], ["citizen", 12], ["time", 10]])
+        );
         assert_eq!(why[0]["window"], "ring");
         assert_eq!(
             why[0]["shape"],
@@ -14355,27 +17025,31 @@ mod tests {
     #[test]
     fn a_reworded_field_types_no_drawn_name_the_question_does_not_write_and_a_title_says_no_standing(
     ) {
-        let ask = |drafts: &[&str], members: &[&str], question: &str| Ask::Text {
-            fields: drafts
-                .iter()
-                .enumerate()
-                .map(|(i, d)| ((i + 1).to_string(), d.to_string()))
-                .collect(),
-            slots: Vec::new(),
-            numbers: Vec::new(),
-            periods: Vec::new(),
-            changes: Vec::new(),
-            levels: Vec::new(),
-            scoped: Vec::new(),
-            titles: vec!["1".to_string()],
-            mark: String::new(),
-            places: None,
-            members: members.iter().map(|m| m.to_string()).collect(),
-            unasked: members
-                .iter()
-                .filter(|m| !question.contains(**m))
-                .map(|m| m.to_string())
-                .collect(),
+        let ask = |drafts: &[&str], members: &[&str], question: &str| {
+            Ask::Text(Box::new(TextAsk {
+                fields: drafts
+                    .iter()
+                    .enumerate()
+                    .map(|(i, d)| ((i + 1).to_string(), d.to_string()))
+                    .collect(),
+                slots: Vec::new(),
+                numbers: Vec::new(),
+                periods: Vec::new(),
+                changes: Vec::new(),
+                levels: Vec::new(),
+                scoped: Vec::new(),
+                titles: vec!["1".to_string()],
+                leads: Vec::new(),
+                mark: String::new(),
+                places: None,
+                members: members.iter().map(|m| m.to_string()).collect(),
+                unasked: members
+                    .iter()
+                    .filter(|m| !question.contains(**m))
+                    .map(|m| m.to_string())
+                    .collect(),
+                terms: Vec::new(),
+            }))
         };
         let answer = |n: &str, t: &str| json!({"step": "text", "text": {n: t}, "names": {}});
         // the composition (q3): parts and places, none of them written by the question

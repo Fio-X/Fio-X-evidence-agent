@@ -9,10 +9,19 @@ from words import word
 
 PL = json.load(open(os.path.join(FX.D, "places.json")))
 NAMES = {}  # code -> name, from the request's labels (run.py sets them); places.json gives points only
+NAMED = {}  # name row -> name, from the request's knobs.named (run.py sets them): layer 1's reviewed names of codes that are no place
 def NAME(c):
     """A place's name from the request's labels; a code the labels do not name refuses the layer."""
     if c not in NAMES: raise FX.Refused(f"the request labels no name for {c}")
     return NAMES[c]
+def NAME_OF(c, kind):
+    """A code's name as its name row gives it: a code of a kind that is no place (a part, a use: name:zh_names:<kind>:<code>) by that
+    row's text, the ledger's when the request has one, else knobs.named's; a place, or a row neither holds, as NAME (the labels)."""
+    if kind != "place":
+        row = f"name:zh_names:{kind}:{c}"
+        for t in (FX.LEDGER or {}, NAMED):
+            if isinstance(t.get(row), str): return t[row]
+    return NAME(c)
 FX.NAME = NAME  # facts.fill's {name.<code>} without a ledger
 geo_name = NAME
 def need(d, k):
@@ -713,9 +722,11 @@ def profile(c, d, W, H=220):
     y, m = int(times[0][:4]), int(times[0][5:])
     while f"{y}-{m:02d}" <= times[-1]: allt.append(f"{y}-{m:02d}"); y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     mx = max([one[t] for t in times] + [tot.get(t, 0) for t in times]); ml, mr, mt, mb = 4, (52 if d.get("axis") else 4), 54, 24
+    ticks = axis_ticks(c, d)
+    if ticks: mx = max(mx, max(v for v, _ in ticks))  # the last tick is at or past the data's top: the plot reaches it, not the note rows
     px = lambda i: ml + i / (len(allt) - 1) * (W - ml - mr); py = lambda v: mt + (1 - v / mx) * (H - mt - mb)
     o = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img">']
-    for v, src in axis_ticks(c, d):  # the value axis on the right: a faint hairline under the profile and its value beside it
+    for v, src in ticks:  # the value axis on the right: a faint hairline under the profile and its value beside it
         o.append(f'<line x1="{ml}" x2="{W - mr}" y1="{py(v):.1f}" y2="{py(v):.1f}" stroke="#e6e3dd" stroke-width="0.6"/>'
                  f'<line x1="{W - mr}" x2="{W - mr + 3}" y1="{py(v):.1f}" y2="{py(v):.1f}" stroke="var(--t-sec)" stroke-width="0.6"/>'
                  f'<text x="{W - mr + 6}" y="{py(v):.1f}" font-size="11" fill="var(--t-sec)" dominant-baseline="middle">{FX.entry(src, "tspan", None)}</text>')
@@ -839,7 +850,7 @@ def step(c, d, W, H=240):
     for key in d["mark"]:
         f = c.F[key]; t = f.get("t") or f["src"]["time"]; i = ts.index(t); x = ml + (i + 0.5) * sw
         o.append(f'<circle cx="{x:.1f}" cy="{py(f["v"]):.1f}" r="4" fill="var(--accent)"/>'
-                 f'<text class="v" x="{x:.1f}" y="{py(f["v"]) + (22 if key == d["mark"][0] else -10):.1f}" text-anchor="{"start" if i < len(ts) / 2 else "end"}" font-size="12" font-weight="700" fill="var(--accent)">{FX.fmt(c.spec, f) if FX.LEDGER is None else FX.entry(f"fact:{key}.n", "tspan", None) + esc(FX.unit(c.spec, f))}</text>')
+                 f'<text class="v" x="{x:.1f}" y="{py(f["v"]) + (22 if key == d["mark"][0] else -10):.1f}" text-anchor="{"start" if i < len(ts) / 2 else "end"}" font-size="12" font-weight="700" fill="var(--accent-text,var(--accent))">{FX.fmt(c.spec, f) if FX.LEDGER is None else FX.entry(f"fact:{key}.n", "tspan", None) + esc(FX.unit(c.spec, f))}</text>')
     for yr in sorted({t[:4] for t in ts}):
         if yr + "-S1" in ts and int(yr) % 2 == 1: o.append(f'<text x="{ml + ts.index(yr + "-S1") * sw:.1f}" y="{H - 8}" font-size="11" fill="var(--t-sec)">{yr}</text>')
     o.append(f'<text x="{W}" y="12" text-anchor="end" font-size="11" fill="var(--t-sec)">{esc(need(d, "unit"))}</text></svg>')
@@ -875,12 +886,16 @@ def page(spec):
             f'<div class="grid">{"".join(mods)}</div>'
             f'<footer>{word("footer.source", v=esc(spec["source"]))}{esc(spec.get("note", ""))}</footer></div></body></html>')
 
+# a name the name table gives (a span marked data-src="name:...", every page's html) is one piece: no line breaks inside it, a
+# line only at its edges (the parent's rule there), so a headline never splits a place in two; the svg leaves keep it whole too
+# (wbkit.lay: an entry is one unit) and story.count_lines counts it whole
 CSS = """.pg{width:1180px;margin:0 auto;padding:40px 20px}
+span[data-src^="name:"]{white-space:nowrap}
 header{max-width:1000px;margin-bottom:22px}header h1{font-size:44px;line-height:56px}
 .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:28px 30px;align-items:start}
 .mod{border-top:2px solid var(--t-title);padding-top:8px}.mod.big{border-top-width:5px}
-.tag{font:600 14px/20px var(--sans);color:var(--t-sec)}.no{color:var(--accent);font-size:18px;margin-right:6px}
-.wh{font:600 17px/26px var(--sans);color:var(--t-title);margin:4px 0 10px}b.n{color:var(--accent)}
+.tag{font:600 14px/20px var(--sans);color:var(--t-sec)}.no{color:var(--accent-text,var(--accent));font-size:18px;margin-right:6px}
+.wh{font:600 17px/26px var(--sans);color:var(--t-title);margin:4px 0 10px}b.n{color:var(--accent-text,var(--accent))}
 .card{max-width:none;margin:0}.card h3{display:none}.mini{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .note{font-size:12px;color:var(--t-sec);margin-top:4px}
 .ledger2{font-size:13px;line-height:22px}.lh,.lr{display:grid;grid-template-columns:1fr 96px 110px;border-bottom:1px solid var(--rule)}

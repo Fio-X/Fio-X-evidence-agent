@@ -10,6 +10,9 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+// Answers made here are no fetch: the fetch cache (runtime/pi/newsroom.ts fetchCacheDir) is off in this process, so none is kept as a
+// download of the day or served to a later run.
+globalThis[Symbol.for("newsroom.fetchCacheTestDir")] = null;
 const root = process.env.NEXT_DRIVE_FETCH_FROM;
 const log = process.env.NEXT_DRIVE_FETCH_LOG;
 const byUrl = originRecords(root);

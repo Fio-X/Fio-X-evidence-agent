@@ -1,0 +1,2231 @@
+country,country_name,region,date,value
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2014,7.915
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2015,9.032
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2016,10.116
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2017,11.184
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2018,11.192
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2019,11.187
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2020,11.71
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2021,12.006
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2022,14.1
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2023,14.008
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2024,13.687
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2025,13.351
+AGO,Angola,Sub-Saharan Africa,2014,16.372
+AGO,Angola,Sub-Saharan Africa,2015,16.472
+AGO,Angola,Sub-Saharan Africa,2016,16.572
+AGO,Angola,Sub-Saharan Africa,2017,16.617
+AGO,Angola,Sub-Saharan Africa,2018,16.602
+AGO,Angola,Sub-Saharan Africa,2019,16.497
+AGO,Angola,Sub-Saharan Africa,2020,16.696
+AGO,Angola,Sub-Saharan Africa,2021,15.799
+AGO,Angola,Sub-Saharan Africa,2022,14.124
+AGO,Angola,Sub-Saharan Africa,2023,14.051
+AGO,Angola,Sub-Saharan Africa,2024,14.02
+AGO,Angola,Sub-Saharan Africa,2025,14.108
+ALB,Albania,Europe & Central Asia,2014,18.055
+ALB,Albania,Europe & Central Asia,2015,17.193
+ALB,Albania,Europe & Central Asia,2016,15.418
+ALB,Albania,Europe & Central Asia,2017,13.616
+ALB,Albania,Europe & Central Asia,2018,12.304
+ALB,Albania,Europe & Central Asia,2019,11.466
+ALB,Albania,Europe & Central Asia,2020,11.639
+ALB,Albania,Europe & Central Asia,2021,11.474
+ALB,Albania,Europe & Central Asia,2022,10.785
+ALB,Albania,Europe & Central Asia,2023,10.669
+ALB,Albania,Europe & Central Asia,2024,10.689
+ALB,Albania,Europe & Central Asia,2025,10.926
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2014,1.999
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2015,1.793
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2016,1.64
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2017,2.462
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2018,2.236
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2019,2.331
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2020,4.294
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2021,3.105
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2022,2.872
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2023,2.151
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2024,2.16
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2025,2.174
+ARG,Argentina,Latin America & Caribbean,2014,7.268
+ARG,Argentina,Latin America & Caribbean,2015,7.577
+ARG,Argentina,Latin America & Caribbean,2016,8.088
+ARG,Argentina,Latin America & Caribbean,2017,8.347
+ARG,Argentina,Latin America & Caribbean,2018,9.22
+ARG,Argentina,Latin America & Caribbean,2019,9.843
+ARG,Argentina,Latin America & Caribbean,2020,11.461
+ARG,Argentina,Latin America & Caribbean,2021,8.736
+ARG,Argentina,Latin America & Caribbean,2022,6.805
+ARG,Argentina,Latin America & Caribbean,2023,6.139
+ARG,Argentina,Latin America & Caribbean,2024,7.15
+ARG,Argentina,Latin America & Caribbean,2025,7.145
+ARM,Armenia,Europe & Central Asia,2014,17.498
+ARM,Armenia,Europe & Central Asia,2015,18.261
+ARM,Armenia,Europe & Central Asia,2016,17.617
+ARM,Armenia,Europe & Central Asia,2017,17.704
+ARM,Armenia,Europe & Central Asia,2018,18.966
+ARM,Armenia,Europe & Central Asia,2019,18.304
+ARM,Armenia,Europe & Central Asia,2020,18.175
+ARM,Armenia,Europe & Central Asia,2021,15.469
+ARM,Armenia,Europe & Central Asia,2022,13.451
+ARM,Armenia,Europe & Central Asia,2023,12.405
+ARM,Armenia,Europe & Central Asia,2024,12.405
+ARM,Armenia,Europe & Central Asia,2025,12.871
+AUS,Australia,East Asia & Pacific,2014,6.078
+AUS,Australia,East Asia & Pacific,2015,6.055
+AUS,Australia,East Asia & Pacific,2016,5.711
+AUS,Australia,East Asia & Pacific,2017,5.592
+AUS,Australia,East Asia & Pacific,2018,5.345
+AUS,Australia,East Asia & Pacific,2019,5.143
+AUS,Australia,East Asia & Pacific,2020,6.394
+AUS,Australia,East Asia & Pacific,2021,5.022
+AUS,Australia,East Asia & Pacific,2022,3.728
+AUS,Australia,East Asia & Pacific,2023,3.668
+AUS,Australia,East Asia & Pacific,2024,3.942
+AUS,Australia,East Asia & Pacific,2025,4.09
+AUT,Austria,Europe & Central Asia,2014,5.674
+AUT,Austria,Europe & Central Asia,2015,5.802
+AUT,Austria,Europe & Central Asia,2016,6.064
+AUT,Austria,Europe & Central Asia,2017,5.561
+AUT,Austria,Europe & Central Asia,2018,4.933
+AUT,Austria,Europe & Central Asia,2019,4.56
+AUT,Austria,Europe & Central Asia,2020,5.201
+AUT,Austria,Europe & Central Asia,2021,6.459
+AUT,Austria,Europe & Central Asia,2022,4.992
+AUT,Austria,Europe & Central Asia,2023,5.264
+AUT,Austria,Europe & Central Asia,2024,5.2
+AUT,Austria,Europe & Central Asia,2025,5.582
+AZE,Azerbaijan,Europe & Central Asia,2014,4.91
+AZE,Azerbaijan,Europe & Central Asia,2015,4.96
+AZE,Azerbaijan,Europe & Central Asia,2016,5
+AZE,Azerbaijan,Europe & Central Asia,2017,5
+AZE,Azerbaijan,Europe & Central Asia,2018,4.9
+AZE,Azerbaijan,Europe & Central Asia,2019,5
+AZE,Azerbaijan,Europe & Central Asia,2020,7.24
+AZE,Azerbaijan,Europe & Central Asia,2021,6.04
+AZE,Azerbaijan,Europe & Central Asia,2022,5.65
+AZE,Azerbaijan,Europe & Central Asia,2023,5.64
+AZE,Azerbaijan,Europe & Central Asia,2024,5.648
+AZE,Azerbaijan,Europe & Central Asia,2025,5.457
+BDI,Burundi,Sub-Saharan Africa,2014,1.572
+BDI,Burundi,Sub-Saharan Africa,2015,1.449
+BDI,Burundi,Sub-Saharan Africa,2016,1.352
+BDI,Burundi,Sub-Saharan Africa,2017,1.25
+BDI,Burundi,Sub-Saharan Africa,2018,1.147
+BDI,Burundi,Sub-Saharan Africa,2019,1.043
+BDI,Burundi,Sub-Saharan Africa,2020,1.03
+BDI,Burundi,Sub-Saharan Africa,2021,1.118
+BDI,Burundi,Sub-Saharan Africa,2022,0.909
+BDI,Burundi,Sub-Saharan Africa,2023,0.911
+BDI,Burundi,Sub-Saharan Africa,2024,0.915
+BDI,Burundi,Sub-Saharan Africa,2025,0.922
+BEL,Belgium,Europe & Central Asia,2014,8.523
+BEL,Belgium,Europe & Central Asia,2015,8.482
+BEL,Belgium,Europe & Central Asia,2016,7.83
+BEL,Belgium,Europe & Central Asia,2017,7.09
+BEL,Belgium,Europe & Central Asia,2018,5.941
+BEL,Belgium,Europe & Central Asia,2019,5.364
+BEL,Belgium,Europe & Central Asia,2020,5.545
+BEL,Belgium,Europe & Central Asia,2021,6.248
+BEL,Belgium,Europe & Central Asia,2022,5.57
+BEL,Belgium,Europe & Central Asia,2023,5.547
+BEL,Belgium,Europe & Central Asia,2024,5.7
+BEL,Belgium,Europe & Central Asia,2025,5.906
+BEN,Benin,Sub-Saharan Africa,2014,1.952
+BEN,Benin,Sub-Saharan Africa,2015,1.886
+BEN,Benin,Sub-Saharan Africa,2016,1.834
+BEN,Benin,Sub-Saharan Africa,2017,1.691
+BEN,Benin,Sub-Saharan Africa,2018,1.426
+BEN,Benin,Sub-Saharan Africa,2019,1.214
+BEN,Benin,Sub-Saharan Africa,2020,1.518
+BEN,Benin,Sub-Saharan Africa,2021,1.833
+BEN,Benin,Sub-Saharan Africa,2022,1.685
+BEN,Benin,Sub-Saharan Africa,2023,1.641
+BEN,Benin,Sub-Saharan Africa,2024,1.637
+BEN,Benin,Sub-Saharan Africa,2025,1.589
+BFA,Burkina Faso,Sub-Saharan Africa,2014,4.255
+BFA,Burkina Faso,Sub-Saharan Africa,2015,4.472
+BFA,Burkina Faso,Sub-Saharan Africa,2016,4.598
+BFA,Burkina Faso,Sub-Saharan Africa,2017,4.662
+BFA,Burkina Faso,Sub-Saharan Africa,2018,4.695
+BFA,Burkina Faso,Sub-Saharan Africa,2019,4.493
+BFA,Burkina Faso,Sub-Saharan Africa,2020,4.59
+BFA,Burkina Faso,Sub-Saharan Africa,2021,4.511
+BFA,Burkina Faso,Sub-Saharan Africa,2022,3.828
+BFA,Burkina Faso,Sub-Saharan Africa,2023,3.601
+BFA,Burkina Faso,Sub-Saharan Africa,2024,3.441
+BFA,Burkina Faso,Sub-Saharan Africa,2025,3.477
+BGD,Bangladesh,South Asia,2014,4.417
+BGD,Bangladesh,South Asia,2015,4.397
+BGD,Bangladesh,South Asia,2016,4.35
+BGD,Bangladesh,South Asia,2017,4.372
+BGD,Bangladesh,South Asia,2018,4.439
+BGD,Bangladesh,South Asia,2019,4.504
+BGD,Bangladesh,South Asia,2020,5.539
+BGD,Bangladesh,South Asia,2021,5.457
+BGD,Bangladesh,South Asia,2022,4.593
+BGD,Bangladesh,South Asia,2023,3.352
+BGD,Bangladesh,South Asia,2024,3.635
+BGD,Bangladesh,South Asia,2025,3.778
+BGR,Bulgaria,Europe & Central Asia,2014,11.424
+BGR,Bulgaria,Europe & Central Asia,2015,9.143
+BGR,Bulgaria,Europe & Central Asia,2016,7.575
+BGR,Bulgaria,Europe & Central Asia,2017,6.164
+BGR,Bulgaria,Europe & Central Asia,2018,5.211
+BGR,Bulgaria,Europe & Central Asia,2019,4.148
+BGR,Bulgaria,Europe & Central Asia,2020,5.037
+BGR,Bulgaria,Europe & Central Asia,2021,5.166
+BGR,Bulgaria,Europe & Central Asia,2022,4.148
+BGR,Bulgaria,Europe & Central Asia,2023,4.319
+BGR,Bulgaria,Europe & Central Asia,2024,4.2
+BGR,Bulgaria,Europe & Central Asia,2025,3.536
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2014,1.144
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2015,1.164
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2016,1.19
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2017,1.18
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2018,1.188
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2019,1.217
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2020,1.765
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2021,1.548
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2022,1.265
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2023,1.049
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2024,1.084
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2025,1.102
+BHS,"Bahamas, The",Latin America & Caribbean,2014,13.8
+BHS,"Bahamas, The",Latin America & Caribbean,2015,12
+BHS,"Bahamas, The",Latin America & Caribbean,2016,12.7
+BHS,"Bahamas, The",Latin America & Caribbean,2017,9.8
+BHS,"Bahamas, The",Latin America & Caribbean,2018,10
+BHS,"Bahamas, The",Latin America & Caribbean,2019,9.336
+BHS,"Bahamas, The",Latin America & Caribbean,2020,12.016
+BHS,"Bahamas, The",Latin America & Caribbean,2021,11.078
+BHS,"Bahamas, The",Latin America & Caribbean,2022,9.25
+BHS,"Bahamas, The",Latin America & Caribbean,2023,8.645
+BHS,"Bahamas, The",Latin America & Caribbean,2024,9.049
+BHS,"Bahamas, The",Latin America & Caribbean,2025,9.207
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2014,27.517
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2015,27.695
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2016,25.408
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2017,20.527
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2018,18.4
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2019,15.692
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2020,15.868
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2021,14.897
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2022,12.657
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2023,10.668
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2024,10.69
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2025,11.037
+BLR,Belarus,Europe & Central Asia,2014,5.908
+BLR,Belarus,Europe & Central Asia,2015,5.881
+BLR,Belarus,Europe & Central Asia,2016,5.844
+BLR,Belarus,Europe & Central Asia,2017,5.648
+BLR,Belarus,Europe & Central Asia,2018,4.763
+BLR,Belarus,Europe & Central Asia,2019,4.165
+BLR,Belarus,Europe & Central Asia,2020,4.049
+BLR,Belarus,Europe & Central Asia,2021,3.9
+BLR,Belarus,Europe & Central Asia,2022,3.574
+BLR,Belarus,Europe & Central Asia,2023,3.461
+BLR,Belarus,Europe & Central Asia,2024,3.458
+BLR,Belarus,Europe & Central Asia,2025,3.38
+BLZ,Belize,Latin America & Caribbean,2014,8.244
+BLZ,Belize,Latin America & Caribbean,2015,7.578
+BLZ,Belize,Latin America & Caribbean,2016,7
+BLZ,Belize,Latin America & Caribbean,2017,6.596
+BLZ,Belize,Latin America & Caribbean,2018,9.346
+BLZ,Belize,Latin America & Caribbean,2019,9.053
+BLZ,Belize,Latin America & Caribbean,2020,10.763
+BLZ,Belize,Latin America & Caribbean,2021,10.302
+BLZ,Belize,Latin America & Caribbean,2022,8.682
+BLZ,Belize,Latin America & Caribbean,2023,8.278
+BLZ,Belize,Latin America & Caribbean,2024,8.698
+BLZ,Belize,Latin America & Caribbean,2025,8.856
+BOL,Bolivia,Latin America & Caribbean,2014,2.021
+BOL,Bolivia,Latin America & Caribbean,2015,3.111
+BOL,Bolivia,Latin America & Caribbean,2016,3.498
+BOL,Bolivia,Latin America & Caribbean,2017,3.655
+BOL,Bolivia,Latin America & Caribbean,2018,3.519
+BOL,Bolivia,Latin America & Caribbean,2019,3.682
+BOL,Bolivia,Latin America & Caribbean,2020,7.903
+BOL,Bolivia,Latin America & Caribbean,2021,5.089
+BOL,Bolivia,Latin America & Caribbean,2022,3.552
+BOL,Bolivia,Latin America & Caribbean,2023,3.024
+BOL,Bolivia,Latin America & Caribbean,2024,3.274
+BOL,Bolivia,Latin America & Caribbean,2025,2.967
+BRA,Brazil,Latin America & Caribbean,2014,6.755
+BRA,Brazil,Latin America & Caribbean,2015,8.538
+BRA,Brazil,Latin America & Caribbean,2016,11.58
+BRA,Brazil,Latin America & Caribbean,2017,12.792
+BRA,Brazil,Latin America & Caribbean,2018,12.329
+BRA,Brazil,Latin America & Caribbean,2019,11.936
+BRA,Brazil,Latin America & Caribbean,2020,13.697
+BRA,Brazil,Latin America & Caribbean,2021,13.158
+BRA,Brazil,Latin America & Caribbean,2022,9.231
+BRA,Brazil,Latin America & Caribbean,2023,7.947
+BRA,Brazil,Latin America & Caribbean,2024,6.801
+BRA,Brazil,Latin America & Caribbean,2025,5.97
+BRB,Barbados,Latin America & Caribbean,2014,12.17
+BRB,Barbados,Latin America & Caribbean,2015,9.803
+BRB,Barbados,Latin America & Caribbean,2016,8.247
+BRB,Barbados,Latin America & Caribbean,2017,8.62
+BRB,Barbados,Latin America & Caribbean,2018,8.321
+BRB,Barbados,Latin America & Caribbean,2019,8.41
+BRB,Barbados,Latin America & Caribbean,2020,10.586
+BRB,Barbados,Latin America & Caribbean,2021,11.015
+BRB,Barbados,Latin America & Caribbean,2022,7.261
+BRB,Barbados,Latin America & Caribbean,2023,6.54
+BRB,Barbados,Latin America & Caribbean,2024,6.448
+BRB,Barbados,Latin America & Caribbean,2025,6.524
+BRN,Brunei Darussalam,East Asia & Pacific,2014,6.862
+BRN,Brunei Darussalam,East Asia & Pacific,2015,7.703
+BRN,Brunei Darussalam,East Asia & Pacific,2016,8.537
+BRN,Brunei Darussalam,East Asia & Pacific,2017,9.316
+BRN,Brunei Darussalam,East Asia & Pacific,2018,8.7
+BRN,Brunei Darussalam,East Asia & Pacific,2019,6.6
+BRN,Brunei Darussalam,East Asia & Pacific,2020,7.409
+BRN,Brunei Darussalam,East Asia & Pacific,2021,4.905
+BRN,Brunei Darussalam,East Asia & Pacific,2022,5.191
+BRN,Brunei Darussalam,East Asia & Pacific,2023,5.296
+BRN,Brunei Darussalam,East Asia & Pacific,2024,5.18
+BRN,Brunei Darussalam,East Asia & Pacific,2025,5.277
+BTN,Bhutan,South Asia,2014,2.63
+BTN,Bhutan,South Asia,2015,2.45
+BTN,Bhutan,South Asia,2016,2.707
+BTN,Bhutan,South Asia,2017,3.027
+BTN,Bhutan,South Asia,2018,3.35
+BTN,Bhutan,South Asia,2019,2.72
+BTN,Bhutan,South Asia,2020,5.03
+BTN,Bhutan,South Asia,2021,4.803
+BTN,Bhutan,South Asia,2022,5.947
+BTN,Bhutan,South Asia,2023,3.126
+BTN,Bhutan,South Asia,2024,3.282
+BTN,Bhutan,South Asia,2025,3.227
+BWA,Botswana,Sub-Saharan Africa,2014,18.484
+BWA,Botswana,Sub-Saharan Africa,2015,18.915
+BWA,Botswana,Sub-Saharan Africa,2016,19.328
+BWA,Botswana,Sub-Saharan Africa,2017,19.671
+BWA,Botswana,Sub-Saharan Africa,2018,19.665
+BWA,Botswana,Sub-Saharan Africa,2019,20.094
+BWA,Botswana,Sub-Saharan Africa,2020,21.017
+BWA,Botswana,Sub-Saharan Africa,2021,23.106
+BWA,Botswana,Sub-Saharan Africa,2022,23.615
+BWA,Botswana,Sub-Saharan Africa,2023,23.381
+BWA,Botswana,Sub-Saharan Africa,2024,23.81
+BWA,Botswana,Sub-Saharan Africa,2025,24.477
+CAF,Central African Republic,Sub-Saharan Africa,2014,5.633
+CAF,Central African Republic,Sub-Saharan Africa,2015,5.775
+CAF,Central African Republic,Sub-Saharan Africa,2016,5.793
+CAF,Central African Republic,Sub-Saharan Africa,2017,5.836
+CAF,Central African Republic,Sub-Saharan Africa,2018,5.825
+CAF,Central African Republic,Sub-Saharan Africa,2019,5.916
+CAF,Central African Republic,Sub-Saharan Africa,2020,6.519
+CAF,Central African Republic,Sub-Saharan Africa,2021,6.701
+CAF,Central African Republic,Sub-Saharan Africa,2022,6.287
+CAF,Central African Republic,Sub-Saharan Africa,2023,6.181
+CAF,Central African Republic,Sub-Saharan Africa,2024,6.253
+CAF,Central African Republic,Sub-Saharan Africa,2025,6.251
+CAN,Canada,North America,2014,7.023
+CAN,Canada,North America,2015,6.945
+CAN,Canada,North America,2016,7.038
+CAN,Canada,North America,2017,6.426
+CAN,Canada,North America,2018,5.837
+CAN,Canada,North America,2019,5.69
+CAN,Canada,North America,2020,9.657
+CAN,Canada,North America,2021,7.527
+CAN,Canada,North America,2022,5.279
+CAN,Canada,North America,2023,5.415
+CAN,Canada,North America,2024,6.351
+CAN,Canada,North America,2025,6.907
+CHE,Switzerland,Europe & Central Asia,2014,4.826
+CHE,Switzerland,Europe & Central Asia,2015,4.801
+CHE,Switzerland,Europe & Central Asia,2016,4.918
+CHE,Switzerland,Europe & Central Asia,2017,4.797
+CHE,Switzerland,Europe & Central Asia,2018,4.713
+CHE,Switzerland,Europe & Central Asia,2019,4.394
+CHE,Switzerland,Europe & Central Asia,2020,4.817
+CHE,Switzerland,Europe & Central Asia,2021,5.013
+CHE,Switzerland,Europe & Central Asia,2022,4.122
+CHE,Switzerland,Europe & Central Asia,2023,4.043
+CHE,Switzerland,Europe & Central Asia,2024,4.343
+CHE,Switzerland,Europe & Central Asia,2025,4.873
+CHI,Channel Islands,Europe & Central Asia,2014,8.319
+CHI,Channel Islands,Europe & Central Asia,2015,7.928
+CHI,Channel Islands,Europe & Central Asia,2016,7.469
+CHI,Channel Islands,Europe & Central Asia,2017,6.881
+CHI,Channel Islands,Europe & Central Asia,2018,6.344
+CHI,Channel Islands,Europe & Central Asia,2019,6.185
+CHI,Channel Islands,Europe & Central Asia,2020,6.633
+CHI,Channel Islands,Europe & Central Asia,2021,6.643
+CHI,Channel Islands,Europe & Central Asia,2022,5.923
+CHI,Channel Islands,Europe & Central Asia,2023,5.928
+CHI,Channel Islands,Europe & Central Asia,2024,6.031
+CHI,Channel Islands,Europe & Central Asia,2025,6.169
+CHL,Chile,Latin America & Caribbean,2014,6.761
+CHL,Chile,Latin America & Caribbean,2015,6.605
+CHL,Chile,Latin America & Caribbean,2016,6.926
+CHL,Chile,Latin America & Caribbean,2017,7.257
+CHL,Chile,Latin America & Caribbean,2018,7.623
+CHL,Chile,Latin America & Caribbean,2019,7.493
+CHL,Chile,Latin America & Caribbean,2020,10.934
+CHL,Chile,Latin America & Caribbean,2021,9.281
+CHL,Chile,Latin America & Caribbean,2022,8.249
+CHL,Chile,Latin America & Caribbean,2023,9.013
+CHL,Chile,Latin America & Caribbean,2024,8.718
+CHL,Chile,Latin America & Caribbean,2025,8.974
+CHN,China,East Asia & Pacific,2014,4.63
+CHN,China,East Asia & Pacific,2015,4.65
+CHN,China,East Asia & Pacific,2016,4.56
+CHN,China,East Asia & Pacific,2017,4.47
+CHN,China,East Asia & Pacific,2018,4.31
+CHN,China,East Asia & Pacific,2019,4.56
+CHN,China,East Asia & Pacific,2020,5
+CHN,China,East Asia & Pacific,2021,4.55
+CHN,China,East Asia & Pacific,2022,4.98
+CHN,China,East Asia & Pacific,2023,4.67
+CHN,China,East Asia & Pacific,2024,4.59
+CHN,China,East Asia & Pacific,2025,4.615
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2014,3.274
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2015,2.573
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2016,1.896
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2017,3.272
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2018,2.852
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2019,2.401
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2020,2.588
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2021,2.623
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2022,2.31
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2023,2.263
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2024,2.273
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2025,2.323
+CMR,Cameroon,Sub-Saharan Africa,2014,3.534
+CMR,Cameroon,Sub-Saharan Africa,2015,3.518
+CMR,Cameroon,Sub-Saharan Africa,2016,3.529
+CMR,Cameroon,Sub-Saharan Africa,2017,3.573
+CMR,Cameroon,Sub-Saharan Africa,2018,3.608
+CMR,Cameroon,Sub-Saharan Africa,2019,3.632
+CMR,Cameroon,Sub-Saharan Africa,2020,3.881
+CMR,Cameroon,Sub-Saharan Africa,2021,3.976
+CMR,Cameroon,Sub-Saharan Africa,2022,3.646
+CMR,Cameroon,Sub-Saharan Africa,2023,3.607
+CMR,Cameroon,Sub-Saharan Africa,2024,3.603
+CMR,Cameroon,Sub-Saharan Africa,2025,3.602
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2014,4.436
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2015,4.441
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2016,4.528
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2017,4.613
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2018,4.632
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2019,4.605
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2020,5.355
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2021,5.289
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2022,4.54
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2023,4.469
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2024,4.421
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2025,4.434
+COG,"Congo, Rep.",Sub-Saharan Africa,2014,19.696
+COG,"Congo, Rep.",Sub-Saharan Africa,2015,20.02
+COG,"Congo, Rep.",Sub-Saharan Africa,2016,20.298
+COG,"Congo, Rep.",Sub-Saharan Africa,2017,20.737
+COG,"Congo, Rep.",Sub-Saharan Africa,2018,20.84
+COG,"Congo, Rep.",Sub-Saharan Africa,2019,20.494
+COG,"Congo, Rep.",Sub-Saharan Africa,2020,22.286
+COG,"Congo, Rep.",Sub-Saharan Africa,2021,21.998
+COG,"Congo, Rep.",Sub-Saharan Africa,2022,20.131
+COG,"Congo, Rep.",Sub-Saharan Africa,2023,19.919
+COG,"Congo, Rep.",Sub-Saharan Africa,2024,19.895
+COG,"Congo, Rep.",Sub-Saharan Africa,2025,19.876
+COL,Colombia,Latin America & Caribbean,2014,8.799
+COL,Colombia,Latin America & Caribbean,2015,8.572
+COL,Colombia,Latin America & Caribbean,2016,8.922
+COL,Colombia,Latin America & Caribbean,2017,9.086
+COL,Colombia,Latin America & Caribbean,2018,9.36
+COL,Colombia,Latin America & Caribbean,2019,10.28
+COL,Colombia,Latin America & Caribbean,2020,15.983
+COL,Colombia,Latin America & Caribbean,2021,13.898
+COL,Colombia,Latin America & Caribbean,2022,10.541
+COL,Colombia,Latin America & Caribbean,2023,9.591
+COL,Colombia,Latin America & Caribbean,2024,9.619
+COL,Colombia,Latin America & Caribbean,2025,8.29
+COM,Comoros,Sub-Saharan Africa,2014,3.984
+COM,Comoros,Sub-Saharan Africa,2015,4.031
+COM,Comoros,Sub-Saharan Africa,2016,4.117
+COM,Comoros,Sub-Saharan Africa,2017,4.049
+COM,Comoros,Sub-Saharan Africa,2018,3.975
+COM,Comoros,Sub-Saharan Africa,2019,3.926
+COM,Comoros,Sub-Saharan Africa,2020,4.468
+COM,Comoros,Sub-Saharan Africa,2021,4.394
+COM,Comoros,Sub-Saharan Africa,2022,3.879
+COM,Comoros,Sub-Saharan Africa,2023,3.833
+COM,Comoros,Sub-Saharan Africa,2024,3.815
+COM,Comoros,Sub-Saharan Africa,2025,3.819
+CPV,Cabo Verde,Sub-Saharan Africa,2014,11.689
+CPV,Cabo Verde,Sub-Saharan Africa,2015,11.923
+CPV,Cabo Verde,Sub-Saharan Africa,2016,12.085
+CPV,Cabo Verde,Sub-Saharan Africa,2017,12.24
+CPV,Cabo Verde,Sub-Saharan Africa,2018,12.17
+CPV,Cabo Verde,Sub-Saharan Africa,2019,12.123
+CPV,Cabo Verde,Sub-Saharan Africa,2020,14.65
+CPV,Cabo Verde,Sub-Saharan Africa,2021,13.932
+CPV,Cabo Verde,Sub-Saharan Africa,2022,12.239
+CPV,Cabo Verde,Sub-Saharan Africa,2023,11.882
+CPV,Cabo Verde,Sub-Saharan Africa,2024,11.883
+CPV,Cabo Verde,Sub-Saharan Africa,2025,11.939
+CRI,Costa Rica,Latin America & Caribbean,2014,8.499
+CRI,Costa Rica,Latin America & Caribbean,2015,8.415
+CRI,Costa Rica,Latin America & Caribbean,2016,8.085
+CRI,Costa Rica,Latin America & Caribbean,2017,7.729
+CRI,Costa Rica,Latin America & Caribbean,2018,9.01
+CRI,Costa Rica,Latin America & Caribbean,2019,10.807
+CRI,Costa Rica,Latin America & Caribbean,2020,16.432
+CRI,Costa Rica,Latin America & Caribbean,2021,15.139
+CRI,Costa Rica,Latin America & Caribbean,2022,11.325
+CRI,Costa Rica,Latin America & Caribbean,2023,8.325
+CRI,Costa Rica,Latin America & Caribbean,2024,6.936
+CRI,Costa Rica,Latin America & Caribbean,2025,6.843
+CUB,Cuba,Latin America & Caribbean,2014,2.7
+CUB,Cuba,Latin America & Caribbean,2015,2.4
+CUB,Cuba,Latin America & Caribbean,2016,2
+CUB,Cuba,Latin America & Caribbean,2017,1.7
+CUB,Cuba,Latin America & Caribbean,2018,1.7
+CUB,Cuba,Latin America & Caribbean,2019,1.705
+CUB,Cuba,Latin America & Caribbean,2020,2.233
+CUB,Cuba,Latin America & Caribbean,2021,2.11
+CUB,Cuba,Latin America & Caribbean,2022,1.829
+CUB,Cuba,Latin America & Caribbean,2023,1.73
+CUB,Cuba,Latin America & Caribbean,2024,1.755
+CUB,Cuba,Latin America & Caribbean,2025,1.746
+CYP,Cyprus,Europe & Central Asia,2014,16.277
+CYP,Cyprus,Europe & Central Asia,2015,15.026
+CYP,Cyprus,Europe & Central Asia,2016,13.006
+CYP,Cyprus,Europe & Central Asia,2017,11.155
+CYP,Cyprus,Europe & Central Asia,2018,8.504
+CYP,Cyprus,Europe & Central Asia,2019,7.155
+CYP,Cyprus,Europe & Central Asia,2020,7.755
+CYP,Cyprus,Europe & Central Asia,2021,7.513
+CYP,Cyprus,Europe & Central Asia,2022,6.806
+CYP,Cyprus,Europe & Central Asia,2023,5.835
+CYP,Cyprus,Europe & Central Asia,2024,4.9
+CYP,Cyprus,Europe & Central Asia,2025,4.924
+CZE,Czechia,Europe & Central Asia,2014,6.108
+CZE,Czechia,Europe & Central Asia,2015,5.048
+CZE,Czechia,Europe & Central Asia,2016,3.952
+CZE,Czechia,Europe & Central Asia,2017,2.893
+CZE,Czechia,Europe & Central Asia,2018,2.246
+CZE,Czechia,Europe & Central Asia,2019,2.015
+CZE,Czechia,Europe & Central Asia,2020,2.55
+CZE,Czechia,Europe & Central Asia,2021,2.803
+CZE,Czechia,Europe & Central Asia,2022,2.224
+CZE,Czechia,Europe & Central Asia,2023,2.579
+CZE,Czechia,Europe & Central Asia,2024,2.6
+CZE,Czechia,Europe & Central Asia,2025,2.825
+DEU,Germany,Europe & Central Asia,2014,4.979
+DEU,Germany,Europe & Central Asia,2015,4.612
+DEU,Germany,Europe & Central Asia,2016,4.104
+DEU,Germany,Europe & Central Asia,2017,3.781
+DEU,Germany,Europe & Central Asia,2018,3.384
+DEU,Germany,Europe & Central Asia,2019,3.163
+DEU,Germany,Europe & Central Asia,2020,3.881
+DEU,Germany,Europe & Central Asia,2021,3.594
+DEU,Germany,Europe & Central Asia,2022,3.137
+DEU,Germany,Europe & Central Asia,2023,3.071
+DEU,Germany,Europe & Central Asia,2024,3.4
+DEU,Germany,Europe & Central Asia,2025,3.711
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2014,26.16
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2015,26.063
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2016,25.982
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2017,26.064
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2018,26.18
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2019,26.257
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2020,27.701
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2021,27.628
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2022,26.272
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2023,26.074
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2024,26.007
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2025,26.015
+DNK,Denmark,Europe & Central Asia,2014,6.925
+DNK,Denmark,Europe & Central Asia,2015,6.278
+DNK,Denmark,Europe & Central Asia,2016,5.989
+DNK,Denmark,Europe & Central Asia,2017,5.833
+DNK,Denmark,Europe & Central Asia,2018,5.131
+DNK,Denmark,Europe & Central Asia,2019,5.018
+DNK,Denmark,Europe & Central Asia,2020,5.644
+DNK,Denmark,Europe & Central Asia,2021,5.065
+DNK,Denmark,Europe & Central Asia,2022,4.434
+DNK,Denmark,Europe & Central Asia,2023,5.094
+DNK,Denmark,Europe & Central Asia,2024,5.358
+DNK,Denmark,Europe & Central Asia,2025,5.529
+DOM,Dominican Republic,Latin America & Caribbean,2014,6.719
+DOM,Dominican Republic,Latin America & Caribbean,2015,7.605
+DOM,Dominican Republic,Latin America & Caribbean,2016,7.284
+DOM,Dominican Republic,Latin America & Caribbean,2017,5.832
+DOM,Dominican Republic,Latin America & Caribbean,2018,5.861
+DOM,Dominican Republic,Latin America & Caribbean,2019,6.356
+DOM,Dominican Republic,Latin America & Caribbean,2020,6.126
+DOM,Dominican Republic,Latin America & Caribbean,2021,7.702
+DOM,Dominican Republic,Latin America & Caribbean,2022,5.504
+DOM,Dominican Republic,Latin America & Caribbean,2023,5.555
+DOM,Dominican Republic,Latin America & Caribbean,2024,5.312
+DOM,Dominican Republic,Latin America & Caribbean,2025,5.092
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2014,10.207
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2015,11.206
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2016,10.202
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2017,12
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2018,12.112
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2019,12.302
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2020,14.08
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2021,13.656
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2022,12.382
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2023,11.645
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2024,11.655
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2025,11.633
+ECU,Ecuador,Latin America & Caribbean,2014,3.48
+ECU,Ecuador,Latin America & Caribbean,2015,3.616
+ECU,Ecuador,Latin America & Caribbean,2016,4.597
+ECU,Ecuador,Latin America & Caribbean,2017,3.836
+ECU,Ecuador,Latin America & Caribbean,2018,3.53
+ECU,Ecuador,Latin America & Caribbean,2019,3.812
+ECU,Ecuador,Latin America & Caribbean,2020,6.116
+ECU,Ecuador,Latin America & Caribbean,2021,4.504
+ECU,Ecuador,Latin America & Caribbean,2022,3.713
+ECU,Ecuador,Latin America & Caribbean,2023,3.51
+ECU,Ecuador,Latin America & Caribbean,2024,3.453
+ECU,Ecuador,Latin America & Caribbean,2025,3.308
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2014,13.105
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2015,13.052
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2016,12.45
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2017,11.767
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2018,9.855
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2019,7.851
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2020,7.974
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2021,7.441
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2022,6.546
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2023,6.753
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2024,6.817
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2025,6.781
+ERI,Eritrea,Sub-Saharan Africa,2014,5.637
+ERI,Eritrea,Sub-Saharan Africa,2015,5.751
+ERI,Eritrea,Sub-Saharan Africa,2016,5.772
+ERI,Eritrea,Sub-Saharan Africa,2017,5.804
+ERI,Eritrea,Sub-Saharan Africa,2018,5.756
+ERI,Eritrea,Sub-Saharan Africa,2019,5.812
+ERI,Eritrea,Sub-Saharan Africa,2020,6.375
+ERI,Eritrea,Sub-Saharan Africa,2021,6.489
+ERI,Eritrea,Sub-Saharan Africa,2022,6.033
+ERI,Eritrea,Sub-Saharan Africa,2023,5.909
+ERI,Eritrea,Sub-Saharan Africa,2024,5.947
+ERI,Eritrea,Sub-Saharan Africa,2025,5.978
+ESP,Spain,Europe & Central Asia,2014,24.441
+ESP,Spain,Europe & Central Asia,2015,22.057
+ESP,Spain,Europe & Central Asia,2016,19.635
+ESP,Spain,Europe & Central Asia,2017,17.224
+ESP,Spain,Europe & Central Asia,2018,15.255
+ESP,Spain,Europe & Central Asia,2019,14.104
+ESP,Spain,Europe & Central Asia,2020,15.532
+ESP,Spain,Europe & Central Asia,2021,14.914
+ESP,Spain,Europe & Central Asia,2022,13.033
+ESP,Spain,Europe & Central Asia,2023,12.179
+ESP,Spain,Europe & Central Asia,2024,11.4
+ESP,Spain,Europe & Central Asia,2025,10.376
+EST,Estonia,Europe & Central Asia,2014,7.352
+EST,Estonia,Europe & Central Asia,2015,6.412
+EST,Estonia,Europe & Central Asia,2016,6.882
+EST,Estonia,Europe & Central Asia,2017,5.807
+EST,Estonia,Europe & Central Asia,2018,5.412
+EST,Estonia,Europe & Central Asia,2019,4.514
+EST,Estonia,Europe & Central Asia,2020,6.956
+EST,Estonia,Europe & Central Asia,2021,6.178
+EST,Estonia,Europe & Central Asia,2022,5.571
+EST,Estonia,Europe & Central Asia,2023,6.378
+EST,Estonia,Europe & Central Asia,2024,7.6
+EST,Estonia,Europe & Central Asia,2025,8.313
+ETH,Ethiopia,Sub-Saharan Africa,2014,2.361
+ETH,Ethiopia,Sub-Saharan Africa,2015,2.442
+ETH,Ethiopia,Sub-Saharan Africa,2016,2.556
+ETH,Ethiopia,Sub-Saharan Africa,2017,2.665
+ETH,Ethiopia,Sub-Saharan Africa,2018,2.811
+ETH,Ethiopia,Sub-Saharan Africa,2019,2.928
+ETH,Ethiopia,Sub-Saharan Africa,2020,3.998
+ETH,Ethiopia,Sub-Saharan Africa,2021,3.935
+ETH,Ethiopia,Sub-Saharan Africa,2022,3.386
+ETH,Ethiopia,Sub-Saharan Africa,2023,3.375
+ETH,Ethiopia,Sub-Saharan Africa,2024,3.357
+ETH,Ethiopia,Sub-Saharan Africa,2025,3.323
+FIN,Finland,Europe & Central Asia,2014,8.663
+FIN,Finland,Europe & Central Asia,2015,9.376
+FIN,Finland,Europe & Central Asia,2016,8.818
+FIN,Finland,Europe & Central Asia,2017,8.64
+FIN,Finland,Europe & Central Asia,2018,7.361
+FIN,Finland,Europe & Central Asia,2019,6.695
+FIN,Finland,Europe & Central Asia,2020,7.759
+FIN,Finland,Europe & Central Asia,2021,7.617
+FIN,Finland,Europe & Central Asia,2022,6.719
+FIN,Finland,Europe & Central Asia,2023,7.149
+FIN,Finland,Europe & Central Asia,2024,8.4
+FIN,Finland,Europe & Central Asia,2025,9.461
+FJI,Fiji,East Asia & Pacific,2014,4.323
+FJI,Fiji,East Asia & Pacific,2015,4.288
+FJI,Fiji,East Asia & Pacific,2016,4.319
+FJI,Fiji,East Asia & Pacific,2017,4.418
+FJI,Fiji,East Asia & Pacific,2018,4.523
+FJI,Fiji,East Asia & Pacific,2019,4.661
+FJI,Fiji,East Asia & Pacific,2020,5.054
+FJI,Fiji,East Asia & Pacific,2021,5.225
+FJI,Fiji,East Asia & Pacific,2022,5.403
+FJI,Fiji,East Asia & Pacific,2023,5.316
+FJI,Fiji,East Asia & Pacific,2024,5.361
+FJI,Fiji,East Asia & Pacific,2025,5.347
+FRA,France,Europe & Central Asia,2014,10.273
+FRA,France,Europe & Central Asia,2015,10.354
+FRA,France,Europe & Central Asia,2016,10.057
+FRA,France,Europe & Central Asia,2017,9.409
+FRA,France,Europe & Central Asia,2018,9.018
+FRA,France,Europe & Central Asia,2019,8.415
+FRA,France,Europe & Central Asia,2020,8.009
+FRA,France,Europe & Central Asia,2021,7.871
+FRA,France,Europe & Central Asia,2022,7.303
+FRA,France,Europe & Central Asia,2023,7.335
+FRA,France,Europe & Central Asia,2024,7.4
+FRA,France,Europe & Central Asia,2025,7.542
+GAB,Gabon,Sub-Saharan Africa,2014,19.873
+GAB,Gabon,Sub-Saharan Africa,2015,19.943
+GAB,Gabon,Sub-Saharan Africa,2016,20.117
+GAB,Gabon,Sub-Saharan Africa,2017,20.307
+GAB,Gabon,Sub-Saharan Africa,2018,20.459
+GAB,Gabon,Sub-Saharan Africa,2019,20.371
+GAB,Gabon,Sub-Saharan Africa,2020,21.279
+GAB,Gabon,Sub-Saharan Africa,2021,21.223
+GAB,Gabon,Sub-Saharan Africa,2022,20.319
+GAB,Gabon,Sub-Saharan Africa,2023,20.161
+GAB,Gabon,Sub-Saharan Africa,2024,20.091
+GAB,Gabon,Sub-Saharan Africa,2025,20.154
+GBR,United Kingdom,Europe & Central Asia,2014,6.398
+GBR,United Kingdom,Europe & Central Asia,2015,5.552
+GBR,United Kingdom,Europe & Central Asia,2016,4.909
+GBR,United Kingdom,Europe & Central Asia,2017,4.501
+GBR,United Kingdom,Europe & Central Asia,2018,4.145
+GBR,United Kingdom,Europe & Central Asia,2019,3.657
+GBR,United Kingdom,Europe & Central Asia,2020,4.472
+GBR,United Kingdom,Europe & Central Asia,2021,4.864
+GBR,United Kingdom,Europe & Central Asia,2022,3.768
+GBR,United Kingdom,Europe & Central Asia,2023,4.025
+GBR,United Kingdom,Europe & Central Asia,2024,4.361
+GBR,United Kingdom,Europe & Central Asia,2025,4.746
+GEO,Georgia,Europe & Central Asia,2014,17.439
+GEO,Georgia,Europe & Central Asia,2015,16.506
+GEO,Georgia,Europe & Central Asia,2016,16.604
+GEO,Georgia,Europe & Central Asia,2017,13.939
+GEO,Georgia,Europe & Central Asia,2018,12.667
+GEO,Georgia,Europe & Central Asia,2019,11.565
+GEO,Georgia,Europe & Central Asia,2020,11.734
+GEO,Georgia,Europe & Central Asia,2021,11.785
+GEO,Georgia,Europe & Central Asia,2022,11.621
+GEO,Georgia,Europe & Central Asia,2023,11.549
+GEO,Georgia,Europe & Central Asia,2024,11.557
+GEO,Georgia,Europe & Central Asia,2025,12.097
+GHA,Ghana,Sub-Saharan Africa,2014,4.403
+GHA,Ghana,Sub-Saharan Africa,2015,6.806
+GHA,Ghana,Sub-Saharan Africa,2016,5.256
+GHA,Ghana,Sub-Saharan Africa,2017,3.369
+GHA,Ghana,Sub-Saharan Africa,2018,3.204
+GHA,Ghana,Sub-Saharan Africa,2019,3.067
+GHA,Ghana,Sub-Saharan Africa,2020,3.178
+GHA,Ghana,Sub-Saharan Africa,2021,3.2
+GHA,Ghana,Sub-Saharan Africa,2022,2.87
+GHA,Ghana,Sub-Saharan Africa,2023,2.829
+GHA,Ghana,Sub-Saharan Africa,2024,2.82
+GHA,Ghana,Sub-Saharan Africa,2025,2.979
+GIN,Guinea,Sub-Saharan Africa,2014,5.044
+GIN,Guinea,Sub-Saharan Africa,2015,5.15
+GIN,Guinea,Sub-Saharan Africa,2016,4.997
+GIN,Guinea,Sub-Saharan Africa,2017,4.86
+GIN,Guinea,Sub-Saharan Africa,2018,4.835
+GIN,Guinea,Sub-Saharan Africa,2019,5.018
+GIN,Guinea,Sub-Saharan Africa,2020,6.007
+GIN,Guinea,Sub-Saharan Africa,2021,5.815
+GIN,Guinea,Sub-Saharan Africa,2022,5.174
+GIN,Guinea,Sub-Saharan Africa,2023,5.141
+GIN,Guinea,Sub-Saharan Africa,2024,5.132
+GIN,Guinea,Sub-Saharan Africa,2025,5.163
+GMB,"Gambia, The",Sub-Saharan Africa,2014,8.191
+GMB,"Gambia, The",Sub-Saharan Africa,2015,7.226
+GMB,"Gambia, The",Sub-Saharan Africa,2016,6.244
+GMB,"Gambia, The",Sub-Saharan Africa,2017,5.097
+GMB,"Gambia, The",Sub-Saharan Africa,2018,4.055
+GMB,"Gambia, The",Sub-Saharan Africa,2019,4.481
+GMB,"Gambia, The",Sub-Saharan Africa,2020,5.84
+GMB,"Gambia, The",Sub-Saharan Africa,2021,6.213
+GMB,"Gambia, The",Sub-Saharan Africa,2022,6.067
+GMB,"Gambia, The",Sub-Saharan Africa,2023,6.479
+GMB,"Gambia, The",Sub-Saharan Africa,2024,6.48
+GMB,"Gambia, The",Sub-Saharan Africa,2025,6.521
+GNB,Guinea-Bissau,Sub-Saharan Africa,2014,3.285
+GNB,Guinea-Bissau,Sub-Saharan Africa,2015,3.168
+GNB,Guinea-Bissau,Sub-Saharan Africa,2016,3.139
+GNB,Guinea-Bissau,Sub-Saharan Africa,2017,3.089
+GNB,Guinea-Bissau,Sub-Saharan Africa,2018,3.127
+GNB,Guinea-Bissau,Sub-Saharan Africa,2019,2.413
+GNB,Guinea-Bissau,Sub-Saharan Africa,2020,2.887
+GNB,Guinea-Bissau,Sub-Saharan Africa,2021,3.016
+GNB,Guinea-Bissau,Sub-Saharan Africa,2022,2.666
+GNB,Guinea-Bissau,Sub-Saharan Africa,2023,2.632
+GNB,Guinea-Bissau,Sub-Saharan Africa,2024,2.647
+GNB,Guinea-Bissau,Sub-Saharan Africa,2025,2.673
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2014,7.669
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2015,7.778
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2016,7.798
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2017,7.843
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2018,7.818
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2019,7.917
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2020,8.625
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2021,8.821
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2022,8.334
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2023,8.218
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2024,8.293
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2025,8.337
+GRC,Greece,Europe & Central Asia,2014,26.708
+GRC,Greece,Europe & Central Asia,2015,24.981
+GRC,Greece,Europe & Central Asia,2016,23.514
+GRC,Greece,Europe & Central Asia,2017,21.413
+GRC,Greece,Europe & Central Asia,2018,19.179
+GRC,Greece,Europe & Central Asia,2019,17.045
+GRC,Greece,Europe & Central Asia,2020,15.899
+GRC,Greece,Europe & Central Asia,2021,14.656
+GRC,Greece,Europe & Central Asia,2022,12.426
+GRC,Greece,Europe & Central Asia,2023,11.023
+GRC,Greece,Europe & Central Asia,2024,10.02
+GRC,Greece,Europe & Central Asia,2025,8.54
+GTM,Guatemala,Latin America & Caribbean,2014,2.717
+GTM,Guatemala,Latin America & Caribbean,2015,2.506
+GTM,Guatemala,Latin America & Caribbean,2016,2.583
+GTM,Guatemala,Latin America & Caribbean,2017,2.462
+GTM,Guatemala,Latin America & Caribbean,2018,2.283
+GTM,Guatemala,Latin America & Caribbean,2019,2.193
+GTM,Guatemala,Latin America & Caribbean,2020,2.965
+GTM,Guatemala,Latin America & Caribbean,2021,2.174
+GTM,Guatemala,Latin America & Caribbean,2022,3.051
+GTM,Guatemala,Latin America & Caribbean,2023,2.344
+GTM,Guatemala,Latin America & Caribbean,2024,2.613
+GTM,Guatemala,Latin America & Caribbean,2025,2.604
+GUM,Guam,East Asia & Pacific,2014,7.6
+GUM,Guam,East Asia & Pacific,2015,6.9
+GUM,Guam,East Asia & Pacific,2016,5.4
+GUM,Guam,East Asia & Pacific,2017,5.418
+GUM,Guam,East Asia & Pacific,2018,5.45
+GUM,Guam,East Asia & Pacific,2019,5.405
+GUM,Guam,East Asia & Pacific,2020,6.241
+GUM,Guam,East Asia & Pacific,2021,6
+GUM,Guam,East Asia & Pacific,2022,5.383
+GUM,Guam,East Asia & Pacific,2023,5.262
+GUM,Guam,East Asia & Pacific,2024,5.252
+GUM,Guam,East Asia & Pacific,2025,5.569
+GUY,Guyana,Latin America & Caribbean,2014,12.637
+GUY,Guyana,Latin America & Caribbean,2015,13.009
+GUY,Guyana,Latin America & Caribbean,2016,13.263
+GUY,Guyana,Latin America & Caribbean,2017,13.466
+GUY,Guyana,Latin America & Caribbean,2018,13.627
+GUY,Guyana,Latin America & Caribbean,2019,13.172
+GUY,Guyana,Latin America & Caribbean,2020,15.308
+GUY,Guyana,Latin America & Caribbean,2021,14.576
+GUY,Guyana,Latin America & Caribbean,2022,11.907
+GUY,Guyana,Latin America & Caribbean,2023,11.917
+GUY,Guyana,Latin America & Caribbean,2024,11.874
+GUY,Guyana,Latin America & Caribbean,2025,11.962
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2014,3.296
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2015,3.314
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2016,3.392
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2017,3.124
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2018,2.805
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2019,2.917
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2020,5.808
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2021,5.174
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2022,4.318
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2023,2.949
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2024,2.988
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2025,2.799
+HND,Honduras,Latin America & Caribbean,2014,7.078
+HND,Honduras,Latin America & Caribbean,2015,6.147
+HND,Honduras,Latin America & Caribbean,2016,6.727
+HND,Honduras,Latin America & Caribbean,2017,5.528
+HND,Honduras,Latin America & Caribbean,2018,5.648
+HND,Honduras,Latin America & Caribbean,2019,5.698
+HND,Honduras,Latin America & Caribbean,2020,10.982
+HND,Honduras,Latin America & Caribbean,2021,8.506
+HND,Honduras,Latin America & Caribbean,2022,8.774
+HND,Honduras,Latin America & Caribbean,2023,6.07
+HND,Honduras,Latin America & Caribbean,2024,4.91
+HND,Honduras,Latin America & Caribbean,2025,4.92
+HRV,Croatia,Europe & Central Asia,2014,17.209
+HRV,Croatia,Europe & Central Asia,2015,16.15
+HRV,Croatia,Europe & Central Asia,2016,13.015
+HRV,Croatia,Europe & Central Asia,2017,11.078
+HRV,Croatia,Europe & Central Asia,2018,8.322
+HRV,Croatia,Europe & Central Asia,2019,6.551
+HRV,Croatia,Europe & Central Asia,2020,7.389
+HRV,Croatia,Europe & Central Asia,2021,7.483
+HRV,Croatia,Europe & Central Asia,2022,6.811
+HRV,Croatia,Europe & Central Asia,2023,6.121
+HRV,Croatia,Europe & Central Asia,2024,5
+HRV,Croatia,Europe & Central Asia,2025,5.002
+HTI,Haiti,Latin America & Caribbean,2014,13.808
+HTI,Haiti,Latin America & Caribbean,2015,13.785
+HTI,Haiti,Latin America & Caribbean,2016,13.902
+HTI,Haiti,Latin America & Caribbean,2017,13.932
+HTI,Haiti,Latin America & Caribbean,2018,13.934
+HTI,Haiti,Latin America & Caribbean,2019,14.095
+HTI,Haiti,Latin America & Caribbean,2020,15.573
+HTI,Haiti,Latin America & Caribbean,2021,15.296
+HTI,Haiti,Latin America & Caribbean,2022,14.54
+HTI,Haiti,Latin America & Caribbean,2023,14.459
+HTI,Haiti,Latin America & Caribbean,2024,14.609
+HTI,Haiti,Latin America & Caribbean,2025,14.944
+HUN,Hungary,Europe & Central Asia,2014,7.725
+HUN,Hungary,Europe & Central Asia,2015,6.813
+HUN,Hungary,Europe & Central Asia,2016,5.115
+HUN,Hungary,Europe & Central Asia,2017,4.156
+HUN,Hungary,Europe & Central Asia,2018,3.667
+HUN,Hungary,Europe & Central Asia,2019,3.411
+HUN,Hungary,Europe & Central Asia,2020,4.248
+HUN,Hungary,Europe & Central Asia,2021,4.021
+HUN,Hungary,Europe & Central Asia,2022,3.583
+HUN,Hungary,Europe & Central Asia,2023,4.096
+HUN,Hungary,Europe & Central Asia,2024,4.5
+HUN,Hungary,Europe & Central Asia,2025,4.521
+IDN,Indonesia,East Asia & Pacific,2014,4.049
+IDN,Indonesia,East Asia & Pacific,2015,4.514
+IDN,Indonesia,East Asia & Pacific,2016,4.301
+IDN,Indonesia,East Asia & Pacific,2017,3.783
+IDN,Indonesia,East Asia & Pacific,2018,4.387
+IDN,Indonesia,East Asia & Pacific,2019,3.59
+IDN,Indonesia,East Asia & Pacific,2020,4.255
+IDN,Indonesia,East Asia & Pacific,2021,3.827
+IDN,Indonesia,East Asia & Pacific,2022,3.462
+IDN,Indonesia,East Asia & Pacific,2023,3.308
+IDN,Indonesia,East Asia & Pacific,2024,3.301
+IDN,Indonesia,East Asia & Pacific,2025,3.237
+IND,India,South Asia,2014,7.656
+IND,India,South Asia,2015,7.629
+IND,India,South Asia,2016,7.611
+IND,India,South Asia,2017,7.626
+IND,India,South Asia,2018,7.652
+IND,India,South Asia,2019,6.51
+IND,India,South Asia,2020,7.859
+IND,India,South Asia,2021,6.38
+IND,India,South Asia,2022,4.822
+IND,India,South Asia,2023,4.172
+IND,India,South Asia,2024,4.173
+IND,India,South Asia,2025,4.219
+IRL,Ireland,Europe & Central Asia,2014,11.858
+IRL,Ireland,Europe & Central Asia,2015,9.908
+IRL,Ireland,Europe & Central Asia,2016,8.374
+IRL,Ireland,Europe & Central Asia,2017,6.713
+IRL,Ireland,Europe & Central Asia,2018,5.741
+IRL,Ireland,Europe & Central Asia,2019,4.95
+IRL,Ireland,Europe & Central Asia,2020,5.623
+IRL,Ireland,Europe & Central Asia,2021,6.357
+IRL,Ireland,Europe & Central Asia,2022,4.465
+IRL,Ireland,Europe & Central Asia,2023,4.243
+IRL,Ireland,Europe & Central Asia,2024,4.3
+IRL,Ireland,Europe & Central Asia,2025,4.632
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2014,10.68
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2015,11.166
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2016,12.618
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2017,12.232
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2018,12.195
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2019,10.74
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2020,9.687
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2021,9.282
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2022,9.085
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2023,8.129
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2024,8.146
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2025,8.301
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2014,10.59
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2015,10.865
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2016,10.82
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2017,13.02
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2018,13.458
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2019,14.096
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2020,15.766
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2021,16.173
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2022,15.41
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2023,15.239
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2024,15.293
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2025,15.485
+ISL,Iceland,Europe & Central Asia,2014,4.897
+ISL,Iceland,Europe & Central Asia,2015,3.979
+ISL,Iceland,Europe & Central Asia,2016,2.978
+ISL,Iceland,Europe & Central Asia,2017,2.742
+ISL,Iceland,Europe & Central Asia,2018,2.704
+ISL,Iceland,Europe & Central Asia,2019,3.507
+ISL,Iceland,Europe & Central Asia,2020,5.478
+ISL,Iceland,Europe & Central Asia,2021,6.029
+ISL,Iceland,Europe & Central Asia,2022,3.789
+ISL,Iceland,Europe & Central Asia,2023,3.518
+ISL,Iceland,Europe & Central Asia,2024,3.6
+ISL,Iceland,Europe & Central Asia,2025,3.625
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2014,5.789
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2015,5.176
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2016,4.723
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2017,4.14
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2018,3.917
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2019,3.731
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2020,4.169
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2021,4.812
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2022,3.695
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2023,3.371
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2024,3.595
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2025,3.489
+ITA,Italy,Europe & Central Asia,2014,12.683
+ITA,Italy,Europe & Central Asia,2015,11.896
+ITA,Italy,Europe & Central Asia,2016,11.688
+ITA,Italy,Europe & Central Asia,2017,11.211
+ITA,Italy,Europe & Central Asia,2018,10.538
+ITA,Italy,Europe & Central Asia,2019,9.884
+ITA,Italy,Europe & Central Asia,2020,9.192
+ITA,Italy,Europe & Central Asia,2021,9.497
+ITA,Italy,Europe & Central Asia,2022,8.069
+ITA,Italy,Europe & Central Asia,2023,7.627
+ITA,Italy,Europe & Central Asia,2024,6.5
+ITA,Italy,Europe & Central Asia,2025,6.391
+JAM,Jamaica,Latin America & Caribbean,2014,9.046
+JAM,Jamaica,Latin America & Caribbean,2015,8.825
+JAM,Jamaica,Latin America & Caribbean,2016,8.634
+JAM,Jamaica,Latin America & Caribbean,2017,7.399
+JAM,Jamaica,Latin America & Caribbean,2018,5.47
+JAM,Jamaica,Latin America & Caribbean,2019,4.987
+JAM,Jamaica,Latin America & Caribbean,2020,6.501
+JAM,Jamaica,Latin America & Caribbean,2021,5.188
+JAM,Jamaica,Latin America & Caribbean,2022,4.083
+JAM,Jamaica,Latin America & Caribbean,2023,3.022
+JAM,Jamaica,Latin America & Caribbean,2024,3.151
+JAM,Jamaica,Latin America & Caribbean,2025,3.286
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2014,11.9
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2015,13.075
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2016,15.275
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2017,18.12
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2018,18.257
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2019,16.801
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2020,19.213
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2021,19.837
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2022,18.2
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2023,16.62
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2024,16.693
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2025,16.535
+JPN,Japan,East Asia & Pacific,2014,3.589
+JPN,Japan,East Asia & Pacific,2015,3.385
+JPN,Japan,East Asia & Pacific,2016,3.132
+JPN,Japan,East Asia & Pacific,2017,2.822
+JPN,Japan,East Asia & Pacific,2018,2.467
+JPN,Japan,East Asia & Pacific,2019,2.351
+JPN,Japan,East Asia & Pacific,2020,2.809
+JPN,Japan,East Asia & Pacific,2021,2.808
+JPN,Japan,East Asia & Pacific,2022,2.614
+JPN,Japan,East Asia & Pacific,2023,2.6
+JPN,Japan,East Asia & Pacific,2024,2.5
+JPN,Japan,East Asia & Pacific,2025,2.451
+KAZ,Kazakhstan,Europe & Central Asia,2014,5.06
+KAZ,Kazakhstan,Europe & Central Asia,2015,4.93
+KAZ,Kazakhstan,Europe & Central Asia,2016,4.96
+KAZ,Kazakhstan,Europe & Central Asia,2017,4.9
+KAZ,Kazakhstan,Europe & Central Asia,2018,4.85
+KAZ,Kazakhstan,Europe & Central Asia,2019,4.8
+KAZ,Kazakhstan,Europe & Central Asia,2020,4.89
+KAZ,Kazakhstan,Europe & Central Asia,2021,5.568
+KAZ,Kazakhstan,Europe & Central Asia,2022,4.86
+KAZ,Kazakhstan,Europe & Central Asia,2023,4.835
+KAZ,Kazakhstan,Europe & Central Asia,2024,4.833
+KAZ,Kazakhstan,Europe & Central Asia,2025,4.771
+KEN,Kenya,Sub-Saharan Africa,2014,2.767
+KEN,Kenya,Sub-Saharan Africa,2015,2.762
+KEN,Kenya,Sub-Saharan Africa,2016,2.757
+KEN,Kenya,Sub-Saharan Africa,2017,3.542
+KEN,Kenya,Sub-Saharan Africa,2018,4.284
+KEN,Kenya,Sub-Saharan Africa,2019,5.014
+KEN,Kenya,Sub-Saharan Africa,2020,5.613
+KEN,Kenya,Sub-Saharan Africa,2021,5.693
+KEN,Kenya,Sub-Saharan Africa,2022,5.565
+KEN,Kenya,Sub-Saharan Africa,2023,5.409
+KEN,Kenya,Sub-Saharan Africa,2024,5.487
+KEN,Kenya,Sub-Saharan Africa,2025,5.449
+KGZ,Kyrgyz Republic,Europe & Central Asia,2014,4.02
+KGZ,Kyrgyz Republic,Europe & Central Asia,2015,4.138
+KGZ,Kyrgyz Republic,Europe & Central Asia,2016,4.294
+KGZ,Kyrgyz Republic,Europe & Central Asia,2017,4.425
+KGZ,Kyrgyz Republic,Europe & Central Asia,2018,4.559
+KGZ,Kyrgyz Republic,Europe & Central Asia,2019,5.45
+KGZ,Kyrgyz Republic,Europe & Central Asia,2020,5.945
+KGZ,Kyrgyz Republic,Europe & Central Asia,2021,5.149
+KGZ,Kyrgyz Republic,Europe & Central Asia,2022,4.767
+KGZ,Kyrgyz Republic,Europe & Central Asia,2023,3.498
+KGZ,Kyrgyz Republic,Europe & Central Asia,2024,3.491
+KGZ,Kyrgyz Republic,Europe & Central Asia,2025,3.526
+KHM,Cambodia,East Asia & Pacific,2014,0.692
+KHM,Cambodia,East Asia & Pacific,2015,0.393
+KHM,Cambodia,East Asia & Pacific,2016,0.716
+KHM,Cambodia,East Asia & Pacific,2017,0.141
+KHM,Cambodia,East Asia & Pacific,2018,0.129
+KHM,Cambodia,East Asia & Pacific,2019,0.119
+KHM,Cambodia,East Asia & Pacific,2020,0.172
+KHM,Cambodia,East Asia & Pacific,2021,0.396
+KHM,Cambodia,East Asia & Pacific,2022,0.245
+KHM,Cambodia,East Asia & Pacific,2023,0.256
+KHM,Cambodia,East Asia & Pacific,2024,0.254
+KHM,Cambodia,East Asia & Pacific,2025,0.263
+KOR,"Korea, Rep.",East Asia & Pacific,2014,3.082
+KOR,"Korea, Rep.",East Asia & Pacific,2015,3.546
+KOR,"Korea, Rep.",East Asia & Pacific,2016,3.65
+KOR,"Korea, Rep.",East Asia & Pacific,2017,3.653
+KOR,"Korea, Rep.",East Asia & Pacific,2018,3.824
+KOR,"Korea, Rep.",East Asia & Pacific,2019,3.746
+KOR,"Korea, Rep.",East Asia & Pacific,2020,3.931
+KOR,"Korea, Rep.",East Asia & Pacific,2021,3.639
+KOR,"Korea, Rep.",East Asia & Pacific,2022,2.857
+KOR,"Korea, Rep.",East Asia & Pacific,2023,2.675
+KOR,"Korea, Rep.",East Asia & Pacific,2024,2.784
+KOR,"Korea, Rep.",East Asia & Pacific,2025,2.683
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2014,2.9
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2015,2.2
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2016,2.16
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2017,2.23
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2018,2.202
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2019,2.213
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2020,3.489
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2021,2.97
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2022,2.133
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2023,2.08
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2024,2.151
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2025,2.181
+LAO,Lao PDR,East Asia & Pacific,2014,1.733
+LAO,Lao PDR,East Asia & Pacific,2015,2.006
+LAO,Lao PDR,East Asia & Pacific,2016,2.634
+LAO,Lao PDR,East Asia & Pacific,2017,3.268
+LAO,Lao PDR,East Asia & Pacific,2018,2.897
+LAO,Lao PDR,East Asia & Pacific,2019,2.531
+LAO,Lao PDR,East Asia & Pacific,2020,2.349
+LAO,Lao PDR,East Asia & Pacific,2021,2.08
+LAO,Lao PDR,East Asia & Pacific,2022,1.209
+LAO,Lao PDR,East Asia & Pacific,2023,1.186
+LAO,Lao PDR,East Asia & Pacific,2024,1.174
+LAO,Lao PDR,East Asia & Pacific,2025,1.187
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2014,8.84
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2015,9.312
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2016,9.794
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2017,10.258
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2018,10.755
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2019,11.301
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2020,13.252
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2021,12.715
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2022,11.105
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2023,10.985
+LBR,Liberia,Sub-Saharan Africa,2014,2.079
+LBR,Liberia,Sub-Saharan Africa,2015,2.557
+LBR,Liberia,Sub-Saharan Africa,2016,3.081
+LBR,Liberia,Sub-Saharan Africa,2017,3.067
+LBR,Liberia,Sub-Saharan Africa,2018,3.058
+LBR,Liberia,Sub-Saharan Africa,2019,3.071
+LBR,Liberia,Sub-Saharan Africa,2020,4.102
+LBR,Liberia,Sub-Saharan Africa,2021,3.844
+LBR,Liberia,Sub-Saharan Africa,2022,2.956
+LBR,Liberia,Sub-Saharan Africa,2023,2.905
+LBR,Liberia,Sub-Saharan Africa,2024,2.914
+LBR,Liberia,Sub-Saharan Africa,2025,2.884
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2014,19.295
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2015,19.69
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2016,19.559
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2017,19.053
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2018,18.865
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2019,19.087
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2020,19.651
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2021,19.779
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2022,19.238
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2023,18.713
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2024,19.085
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2025,18.758
+LCA,St. Lucia,Latin America & Caribbean,2014,21.583
+LCA,St. Lucia,Latin America & Caribbean,2015,20.84
+LCA,St. Lucia,Latin America & Caribbean,2016,19.932
+LCA,St. Lucia,Latin America & Caribbean,2017,19.136
+LCA,St. Lucia,Latin America & Caribbean,2018,19.329
+LCA,St. Lucia,Latin America & Caribbean,2019,15.613
+LCA,St. Lucia,Latin America & Caribbean,2020,25.224
+LCA,St. Lucia,Latin America & Caribbean,2021,20.514
+LCA,St. Lucia,Latin America & Caribbean,2022,15.934
+LCA,St. Lucia,Latin America & Caribbean,2023,12.094
+LCA,St. Lucia,Latin America & Caribbean,2024,10.199
+LCA,St. Lucia,Latin America & Caribbean,2025,9.452
+LKA,Sri Lanka,South Asia,2014,4.157
+LKA,Sri Lanka,South Asia,2015,4.519
+LKA,Sri Lanka,South Asia,2016,4.242
+LKA,Sri Lanka,South Asia,2017,4.046
+LKA,Sri Lanka,South Asia,2018,4.318
+LKA,Sri Lanka,South Asia,2019,4.67
+LKA,Sri Lanka,South Asia,2020,5.364
+LKA,Sri Lanka,South Asia,2021,4.981
+LKA,Sri Lanka,South Asia,2022,4.528
+LKA,Sri Lanka,South Asia,2023,4.528
+LKA,Sri Lanka,South Asia,2024,4.239
+LKA,Sri Lanka,South Asia,2025,4.005
+LSO,Lesotho,Sub-Saharan Africa,2014,16.066
+LSO,Lesotho,Sub-Saharan Africa,2015,16.223
+LSO,Lesotho,Sub-Saharan Africa,2016,16.138
+LSO,Lesotho,Sub-Saharan Africa,2017,16.379
+LSO,Lesotho,Sub-Saharan Africa,2018,16.614
+LSO,Lesotho,Sub-Saharan Africa,2019,16.876
+LSO,Lesotho,Sub-Saharan Africa,2020,18.385
+LSO,Lesotho,Sub-Saharan Africa,2021,18.214
+LSO,Lesotho,Sub-Saharan Africa,2022,16.623
+LSO,Lesotho,Sub-Saharan Africa,2023,16.348
+LSO,Lesotho,Sub-Saharan Africa,2024,16.34
+LSO,Lesotho,Sub-Saharan Africa,2025,16.315
+LTU,Lithuania,Europe & Central Asia,2014,10.698
+LTU,Lithuania,Europe & Central Asia,2015,9.12
+LTU,Lithuania,Europe & Central Asia,2016,7.862
+LTU,Lithuania,Europe & Central Asia,2017,7.073
+LTU,Lithuania,Europe & Central Asia,2018,6.147
+LTU,Lithuania,Europe & Central Asia,2019,6.255
+LTU,Lithuania,Europe & Central Asia,2020,8.487
+LTU,Lithuania,Europe & Central Asia,2021,7.112
+LTU,Lithuania,Europe & Central Asia,2022,5.955
+LTU,Lithuania,Europe & Central Asia,2023,6.841
+LTU,Lithuania,Europe & Central Asia,2024,6.851
+LTU,Lithuania,Europe & Central Asia,2025,6.731
+LUX,Luxembourg,Europe & Central Asia,2014,6.044
+LUX,Luxembourg,Europe & Central Asia,2015,6.796
+LUX,Luxembourg,Europe & Central Asia,2016,6.669
+LUX,Luxembourg,Europe & Central Asia,2017,5.523
+LUX,Luxembourg,Europe & Central Asia,2018,5.589
+LUX,Luxembourg,Europe & Central Asia,2019,5.592
+LUX,Luxembourg,Europe & Central Asia,2020,6.766
+LUX,Luxembourg,Europe & Central Asia,2021,5.571
+LUX,Luxembourg,Europe & Central Asia,2022,4.588
+LUX,Luxembourg,Europe & Central Asia,2023,5.184
+LUX,Luxembourg,Europe & Central Asia,2024,6.4
+LUX,Luxembourg,Europe & Central Asia,2025,6.343
+LVA,Latvia,Europe & Central Asia,2014,10.846
+LVA,Latvia,Europe & Central Asia,2015,9.873
+LVA,Latvia,Europe & Central Asia,2016,9.643
+LVA,Latvia,Europe & Central Asia,2017,8.715
+LVA,Latvia,Europe & Central Asia,2018,7.412
+LVA,Latvia,Europe & Central Asia,2019,6.312
+LVA,Latvia,Europe & Central Asia,2020,8.098
+LVA,Latvia,Europe & Central Asia,2021,7.513
+LVA,Latvia,Europe & Central Asia,2022,6.815
+LVA,Latvia,Europe & Central Asia,2023,6.465
+LVA,Latvia,Europe & Central Asia,2024,6.9
+LVA,Latvia,Europe & Central Asia,2025,6.568
+MAC,"Macao SAR, China",East Asia & Pacific,2014,1.67
+MAC,"Macao SAR, China",East Asia & Pacific,2015,1.81
+MAC,"Macao SAR, China",East Asia & Pacific,2016,1.939
+MAC,"Macao SAR, China",East Asia & Pacific,2017,1.981
+MAC,"Macao SAR, China",East Asia & Pacific,2018,1.803
+MAC,"Macao SAR, China",East Asia & Pacific,2019,1.73
+MAC,"Macao SAR, China",East Asia & Pacific,2020,2.542
+MAC,"Macao SAR, China",East Asia & Pacific,2021,2.221
+MAC,"Macao SAR, China",East Asia & Pacific,2022,2.446
+MAC,"Macao SAR, China",East Asia & Pacific,2023,2.206
+MAC,"Macao SAR, China",East Asia & Pacific,2024,2.262
+MAC,"Macao SAR, China",East Asia & Pacific,2025,2.347
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2014,9.7
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2015,9.46
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2016,9.3
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2017,9.22
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2018,9.272
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2019,9.191
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2020,11.189
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2021,10.551
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2022,9.413
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2023,8.896
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2024,9.103
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2025,9
+MDA,Moldova,Europe & Central Asia,2014,1.45
+MDA,Moldova,Europe & Central Asia,2015,1.781
+MDA,Moldova,Europe & Central Asia,2016,1.591
+MDA,Moldova,Europe & Central Asia,2017,1.622
+MDA,Moldova,Europe & Central Asia,2018,1.239
+MDA,Moldova,Europe & Central Asia,2019,1.502
+MDA,Moldova,Europe & Central Asia,2020,1.206
+MDA,Moldova,Europe & Central Asia,2021,0.794
+MDA,Moldova,Europe & Central Asia,2022,0.909
+MDA,Moldova,Europe & Central Asia,2023,1.57
+MDA,Moldova,Europe & Central Asia,2024,1.427
+MDA,Moldova,Europe & Central Asia,2025,1.505
+MDG,Madagascar,Sub-Saharan Africa,2014,1.385
+MDG,Madagascar,Sub-Saharan Africa,2015,1.785
+MDG,Madagascar,Sub-Saharan Africa,2016,1.949
+MDG,Madagascar,Sub-Saharan Africa,2017,2.123
+MDG,Madagascar,Sub-Saharan Africa,2018,2.303
+MDG,Madagascar,Sub-Saharan Africa,2019,2.479
+MDG,Madagascar,Sub-Saharan Africa,2020,3.292
+MDG,Madagascar,Sub-Saharan Africa,2021,3.498
+MDG,Madagascar,Sub-Saharan Africa,2022,3.186
+MDG,Madagascar,Sub-Saharan Africa,2023,3.044
+MDG,Madagascar,Sub-Saharan Africa,2024,3.051
+MDG,Madagascar,Sub-Saharan Africa,2025,3.041
+MDV,Maldives,South Asia,2014,7.461
+MDV,Maldives,South Asia,2015,6.611
+MDV,Maldives,South Asia,2016,5.771
+MDV,Maldives,South Asia,2017,5.377
+MDV,Maldives,South Asia,2018,4.962
+MDV,Maldives,South Asia,2019,4.562
+MDV,Maldives,South Asia,2020,5.42
+MDV,Maldives,South Asia,2021,5.016
+MDV,Maldives,South Asia,2022,4.303
+MDV,Maldives,South Asia,2023,4.019
+MDV,Maldives,South Asia,2024,4.278
+MDV,Maldives,South Asia,2025,4.514
+MEX,Mexico,Latin America & Caribbean,2014,4.819
+MEX,Mexico,Latin America & Caribbean,2015,4.311
+MEX,Mexico,Latin America & Caribbean,2016,3.853
+MEX,Mexico,Latin America & Caribbean,2017,3.419
+MEX,Mexico,Latin America & Caribbean,2018,3.275
+MEX,Mexico,Latin America & Caribbean,2019,3.477
+MEX,Mexico,Latin America & Caribbean,2020,4.44
+MEX,Mexico,Latin America & Caribbean,2021,4.019
+MEX,Mexico,Latin America & Caribbean,2022,3.256
+MEX,Mexico,Latin America & Caribbean,2023,2.765
+MEX,Mexico,Latin America & Caribbean,2024,2.678
+MEX,Mexico,Latin America & Caribbean,2025,2.673
+MKD,North Macedonia,Europe & Central Asia,2014,28.215
+MKD,North Macedonia,Europe & Central Asia,2015,26.395
+MKD,North Macedonia,Europe & Central Asia,2016,24.312
+MKD,North Macedonia,Europe & Central Asia,2017,22.857
+MKD,North Macedonia,Europe & Central Asia,2018,21.208
+MKD,North Macedonia,Europe & Central Asia,2019,17.414
+MKD,North Macedonia,Europe & Central Asia,2020,16.575
+MKD,North Macedonia,Europe & Central Asia,2021,15.801
+MKD,North Macedonia,Europe & Central Asia,2022,14.476
+MKD,North Macedonia,Europe & Central Asia,2023,13.174
+MKD,North Macedonia,Europe & Central Asia,2024,12.265
+MKD,North Macedonia,Europe & Central Asia,2025,12.256
+MLI,Mali,Sub-Saharan Africa,2014,1.476
+MLI,Mali,Sub-Saharan Africa,2015,1.404
+MLI,Mali,Sub-Saharan Africa,2016,1.367
+MLI,Mali,Sub-Saharan Africa,2017,1.498
+MLI,Mali,Sub-Saharan Africa,2018,1.62
+MLI,Mali,Sub-Saharan Africa,2019,3.29
+MLI,Mali,Sub-Saharan Africa,2020,3.528
+MLI,Mali,Sub-Saharan Africa,2021,4.006
+MLI,Mali,Sub-Saharan Africa,2022,2.387
+MLI,Mali,Sub-Saharan Africa,2023,2.947
+MLI,Mali,Sub-Saharan Africa,2024,2.924
+MLI,Mali,Sub-Saharan Africa,2025,2.831
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2014,5.737
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2015,5.389
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2016,4.694
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2017,4.008
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2018,3.956
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2019,4.08
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2020,4.856
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2021,3.754
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2022,3.471
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2023,3.479
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2024,3.1
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2025,2.896
+MMR,Myanmar,East Asia & Pacific,2014,0.763
+MMR,Myanmar,East Asia & Pacific,2015,0.766
+MMR,Myanmar,East Asia & Pacific,2016,1.058
+MMR,Myanmar,East Asia & Pacific,2017,1.356
+MMR,Myanmar,East Asia & Pacific,2018,0.767
+MMR,Myanmar,East Asia & Pacific,2019,0.407
+MMR,Myanmar,East Asia & Pacific,2020,1.476
+MMR,Myanmar,East Asia & Pacific,2021,4.34
+MMR,Myanmar,East Asia & Pacific,2022,3.063
+MMR,Myanmar,East Asia & Pacific,2023,2.977
+MMR,Myanmar,East Asia & Pacific,2024,2.887
+MMR,Myanmar,East Asia & Pacific,2025,3.047
+MNE,Montenegro,Europe & Central Asia,2014,18.054
+MNE,Montenegro,Europe & Central Asia,2015,17.555
+MNE,Montenegro,Europe & Central Asia,2016,17.732
+MNE,Montenegro,Europe & Central Asia,2017,16.082
+MNE,Montenegro,Europe & Central Asia,2018,15.19
+MNE,Montenegro,Europe & Central Asia,2019,15.128
+MNE,Montenegro,Europe & Central Asia,2020,17.878
+MNE,Montenegro,Europe & Central Asia,2021,16.543
+MNE,Montenegro,Europe & Central Asia,2022,14.851
+MNE,Montenegro,Europe & Central Asia,2023,13.146
+MNE,Montenegro,Europe & Central Asia,2024,13.206
+MNE,Montenegro,Europe & Central Asia,2025,13.572
+MNG,Mongolia,East Asia & Pacific,2014,4.798
+MNG,Mongolia,East Asia & Pacific,2015,4.861
+MNG,Mongolia,East Asia & Pacific,2016,7.235
+MNG,Mongolia,East Asia & Pacific,2017,6.359
+MNG,Mongolia,East Asia & Pacific,2018,5.377
+MNG,Mongolia,East Asia & Pacific,2019,9.024
+MNG,Mongolia,East Asia & Pacific,2020,6.413
+MNG,Mongolia,East Asia & Pacific,2021,7.871
+MNG,Mongolia,East Asia & Pacific,2022,5.954
+MNG,Mongolia,East Asia & Pacific,2023,5.178
+MNG,Mongolia,East Asia & Pacific,2024,5.158
+MNG,Mongolia,East Asia & Pacific,2025,5.233
+MOZ,Mozambique,Sub-Saharan Africa,2014,3.377
+MOZ,Mozambique,Sub-Saharan Africa,2015,3.426
+MOZ,Mozambique,Sub-Saharan Africa,2016,3.65
+MOZ,Mozambique,Sub-Saharan Africa,2017,3.935
+MOZ,Mozambique,Sub-Saharan Africa,2018,4.21
+MOZ,Mozambique,Sub-Saharan Africa,2019,4.462
+MOZ,Mozambique,Sub-Saharan Africa,2020,5.019
+MOZ,Mozambique,Sub-Saharan Africa,2021,5.413
+MOZ,Mozambique,Sub-Saharan Africa,2022,6.789
+MOZ,Mozambique,Sub-Saharan Africa,2023,6.661
+MOZ,Mozambique,Sub-Saharan Africa,2024,6.668
+MOZ,Mozambique,Sub-Saharan Africa,2025,6.628
+MRT,Mauritania,Sub-Saharan Africa,2014,10.026
+MRT,Mauritania,Sub-Saharan Africa,2015,10.104
+MRT,Mauritania,Sub-Saharan Africa,2016,10.287
+MRT,Mauritania,Sub-Saharan Africa,2017,10.336
+MRT,Mauritania,Sub-Saharan Africa,2018,10.411
+MRT,Mauritania,Sub-Saharan Africa,2019,10.416
+MRT,Mauritania,Sub-Saharan Africa,2020,11.051
+MRT,Mauritania,Sub-Saharan Africa,2021,11.131
+MRT,Mauritania,Sub-Saharan Africa,2022,10.52
+MRT,Mauritania,Sub-Saharan Africa,2023,10.37
+MRT,Mauritania,Sub-Saharan Africa,2024,10.257
+MRT,Mauritania,Sub-Saharan Africa,2025,10.319
+MUS,Mauritius,Sub-Saharan Africa,2014,7.467
+MUS,Mauritius,Sub-Saharan Africa,2015,7.41
+MUS,Mauritius,Sub-Saharan Africa,2016,6.814
+MUS,Mauritius,Sub-Saharan Africa,2017,6.752
+MUS,Mauritius,Sub-Saharan Africa,2018,6.426
+MUS,Mauritius,Sub-Saharan Africa,2019,6.331
+MUS,Mauritius,Sub-Saharan Africa,2020,8.626
+MUS,Mauritius,Sub-Saharan Africa,2021,7.719
+MUS,Mauritius,Sub-Saharan Africa,2022,6.322
+MUS,Mauritius,Sub-Saharan Africa,2023,5.571
+MUS,Mauritius,Sub-Saharan Africa,2024,5.548
+MUS,Mauritius,Sub-Saharan Africa,2025,5.635
+MWI,Malawi,Sub-Saharan Africa,2014,4.967
+MWI,Malawi,Sub-Saharan Africa,2015,4.953
+MWI,Malawi,Sub-Saharan Africa,2016,5.011
+MWI,Malawi,Sub-Saharan Africa,2017,5.046
+MWI,Malawi,Sub-Saharan Africa,2018,5.021
+MWI,Malawi,Sub-Saharan Africa,2019,4.964
+MWI,Malawi,Sub-Saharan Africa,2020,5.72
+MWI,Malawi,Sub-Saharan Africa,2021,5.652
+MWI,Malawi,Sub-Saharan Africa,2022,5.02
+MWI,Malawi,Sub-Saharan Africa,2023,5.009
+MWI,Malawi,Sub-Saharan Africa,2024,5.051
+MWI,Malawi,Sub-Saharan Africa,2025,5.072
+MYS,Malaysia,East Asia & Pacific,2014,2.88
+MYS,Malaysia,East Asia & Pacific,2015,3.1
+MYS,Malaysia,East Asia & Pacific,2016,3.44
+MYS,Malaysia,East Asia & Pacific,2017,3.41
+MYS,Malaysia,East Asia & Pacific,2018,3.3
+MYS,Malaysia,East Asia & Pacific,2019,3.33
+MYS,Malaysia,East Asia & Pacific,2020,4.54
+MYS,Malaysia,East Asia & Pacific,2021,4.64
+MYS,Malaysia,East Asia & Pacific,2022,3.93
+MYS,Malaysia,East Asia & Pacific,2023,3.858
+MYS,Malaysia,East Asia & Pacific,2024,3.846
+MYS,Malaysia,East Asia & Pacific,2025,3.764
+NAM,Namibia,Sub-Saharan Africa,2014,18.521
+NAM,Namibia,Sub-Saharan Africa,2015,20.791
+NAM,Namibia,Sub-Saharan Africa,2016,23.352
+NAM,Namibia,Sub-Saharan Africa,2017,21.748
+NAM,Namibia,Sub-Saharan Africa,2018,19.877
+NAM,Namibia,Sub-Saharan Africa,2019,19.929
+NAM,Namibia,Sub-Saharan Africa,2020,21.003
+NAM,Namibia,Sub-Saharan Africa,2021,20.931
+NAM,Namibia,Sub-Saharan Africa,2022,19.615
+NAM,Namibia,Sub-Saharan Africa,2023,19.154
+NAM,Namibia,Sub-Saharan Africa,2024,19.157
+NAM,Namibia,Sub-Saharan Africa,2025,19.291
+NCL,New Caledonia,East Asia & Pacific,2014,14.59
+NCL,New Caledonia,East Asia & Pacific,2015,13.621
+NCL,New Caledonia,East Asia & Pacific,2016,12.679
+NCL,New Caledonia,East Asia & Pacific,2017,11.676
+NCL,New Caledonia,East Asia & Pacific,2018,11.702
+NCL,New Caledonia,East Asia & Pacific,2019,10.88
+NCL,New Caledonia,East Asia & Pacific,2020,13.558
+NCL,New Caledonia,East Asia & Pacific,2021,11.574
+NCL,New Caledonia,East Asia & Pacific,2022,10.71
+NCL,New Caledonia,East Asia & Pacific,2023,10.922
+NCL,New Caledonia,East Asia & Pacific,2024,10.991
+NCL,New Caledonia,East Asia & Pacific,2025,11.174
+NER,Niger,Sub-Saharan Africa,2014,0.524
+NER,Niger,Sub-Saharan Africa,2015,0.556
+NER,Niger,Sub-Saharan Africa,2016,0.55
+NER,Niger,Sub-Saharan Africa,2017,0.556
+NER,Niger,Sub-Saharan Africa,2018,0.536
+NER,Niger,Sub-Saharan Africa,2019,0.531
+NER,Niger,Sub-Saharan Africa,2020,0.591
+NER,Niger,Sub-Saharan Africa,2021,0.806
+NER,Niger,Sub-Saharan Africa,2022,0.403
+NER,Niger,Sub-Saharan Africa,2023,0.407
+NER,Niger,Sub-Saharan Africa,2024,0.376
+NER,Niger,Sub-Saharan Africa,2025,0.394
+NGA,Nigeria,Sub-Saharan Africa,2014,3.9
+NGA,Nigeria,Sub-Saharan Africa,2015,4.134
+NGA,Nigeria,Sub-Saharan Africa,2016,4.499
+NGA,Nigeria,Sub-Saharan Africa,2017,4.83
+NGA,Nigeria,Sub-Saharan Africa,2018,5.069
+NGA,Nigeria,Sub-Saharan Africa,2019,5.206
+NGA,Nigeria,Sub-Saharan Africa,2020,5.714
+NGA,Nigeria,Sub-Saharan Africa,2021,5.404
+NGA,Nigeria,Sub-Saharan Africa,2022,3.827
+NGA,Nigeria,Sub-Saharan Africa,2023,3.074
+NGA,Nigeria,Sub-Saharan Africa,2024,3.045
+NGA,Nigeria,Sub-Saharan Africa,2025,3.064
+NIC,Nicaragua,Latin America & Caribbean,2014,4.52
+NIC,Nicaragua,Latin America & Caribbean,2015,4.7
+NIC,Nicaragua,Latin America & Caribbean,2016,3.9
+NIC,Nicaragua,Latin America & Caribbean,2017,3.3
+NIC,Nicaragua,Latin America & Caribbean,2018,5.2
+NIC,Nicaragua,Latin America & Caribbean,2019,5.457
+NIC,Nicaragua,Latin America & Caribbean,2020,6.18
+NIC,Nicaragua,Latin America & Caribbean,2021,6.076
+NIC,Nicaragua,Latin America & Caribbean,2022,4.969
+NIC,Nicaragua,Latin America & Caribbean,2023,4.698
+NIC,Nicaragua,Latin America & Caribbean,2024,4.98
+NIC,Nicaragua,Latin America & Caribbean,2025,5.04
+NLD,Netherlands,Europe & Central Asia,2014,7.419
+NLD,Netherlands,Europe & Central Asia,2015,6.872
+NLD,Netherlands,Europe & Central Asia,2016,6.007
+NLD,Netherlands,Europe & Central Asia,2017,4.837
+NLD,Netherlands,Europe & Central Asia,2018,3.832
+NLD,Netherlands,Europe & Central Asia,2019,3.379
+NLD,Netherlands,Europe & Central Asia,2020,3.82
+NLD,Netherlands,Europe & Central Asia,2021,4.209
+NLD,Netherlands,Europe & Central Asia,2022,3.526
+NLD,Netherlands,Europe & Central Asia,2023,3.535
+NLD,Netherlands,Europe & Central Asia,2024,3.7
+NLD,Netherlands,Europe & Central Asia,2025,3.874
+NOR,Norway,Europe & Central Asia,2014,3.486
+NOR,Norway,Europe & Central Asia,2015,4.296
+NOR,Norway,Europe & Central Asia,2016,4.68
+NOR,Norway,Europe & Central Asia,2017,4.164
+NOR,Norway,Europe & Central Asia,2018,3.801
+NOR,Norway,Europe & Central Asia,2019,3.684
+NOR,Norway,Europe & Central Asia,2020,4.424
+NOR,Norway,Europe & Central Asia,2021,4.359
+NOR,Norway,Europe & Central Asia,2022,3.231
+NOR,Norway,Europe & Central Asia,2023,3.574
+NOR,Norway,Europe & Central Asia,2024,4
+NOR,Norway,Europe & Central Asia,2025,4.637
+NPL,Nepal,South Asia,2014,10.62
+NPL,Nepal,South Asia,2015,10.643
+NPL,Nepal,South Asia,2016,10.714
+NPL,Nepal,South Asia,2017,10.66
+NPL,Nepal,South Asia,2018,10.593
+NPL,Nepal,South Asia,2019,10.477
+NPL,Nepal,South Asia,2020,13.037
+NPL,Nepal,South Asia,2021,12.241
+NPL,Nepal,South Asia,2022,10.661
+NPL,Nepal,South Asia,2023,10.437
+NPL,Nepal,South Asia,2024,10.5
+NPL,Nepal,South Asia,2025,10.465
+NZL,New Zealand,East Asia & Pacific,2014,5.428
+NZL,New Zealand,East Asia & Pacific,2015,5.415
+NZL,New Zealand,East Asia & Pacific,2016,5.147
+NZL,New Zealand,East Asia & Pacific,2017,4.736
+NZL,New Zealand,East Asia & Pacific,2018,4.335
+NZL,New Zealand,East Asia & Pacific,2019,4.109
+NZL,New Zealand,East Asia & Pacific,2020,4.595
+NZL,New Zealand,East Asia & Pacific,2021,3.776
+NZL,New Zealand,East Asia & Pacific,2022,3.299
+NZL,New Zealand,East Asia & Pacific,2023,3.734
+NZL,New Zealand,East Asia & Pacific,2024,4.724
+NZL,New Zealand,East Asia & Pacific,2025,5.076
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2014,3.453
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2015,3.403
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2016,3.266
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2017,2.523
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2018,1.8
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2019,2.045
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2020,2.94
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2021,1.9
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2022,3.3
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2023,3.176
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2024,3.203
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2025,3.251
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2014,1.827
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2015,3.566
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2016,2.285
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2017,3.204
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2018,4.083
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2019,4.83
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2020,5.994
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2021,6.338
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2022,5.291
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2023,5.237
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2024,5.492
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2025,5.42
+PAN,Panama,Latin America & Caribbean,2014,4.391
+PAN,Panama,Latin America & Caribbean,2015,4.335
+PAN,Panama,Latin America & Caribbean,2016,4.717
+PAN,Panama,Latin America & Caribbean,2017,5.338
+PAN,Panama,Latin America & Caribbean,2018,5.161
+PAN,Panama,Latin America & Caribbean,2019,6.256
+PAN,Panama,Latin America & Caribbean,2020,14.663
+PAN,Panama,Latin America & Caribbean,2021,10.177
+PAN,Panama,Latin America & Caribbean,2022,8.086
+PAN,Panama,Latin America & Caribbean,2023,6.544
+PAN,Panama,Latin America & Caribbean,2024,8.451
+PAN,Panama,Latin America & Caribbean,2025,8.36
+PER,Peru,Latin America & Caribbean,2014,3.208
+PER,Peru,Latin America & Caribbean,2015,3.272
+PER,Peru,Latin America & Caribbean,2016,3.741
+PER,Peru,Latin America & Caribbean,2017,3.691
+PER,Peru,Latin America & Caribbean,2018,3.492
+PER,Peru,Latin America & Caribbean,2019,3.379
+PER,Peru,Latin America & Caribbean,2020,7.179
+PER,Peru,Latin America & Caribbean,2021,5.097
+PER,Peru,Latin America & Caribbean,2022,4.291
+PER,Peru,Latin America & Caribbean,2023,4.899
+PER,Peru,Latin America & Caribbean,2024,5.199
+PER,Peru,Latin America & Caribbean,2025,5.117
+PHL,Philippines,East Asia & Pacific,2014,3.6
+PHL,Philippines,East Asia & Pacific,2015,3.068
+PHL,Philippines,East Asia & Pacific,2016,2.695
+PHL,Philippines,East Asia & Pacific,2017,2.552
+PHL,Philippines,East Asia & Pacific,2018,2.338
+PHL,Philippines,East Asia & Pacific,2019,2.237
+PHL,Philippines,East Asia & Pacific,2020,2.522
+PHL,Philippines,East Asia & Pacific,2021,3.398
+PHL,Philippines,East Asia & Pacific,2022,2.598
+PHL,Philippines,East Asia & Pacific,2023,2.2
+PHL,Philippines,East Asia & Pacific,2024,2.202
+PHL,Philippines,East Asia & Pacific,2025,2.235
+PNG,Papua New Guinea,East Asia & Pacific,2014,2.54
+PNG,Papua New Guinea,East Asia & Pacific,2015,2.507
+PNG,Papua New Guinea,East Asia & Pacific,2016,2.478
+PNG,Papua New Guinea,East Asia & Pacific,2017,2.58
+PNG,Papua New Guinea,East Asia & Pacific,2018,2.65
+PNG,Papua New Guinea,East Asia & Pacific,2019,2.651
+PNG,Papua New Guinea,East Asia & Pacific,2020,2.903
+PNG,Papua New Guinea,East Asia & Pacific,2021,3.03
+PNG,Papua New Guinea,East Asia & Pacific,2022,2.689
+PNG,Papua New Guinea,East Asia & Pacific,2023,2.649
+PNG,Papua New Guinea,East Asia & Pacific,2024,2.625
+PNG,Papua New Guinea,East Asia & Pacific,2025,2.571
+POL,Poland,Europe & Central Asia,2014,8.971
+POL,Poland,Europe & Central Asia,2015,7.475
+POL,Poland,Europe & Central Asia,2016,6.141
+POL,Poland,Europe & Central Asia,2017,4.867
+POL,Poland,Europe & Central Asia,2018,3.835
+POL,Poland,Europe & Central Asia,2019,3.267
+POL,Poland,Europe & Central Asia,2020,3.155
+POL,Poland,Europe & Central Asia,2021,3.268
+POL,Poland,Europe & Central Asia,2022,2.811
+POL,Poland,Europe & Central Asia,2023,2.743
+POL,Poland,Europe & Central Asia,2024,2.807
+POL,Poland,Europe & Central Asia,2025,2.976
+PRI,Puerto Rico (US),Latin America & Caribbean,2014,13.9
+PRI,Puerto Rico (US),Latin America & Caribbean,2015,12
+PRI,Puerto Rico (US),Latin America & Caribbean,2016,11.8
+PRI,Puerto Rico (US),Latin America & Caribbean,2017,10.8
+PRI,Puerto Rico (US),Latin America & Caribbean,2018,9.2
+PRI,Puerto Rico (US),Latin America & Caribbean,2019,8.3
+PRI,Puerto Rico (US),Latin America & Caribbean,2020,8.89
+PRI,Puerto Rico (US),Latin America & Caribbean,2021,7.9
+PRI,Puerto Rico (US),Latin America & Caribbean,2022,6
+PRI,Puerto Rico (US),Latin America & Caribbean,2023,5.725
+PRI,Puerto Rico (US),Latin America & Caribbean,2024,5.639
+PRI,Puerto Rico (US),Latin America & Caribbean,2025,5.991
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2014,3.509
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2015,3.523
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2016,3.574
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2017,3.498
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2018,3.409
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2019,3.439
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2020,3.624
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2021,3.692
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2022,3.457
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2023,3.463
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2024,3.539
+PRK,"Korea, Dem. People's Rep.",East Asia & Pacific,2025,3.545
+PRT,Portugal,Europe & Central Asia,2014,13.88
+PRT,Portugal,Europe & Central Asia,2015,12.405
+PRT,Portugal,Europe & Central Asia,2016,11.058
+PRT,Portugal,Europe & Central Asia,2017,8.878
+PRT,Portugal,Europe & Central Asia,2018,6.966
+PRT,Portugal,Europe & Central Asia,2019,6.422
+PRT,Portugal,Europe & Central Asia,2020,6.85
+PRT,Portugal,Europe & Central Asia,2021,6.712
+PRT,Portugal,Europe & Central Asia,2022,6.138
+PRT,Portugal,Europe & Central Asia,2023,6.498
+PRT,Portugal,Europe & Central Asia,2024,6.5
+PRT,Portugal,Europe & Central Asia,2025,6.164
+PRY,Paraguay,Latin America & Caribbean,2014,5.034
+PRY,Paraguay,Latin America & Caribbean,2015,4.556
+PRY,Paraguay,Latin America & Caribbean,2016,5.255
+PRY,Paraguay,Latin America & Caribbean,2017,6.138
+PRY,Paraguay,Latin America & Caribbean,2018,6.217
+PRY,Paraguay,Latin America & Caribbean,2019,6.595
+PRY,Paraguay,Latin America & Caribbean,2020,7.548
+PRY,Paraguay,Latin America & Caribbean,2021,7.311
+PRY,Paraguay,Latin America & Caribbean,2022,6.755
+PRY,Paraguay,Latin America & Caribbean,2023,5.794
+PRY,Paraguay,Latin America & Caribbean,2024,5.686
+PRY,Paraguay,Latin America & Caribbean,2025,4.803
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2014,20.526
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2015,23.005
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2016,23.939
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2017,25.677
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2018,26.256
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2019,25.34
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2020,25.895
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2021,26.39
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2022,24.42
+PYF,French Polynesia,East Asia & Pacific,2014,11.894
+PYF,French Polynesia,East Asia & Pacific,2015,11.794
+PYF,French Polynesia,East Asia & Pacific,2016,11.727
+PYF,French Polynesia,East Asia & Pacific,2017,11.595
+PYF,French Polynesia,East Asia & Pacific,2018,11.599
+PYF,French Polynesia,East Asia & Pacific,2019,11.591
+PYF,French Polynesia,East Asia & Pacific,2020,12.963
+PYF,French Polynesia,East Asia & Pacific,2021,12.558
+PYF,French Polynesia,East Asia & Pacific,2022,11.793
+PYF,French Polynesia,East Asia & Pacific,2023,11.613
+PYF,French Polynesia,East Asia & Pacific,2024,11.613
+PYF,French Polynesia,East Asia & Pacific,2025,11.662
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2014,0.2
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2015,0.17
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2016,0.15
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2017,0.14
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2018,0.11
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2019,0.1
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2020,0.14
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2021,0.14
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2022,0.13
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2023,0.13
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2024,0.13
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2025,0.13
+ROU,Romania,Europe & Central Asia,2014,6.802
+ROU,Romania,Europe & Central Asia,2015,6.812
+ROU,Romania,Europe & Central Asia,2016,5.901
+ROU,Romania,Europe & Central Asia,2017,4.927
+ROU,Romania,Europe & Central Asia,2018,4.187
+ROU,Romania,Europe & Central Asia,2019,3.912
+ROU,Romania,Europe & Central Asia,2020,5.035
+ROU,Romania,Europe & Central Asia,2021,5.59
+ROU,Romania,Europe & Central Asia,2022,5.614
+ROU,Romania,Europe & Central Asia,2023,5.589
+ROU,Romania,Europe & Central Asia,2024,5.4
+ROU,Romania,Europe & Central Asia,2025,5.992
+RUS,Russian Federation,Europe & Central Asia,2014,5.212
+RUS,Russian Federation,Europe & Central Asia,2015,5.615
+RUS,Russian Federation,Europe & Central Asia,2016,5.591
+RUS,Russian Federation,Europe & Central Asia,2017,5.238
+RUS,Russian Federation,Europe & Central Asia,2018,4.871
+RUS,Russian Federation,Europe & Central Asia,2019,4.513
+RUS,Russian Federation,Europe & Central Asia,2020,5.62
+RUS,Russian Federation,Europe & Central Asia,2021,4.749
+RUS,Russian Federation,Europe & Central Asia,2022,3.867
+RUS,Russian Federation,Europe & Central Asia,2023,3.076
+RUS,Russian Federation,Europe & Central Asia,2024,2.43
+RUS,Russian Federation,Europe & Central Asia,2025,2.133
+RWA,Rwanda,Sub-Saharan Africa,2014,11.837
+RWA,Rwanda,Sub-Saharan Africa,2015,11.831
+RWA,Rwanda,Sub-Saharan Africa,2016,11.788
+RWA,Rwanda,Sub-Saharan Africa,2017,11.875
+RWA,Rwanda,Sub-Saharan Africa,2018,10.759
+RWA,Rwanda,Sub-Saharan Africa,2019,11.236
+RWA,Rwanda,Sub-Saharan Africa,2020,11.829
+RWA,Rwanda,Sub-Saharan Africa,2021,15.775
+RWA,Rwanda,Sub-Saharan Africa,2022,15.084
+RWA,Rwanda,Sub-Saharan Africa,2023,12.352
+RWA,Rwanda,Sub-Saharan Africa,2024,11.331
+RWA,Rwanda,Sub-Saharan Africa,2025,11.363
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2014,5.877
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2015,5.6
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2016,5.6
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2017,5.89
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2018,6.029
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2019,5.636
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2020,7.66
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2021,6.621
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2022,5.589
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2023,4.008
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2024,3.518
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2025,3.038
+SDN,Sudan,Sub-Saharan Africa,2014,15.41
+SDN,Sudan,Sub-Saharan Africa,2015,14.39
+SDN,Sudan,Sub-Saharan Africa,2016,13.656
+SDN,Sudan,Sub-Saharan Africa,2017,13
+SDN,Sudan,Sub-Saharan Africa,2018,12.347
+SDN,Sudan,Sub-Saharan Africa,2019,11.697
+SDN,Sudan,Sub-Saharan Africa,2020,11.995
+SDN,Sudan,Sub-Saharan Africa,2021,11.087
+SDN,Sudan,Sub-Saharan Africa,2022,7.53
+SEN,Senegal,Sub-Saharan Africa,2014,5.849
+SEN,Senegal,Sub-Saharan Africa,2015,6.757
+SEN,Senegal,Sub-Saharan Africa,2016,4.455
+SEN,Senegal,Sub-Saharan Africa,2017,4.078
+SEN,Senegal,Sub-Saharan Africa,2018,3.453
+SEN,Senegal,Sub-Saharan Africa,2019,2.863
+SEN,Senegal,Sub-Saharan Africa,2020,3.432
+SEN,Senegal,Sub-Saharan Africa,2021,3.436
+SEN,Senegal,Sub-Saharan Africa,2022,2.837
+SEN,Senegal,Sub-Saharan Africa,2023,2.784
+SEN,Senegal,Sub-Saharan Africa,2024,2.788
+SEN,Senegal,Sub-Saharan Africa,2025,2.735
+SGP,Singapore,East Asia & Pacific,2014,3.74
+SGP,Singapore,East Asia & Pacific,2015,3.79
+SGP,Singapore,East Asia & Pacific,2016,4.08
+SGP,Singapore,East Asia & Pacific,2017,4.2
+SGP,Singapore,East Asia & Pacific,2018,3.613
+SGP,Singapore,East Asia & Pacific,2019,3.1
+SGP,Singapore,East Asia & Pacific,2020,4.1
+SGP,Singapore,East Asia & Pacific,2021,4.64
+SGP,Singapore,East Asia & Pacific,2022,3.591
+SGP,Singapore,East Asia & Pacific,2023,3.444
+SGP,Singapore,East Asia & Pacific,2024,2.737
+SGP,Singapore,East Asia & Pacific,2025,2.818
+SLB,Solomon Islands,East Asia & Pacific,2014,0.73
+SLB,Solomon Islands,East Asia & Pacific,2015,0.736
+SLB,Solomon Islands,East Asia & Pacific,2016,0.736
+SLB,Solomon Islands,East Asia & Pacific,2017,0.727
+SLB,Solomon Islands,East Asia & Pacific,2018,0.722
+SLB,Solomon Islands,East Asia & Pacific,2019,0.746
+SLB,Solomon Islands,East Asia & Pacific,2020,0.868
+SLB,Solomon Islands,East Asia & Pacific,2021,0.879
+SLB,Solomon Islands,East Asia & Pacific,2022,1.475
+SLB,Solomon Islands,East Asia & Pacific,2023,1.443
+SLB,Solomon Islands,East Asia & Pacific,2024,1.444
+SLB,Solomon Islands,East Asia & Pacific,2025,1.431
+SLE,Sierra Leone,Sub-Saharan Africa,2014,4.678
+SLE,Sierra Leone,Sub-Saharan Africa,2015,4.483
+SLE,Sierra Leone,Sub-Saharan Africa,2016,4.182
+SLE,Sierra Leone,Sub-Saharan Africa,2017,3.656
+SLE,Sierra Leone,Sub-Saharan Africa,2018,3.192
+SLE,Sierra Leone,Sub-Saharan Africa,2019,3.204
+SLE,Sierra Leone,Sub-Saharan Africa,2020,3.509
+SLE,Sierra Leone,Sub-Saharan Africa,2021,3.551
+SLE,Sierra Leone,Sub-Saharan Africa,2022,3.137
+SLE,Sierra Leone,Sub-Saharan Africa,2023,3.092
+SLE,Sierra Leone,Sub-Saharan Africa,2024,3.103
+SLE,Sierra Leone,Sub-Saharan Africa,2025,3.15
+SLV,El Salvador,Latin America & Caribbean,2014,4.154
+SLV,El Salvador,Latin America & Caribbean,2015,3.998
+SLV,El Salvador,Latin America & Caribbean,2016,4.418
+SLV,El Salvador,Latin America & Caribbean,2017,4.385
+SLV,El Salvador,Latin America & Caribbean,2018,4.006
+SLV,El Salvador,Latin America & Caribbean,2019,4.17
+SLV,El Salvador,Latin America & Caribbean,2020,5.008
+SLV,El Salvador,Latin America & Caribbean,2021,4.327
+SLV,El Salvador,Latin America & Caribbean,2022,2.999
+SLV,El Salvador,Latin America & Caribbean,2023,2.992
+SLV,El Salvador,Latin America & Caribbean,2024,3.261
+SLV,El Salvador,Latin America & Caribbean,2025,3.303
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2014,18.595
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2015,18.495
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2016,18.611
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2017,18.455
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2018,18.7
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2019,18.828
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2020,19.414
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2021,19.662
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2022,19.112
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2023,18.96
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2024,18.949
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2025,18.948
+SRB,Serbia,Europe & Central Asia,2014,19.223
+SRB,Serbia,Europe & Central Asia,2015,17.66
+SRB,Serbia,Europe & Central Asia,2016,15.257
+SRB,Serbia,Europe & Central Asia,2017,13.477
+SRB,Serbia,Europe & Central Asia,2018,12.733
+SRB,Serbia,Europe & Central Asia,2019,10.395
+SRB,Serbia,Europe & Central Asia,2020,9.011
+SRB,Serbia,Europe & Central Asia,2021,9.843
+SRB,Serbia,Europe & Central Asia,2022,8.439
+SRB,Serbia,Europe & Central Asia,2023,8.268
+SRB,Serbia,Europe & Central Asia,2024,7.24
+SRB,Serbia,Europe & Central Asia,2025,7.123
+SSD,South Sudan,Sub-Saharan Africa,2014,12.561
+SSD,South Sudan,Sub-Saharan Africa,2015,12.464
+SSD,South Sudan,Sub-Saharan Africa,2016,12.854
+SSD,South Sudan,Sub-Saharan Africa,2017,12.983
+SSD,South Sudan,Sub-Saharan Africa,2018,12.853
+SSD,South Sudan,Sub-Saharan Africa,2019,12.656
+SSD,South Sudan,Sub-Saharan Africa,2020,14.246
+SSD,South Sudan,Sub-Saharan Africa,2021,13.95
+SSD,South Sudan,Sub-Saharan Africa,2022,12.475
+SSD,South Sudan,Sub-Saharan Africa,2023,12.374
+STP,Sao Tome and Principe,Sub-Saharan Africa,2014,11.428
+STP,Sao Tome and Principe,Sub-Saharan Africa,2015,10.591
+STP,Sao Tome and Principe,Sub-Saharan Africa,2016,9.684
+STP,Sao Tome and Principe,Sub-Saharan Africa,2017,8.808
+STP,Sao Tome and Principe,Sub-Saharan Africa,2018,8.712
+STP,Sao Tome and Principe,Sub-Saharan Africa,2019,8.835
+STP,Sao Tome and Principe,Sub-Saharan Africa,2020,9.679
+STP,Sao Tome and Principe,Sub-Saharan Africa,2021,9.563
+STP,Sao Tome and Principe,Sub-Saharan Africa,2022,8.964
+STP,Sao Tome and Principe,Sub-Saharan Africa,2023,9.032
+STP,Sao Tome and Principe,Sub-Saharan Africa,2024,9.057
+STP,Sao Tome and Principe,Sub-Saharan Africa,2025,9.132
+SUR,Suriname,Latin America & Caribbean,2014,6.94
+SUR,Suriname,Latin America & Caribbean,2015,7.22
+SUR,Suriname,Latin America & Caribbean,2016,7.917
+SUR,Suriname,Latin America & Caribbean,2017,7.905
+SUR,Suriname,Latin America & Caribbean,2018,7.817
+SUR,Suriname,Latin America & Caribbean,2019,7.755
+SUR,Suriname,Latin America & Caribbean,2020,8.973
+SUR,Suriname,Latin America & Caribbean,2021,8.706
+SUR,Suriname,Latin America & Caribbean,2022,7.973
+SUR,Suriname,Latin America & Caribbean,2023,7.699
+SUR,Suriname,Latin America & Caribbean,2024,7.621
+SUR,Suriname,Latin America & Caribbean,2025,7.834
+SVK,Slovak Republic,Europe & Central Asia,2014,11.536
+SVK,Slovak Republic,Europe & Central Asia,2015,11.492
+SVK,Slovak Republic,Europe & Central Asia,2016,9.679
+SVK,Slovak Republic,Europe & Central Asia,2017,8.142
+SVK,Slovak Republic,Europe & Central Asia,2018,6.544
+SVK,Slovak Republic,Europe & Central Asia,2019,5.761
+SVK,Slovak Republic,Europe & Central Asia,2020,6.719
+SVK,Slovak Republic,Europe & Central Asia,2021,6.894
+SVK,Slovak Republic,Europe & Central Asia,2022,6.143
+SVK,Slovak Republic,Europe & Central Asia,2023,5.843
+SVK,Slovak Republic,Europe & Central Asia,2024,5.3
+SVK,Slovak Republic,Europe & Central Asia,2025,5.359
+SVN,Slovenia,Europe & Central Asia,2014,9.668
+SVN,Slovenia,Europe & Central Asia,2015,8.962
+SVN,Slovenia,Europe & Central Asia,2016,8
+SVN,Slovenia,Europe & Central Asia,2017,6.564
+SVN,Slovenia,Europe & Central Asia,2018,5.108
+SVN,Slovenia,Europe & Central Asia,2019,4.446
+SVN,Slovenia,Europe & Central Asia,2020,4.971
+SVN,Slovenia,Europe & Central Asia,2021,4.744
+SVN,Slovenia,Europe & Central Asia,2022,4.011
+SVN,Slovenia,Europe & Central Asia,2023,3.652
+SVN,Slovenia,Europe & Central Asia,2024,3.7
+SVN,Slovenia,Europe & Central Asia,2025,3.175
+SWE,Sweden,Europe & Central Asia,2014,7.954
+SWE,Sweden,Europe & Central Asia,2015,7.432
+SWE,Sweden,Europe & Central Asia,2016,6.99
+SWE,Sweden,Europe & Central Asia,2017,6.718
+SWE,Sweden,Europe & Central Asia,2018,6.365
+SWE,Sweden,Europe & Central Asia,2019,6.833
+SWE,Sweden,Europe & Central Asia,2020,8.291
+SWE,Sweden,Europe & Central Asia,2021,8.803
+SWE,Sweden,Europe & Central Asia,2022,7.417
+SWE,Sweden,Europe & Central Asia,2023,7.611
+SWE,Sweden,Europe & Central Asia,2024,8.4
+SWE,Sweden,Europe & Central Asia,2025,8.694
+SWZ,Eswatini,Sub-Saharan Africa,2014,23.931
+SWZ,Eswatini,Sub-Saharan Africa,2015,23.431
+SWZ,Eswatini,Sub-Saharan Africa,2016,22.718
+SWZ,Eswatini,Sub-Saharan Africa,2017,24.543
+SWZ,Eswatini,Sub-Saharan Africa,2018,26.471
+SWZ,Eswatini,Sub-Saharan Africa,2019,28.222
+SWZ,Eswatini,Sub-Saharan Africa,2020,32.978
+SWZ,Eswatini,Sub-Saharan Africa,2021,34.153
+SWZ,Eswatini,Sub-Saharan Africa,2022,36.472
+SWZ,Eswatini,Sub-Saharan Africa,2023,34.61
+SWZ,Eswatini,Sub-Saharan Africa,2024,34.643
+SWZ,Eswatini,Sub-Saharan Africa,2025,34.202
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2014,14.782
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2015,14.244
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2016,13.798
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2017,13.603
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2018,13.505
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2019,13.369
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2020,15.179
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2021,14.887
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2022,13.245
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2023,13.27
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2024,13.359
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2025,13.569
+TCD,Chad,Sub-Saharan Africa,2014,0.984
+TCD,Chad,Sub-Saharan Africa,2015,1.032
+TCD,Chad,Sub-Saharan Africa,2016,1.091
+TCD,Chad,Sub-Saharan Africa,2017,1.132
+TCD,Chad,Sub-Saharan Africa,2018,1.135
+TCD,Chad,Sub-Saharan Africa,2019,1.077
+TCD,Chad,Sub-Saharan Africa,2020,1.695
+TCD,Chad,Sub-Saharan Africa,2021,1.53
+TCD,Chad,Sub-Saharan Africa,2022,1.081
+TCD,Chad,Sub-Saharan Africa,2023,1.059
+TCD,Chad,Sub-Saharan Africa,2024,1.053
+TCD,Chad,Sub-Saharan Africa,2025,1.057
+TGO,Togo,Sub-Saharan Africa,2014,2.141
+TGO,Togo,Sub-Saharan Africa,2015,2.204
+TGO,Togo,Sub-Saharan Africa,2016,2.968
+TGO,Togo,Sub-Saharan Africa,2017,3.744
+TGO,Togo,Sub-Saharan Africa,2018,2.9
+TGO,Togo,Sub-Saharan Africa,2019,2.036
+TGO,Togo,Sub-Saharan Africa,2020,2.231
+TGO,Togo,Sub-Saharan Africa,2021,2.344
+TGO,Togo,Sub-Saharan Africa,2022,1.965
+TGO,Togo,Sub-Saharan Africa,2023,1.942
+TGO,Togo,Sub-Saharan Africa,2024,1.948
+TGO,Togo,Sub-Saharan Africa,2025,1.995
+THA,Thailand,East Asia & Pacific,2014,0.576
+THA,Thailand,East Asia & Pacific,2015,0.597
+THA,Thailand,East Asia & Pacific,2016,0.688
+THA,Thailand,East Asia & Pacific,2017,0.83
+THA,Thailand,East Asia & Pacific,2018,0.765
+THA,Thailand,East Asia & Pacific,2019,0.716
+THA,Thailand,East Asia & Pacific,2020,1.099
+THA,Thailand,East Asia & Pacific,2021,1.215
+THA,Thailand,East Asia & Pacific,2022,0.94
+THA,Thailand,East Asia & Pacific,2023,0.733
+THA,Thailand,East Asia & Pacific,2024,0.781
+THA,Thailand,East Asia & Pacific,2025,0.781
+TJK,Tajikistan,Europe & Central Asia,2014,7.024
+TJK,Tajikistan,Europe & Central Asia,2015,7.033
+TJK,Tajikistan,Europe & Central Asia,2016,7.036
+TJK,Tajikistan,Europe & Central Asia,2017,7.035
+TJK,Tajikistan,Europe & Central Asia,2018,7.028
+TJK,Tajikistan,Europe & Central Asia,2019,7.026
+TJK,Tajikistan,Europe & Central Asia,2020,7.576
+TJK,Tajikistan,Europe & Central Asia,2021,7.687
+TJK,Tajikistan,Europe & Central Asia,2022,7.051
+TJK,Tajikistan,Europe & Central Asia,2023,7.037
+TJK,Tajikistan,Europe & Central Asia,2024,7.041
+TJK,Tajikistan,Europe & Central Asia,2025,6.931
+TKM,Turkmenistan,Europe & Central Asia,2014,4.005
+TKM,Turkmenistan,Europe & Central Asia,2015,4.016
+TKM,Turkmenistan,Europe & Central Asia,2016,4.026
+TKM,Turkmenistan,Europe & Central Asia,2017,4.035
+TKM,Turkmenistan,Europe & Central Asia,2018,4.036
+TKM,Turkmenistan,Europe & Central Asia,2019,4.035
+TKM,Turkmenistan,Europe & Central Asia,2020,4.489
+TKM,Turkmenistan,Europe & Central Asia,2021,4.458
+TKM,Turkmenistan,Europe & Central Asia,2022,4.017
+TKM,Turkmenistan,Europe & Central Asia,2023,4.007
+TKM,Turkmenistan,Europe & Central Asia,2024,4.02
+TKM,Turkmenistan,Europe & Central Asia,2025,4.267
+TLS,Timor-Leste,East Asia & Pacific,2014,3.618
+TLS,Timor-Leste,East Asia & Pacific,2015,3.678
+TLS,Timor-Leste,East Asia & Pacific,2016,4.657
+TLS,Timor-Leste,East Asia & Pacific,2017,4.254
+TLS,Timor-Leste,East Asia & Pacific,2018,3.765
+TLS,Timor-Leste,East Asia & Pacific,2019,3.148
+TLS,Timor-Leste,East Asia & Pacific,2020,2.808
+TLS,Timor-Leste,East Asia & Pacific,2021,2.344
+TLS,Timor-Leste,East Asia & Pacific,2022,1.537
+TLS,Timor-Leste,East Asia & Pacific,2023,1.525
+TLS,Timor-Leste,East Asia & Pacific,2024,1.523
+TLS,Timor-Leste,East Asia & Pacific,2025,1.592
+TON,Tonga,East Asia & Pacific,2014,1.914
+TON,Tonga,East Asia & Pacific,2015,2.022
+TON,Tonga,East Asia & Pacific,2016,2.048
+TON,Tonga,East Asia & Pacific,2017,2.137
+TON,Tonga,East Asia & Pacific,2018,2.248
+TON,Tonga,East Asia & Pacific,2019,2.165
+TON,Tonga,East Asia & Pacific,2020,2.712
+TON,Tonga,East Asia & Pacific,2021,2.111
+TON,Tonga,East Asia & Pacific,2022,2.002
+TON,Tonga,East Asia & Pacific,2023,1.652
+TON,Tonga,East Asia & Pacific,2024,1.965
+TON,Tonga,East Asia & Pacific,2025,2.008
+TTO,Trinidad and Tobago,Latin America & Caribbean,2014,2.477
+TTO,Trinidad and Tobago,Latin America & Caribbean,2015,2.428
+TTO,Trinidad and Tobago,Latin America & Caribbean,2016,3.207
+TTO,Trinidad and Tobago,Latin America & Caribbean,2017,3.389
+TTO,Trinidad and Tobago,Latin America & Caribbean,2018,3.497
+TTO,Trinidad and Tobago,Latin America & Caribbean,2019,3.523
+TTO,Trinidad and Tobago,Latin America & Caribbean,2020,4.206
+TTO,Trinidad and Tobago,Latin America & Caribbean,2021,4.446
+TTO,Trinidad and Tobago,Latin America & Caribbean,2022,4.383
+TTO,Trinidad and Tobago,Latin America & Caribbean,2023,3.361
+TTO,Trinidad and Tobago,Latin America & Caribbean,2024,3.318
+TTO,Trinidad and Tobago,Latin America & Caribbean,2025,3.329
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2014,14.259
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2015,15.159
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2016,15.557
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2017,15.33
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2018,15.459
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2019,17.153
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2020,17.651
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2021,16.632
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2022,15.3
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2023,15.106
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2024,15.341
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2025,15.108
+TUR,Turkiye,Europe & Central Asia,2014,9.901
+TUR,Turkiye,Europe & Central Asia,2015,10.304
+TUR,Turkiye,Europe & Central Asia,2016,10.899
+TUR,Turkiye,Europe & Central Asia,2017,10.919
+TUR,Turkiye,Europe & Central Asia,2018,10.956
+TUR,Turkiye,Europe & Central Asia,2019,13.73
+TUR,Turkiye,Europe & Central Asia,2020,13.148
+TUR,Turkiye,Europe & Central Asia,2021,11.969
+TUR,Turkiye,Europe & Central Asia,2022,10.465
+TUR,Turkiye,Europe & Central Asia,2023,9.388
+TUR,Turkiye,Europe & Central Asia,2024,8.8
+TUR,Turkiye,Europe & Central Asia,2025,8.52
+TZA,Tanzania,Sub-Saharan Africa,2014,2.125
+TZA,Tanzania,Sub-Saharan Africa,2015,2.009
+TZA,Tanzania,Sub-Saharan Africa,2016,1.931
+TZA,Tanzania,Sub-Saharan Africa,2017,1.854
+TZA,Tanzania,Sub-Saharan Africa,2018,1.792
+TZA,Tanzania,Sub-Saharan Africa,2019,1.735
+TZA,Tanzania,Sub-Saharan Africa,2020,1.792
+TZA,Tanzania,Sub-Saharan Africa,2021,1.876
+TZA,Tanzania,Sub-Saharan Africa,2022,1.573
+TZA,Tanzania,Sub-Saharan Africa,2023,1.565
+TZA,Tanzania,Sub-Saharan Africa,2024,1.557
+TZA,Tanzania,Sub-Saharan Africa,2025,1.572
+UGA,Uganda,Sub-Saharan Africa,2014,2.357
+UGA,Uganda,Sub-Saharan Africa,2015,2.681
+UGA,Uganda,Sub-Saharan Africa,2016,3.002
+UGA,Uganda,Sub-Saharan Africa,2017,3.428
+UGA,Uganda,Sub-Saharan Africa,2018,3.249
+UGA,Uganda,Sub-Saharan Africa,2019,3.057
+UGA,Uganda,Sub-Saharan Africa,2020,3.819
+UGA,Uganda,Sub-Saharan Africa,2021,3.416
+UGA,Uganda,Sub-Saharan Africa,2022,2.885
+UGA,Uganda,Sub-Saharan Africa,2023,2.754
+UGA,Uganda,Sub-Saharan Africa,2024,2.74
+UGA,Uganda,Sub-Saharan Africa,2025,2.746
+UKR,Ukraine,Europe & Central Asia,2014,9.27
+UKR,Ukraine,Europe & Central Asia,2015,9.14
+UKR,Ukraine,Europe & Central Asia,2016,9.35
+UKR,Ukraine,Europe & Central Asia,2017,9.5
+UKR,Ukraine,Europe & Central Asia,2018,8.799
+UKR,Ukraine,Europe & Central Asia,2019,8.194
+UKR,Ukraine,Europe & Central Asia,2020,9.475
+UKR,Ukraine,Europe & Central Asia,2021,9.834
+URY,Uruguay,Latin America & Caribbean,2014,6.547
+URY,Uruguay,Latin America & Caribbean,2015,7.488
+URY,Uruguay,Latin America & Caribbean,2016,7.841
+URY,Uruguay,Latin America & Caribbean,2017,7.89
+URY,Uruguay,Latin America & Caribbean,2018,8.336
+URY,Uruguay,Latin America & Caribbean,2019,8.836
+URY,Uruguay,Latin America & Caribbean,2020,10.413
+URY,Uruguay,Latin America & Caribbean,2021,9.328
+URY,Uruguay,Latin America & Caribbean,2022,7.877
+URY,Uruguay,Latin America & Caribbean,2023,8.355
+URY,Uruguay,Latin America & Caribbean,2024,8.209
+URY,Uruguay,Latin America & Caribbean,2025,7.516
+USA,United States,North America,2014,6.168
+USA,United States,North America,2015,5.28
+USA,United States,North America,2016,4.869
+USA,United States,North America,2017,4.355
+USA,United States,North America,2018,3.896
+USA,United States,North America,2019,3.669
+USA,United States,North America,2020,8.055
+USA,United States,North America,2021,5.349
+USA,United States,North America,2022,3.65
+USA,United States,North America,2023,3.638
+USA,United States,North America,2024,4.022
+USA,United States,North America,2025,4.198
+UZB,Uzbekistan,Europe & Central Asia,2014,5.09
+UZB,Uzbekistan,Europe & Central Asia,2015,5.15
+UZB,Uzbekistan,Europe & Central Asia,2016,5.16
+UZB,Uzbekistan,Europe & Central Asia,2017,5.83
+UZB,Uzbekistan,Europe & Central Asia,2018,5.392
+UZB,Uzbekistan,Europe & Central Asia,2019,4.936
+UZB,Uzbekistan,Europe & Central Asia,2020,5.293
+UZB,Uzbekistan,Europe & Central Asia,2021,5.364
+UZB,Uzbekistan,Europe & Central Asia,2022,4.456
+UZB,Uzbekistan,Europe & Central Asia,2023,4.434
+UZB,Uzbekistan,Europe & Central Asia,2024,4.439
+UZB,Uzbekistan,Europe & Central Asia,2025,4.622
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2014,19.237
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2015,19.135
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2016,19.029
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2017,19.024
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2018,19.005
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2019,19.248
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2020,20.635
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2021,20.356
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2022,19.277
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2023,18.348
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2024,18.093
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2025,18.003
+VEN,"Venezuela, RB",Latin America & Caribbean,2014,6.821
+VEN,"Venezuela, RB",Latin America & Caribbean,2015,6.139
+VEN,"Venezuela, RB",Latin America & Caribbean,2016,5.319
+VEN,"Venezuela, RB",Latin America & Caribbean,2017,5.045
+VEN,"Venezuela, RB",Latin America & Caribbean,2018,5.468
+VEN,"Venezuela, RB",Latin America & Caribbean,2019,5.89
+VEN,"Venezuela, RB",Latin America & Caribbean,2020,7.53
+VEN,"Venezuela, RB",Latin America & Caribbean,2021,7.027
+VEN,"Venezuela, RB",Latin America & Caribbean,2022,5.646
+VEN,"Venezuela, RB",Latin America & Caribbean,2023,5.407
+VEN,"Venezuela, RB",Latin America & Caribbean,2024,5.321
+VEN,"Venezuela, RB",Latin America & Caribbean,2025,5.307
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2014,11.871
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2015,11.649
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2016,11.734
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2017,11.445
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2018,11.703
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2019,11.774
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2020,14.366
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2021,13.508
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2022,12.092
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2023,11.358
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2024,11.423
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2025,11.443
+VNM,Viet Nam,East Asia & Pacific,2014,1.256
+VNM,Viet Nam,East Asia & Pacific,2015,1.848
+VNM,Viet Nam,East Asia & Pacific,2016,1.848
+VNM,Viet Nam,East Asia & Pacific,2017,1.874
+VNM,Viet Nam,East Asia & Pacific,2018,1.161
+VNM,Viet Nam,East Asia & Pacific,2019,1.681
+VNM,Viet Nam,East Asia & Pacific,2020,2.103
+VNM,Viet Nam,East Asia & Pacific,2021,2.383
+VNM,Viet Nam,East Asia & Pacific,2022,1.57
+VNM,Viet Nam,East Asia & Pacific,2023,1.645
+VNM,Viet Nam,East Asia & Pacific,2024,1.602
+VNM,Viet Nam,East Asia & Pacific,2025,1.523
+VUT,Vanuatu,East Asia & Pacific,2014,5.137
+VUT,Vanuatu,East Asia & Pacific,2015,5.168
+VUT,Vanuatu,East Asia & Pacific,2016,5.197
+VUT,Vanuatu,East Asia & Pacific,2017,5.247
+VUT,Vanuatu,East Asia & Pacific,2018,5.353
+VUT,Vanuatu,East Asia & Pacific,2019,5.444
+VUT,Vanuatu,East Asia & Pacific,2020,4.046
+VUT,Vanuatu,East Asia & Pacific,2021,4.776
+VUT,Vanuatu,East Asia & Pacific,2022,5.077
+VUT,Vanuatu,East Asia & Pacific,2023,5.011
+VUT,Vanuatu,East Asia & Pacific,2024,4.988
+VUT,Vanuatu,East Asia & Pacific,2025,5.073
+WSM,Samoa,East Asia & Pacific,2014,8.72
+WSM,Samoa,East Asia & Pacific,2015,8.901
+WSM,Samoa,East Asia & Pacific,2016,9.063
+WSM,Samoa,East Asia & Pacific,2017,9.4
+WSM,Samoa,East Asia & Pacific,2018,8.649
+WSM,Samoa,East Asia & Pacific,2019,7.858
+WSM,Samoa,East Asia & Pacific,2020,7.467
+WSM,Samoa,East Asia & Pacific,2021,6.664
+WSM,Samoa,East Asia & Pacific,2022,5.048
+WSM,Samoa,East Asia & Pacific,2023,4.92
+WSM,Samoa,East Asia & Pacific,2024,4.855
+WSM,Samoa,East Asia & Pacific,2025,4.996
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2014,13.467
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2015,17.9
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2016,18.42
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2017,18.611
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2018,17.593
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2019,17.213
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2020,17.963
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2021,18.312
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2022,17.224
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2023,16.944
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2024,16.97
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2025,17.322
+ZAF,South Africa,Sub-Saharan Africa,2014,24.89
+ZAF,South Africa,Sub-Saharan Africa,2015,25.149
+ZAF,South Africa,Sub-Saharan Africa,2016,26.536
+ZAF,South Africa,Sub-Saharan Africa,2017,27.035
+ZAF,South Africa,Sub-Saharan Africa,2018,26.906
+ZAF,South Africa,Sub-Saharan Africa,2019,28.468
+ZAF,South Africa,Sub-Saharan Africa,2020,29.217
+ZAF,South Africa,Sub-Saharan Africa,2021,34.007
+ZAF,South Africa,Sub-Saharan Africa,2022,33.268
+ZAF,South Africa,Sub-Saharan Africa,2023,32.098
+ZAF,South Africa,Sub-Saharan Africa,2024,32.279
+ZAF,South Africa,Sub-Saharan Africa,2025,32.391
+ZMB,Zambia,Sub-Saharan Africa,2014,6.576
+ZMB,Zambia,Sub-Saharan Africa,2015,5.951
+ZMB,Zambia,Sub-Saharan Africa,2016,5.244
+ZMB,Zambia,Sub-Saharan Africa,2017,4.529
+ZMB,Zambia,Sub-Saharan Africa,2018,5.032
+ZMB,Zambia,Sub-Saharan Africa,2019,5.538
+ZMB,Zambia,Sub-Saharan Africa,2020,6.032
+ZMB,Zambia,Sub-Saharan Africa,2021,5.197
+ZMB,Zambia,Sub-Saharan Africa,2022,5.993
+ZMB,Zambia,Sub-Saharan Africa,2023,5.861
+ZMB,Zambia,Sub-Saharan Africa,2024,5.898
+ZMB,Zambia,Sub-Saharan Africa,2025,5.918
+ZWE,Zimbabwe,Sub-Saharan Africa,2014,4.774
+ZWE,Zimbabwe,Sub-Saharan Africa,2015,5.399
+ZWE,Zimbabwe,Sub-Saharan Africa,2016,5.896
+ZWE,Zimbabwe,Sub-Saharan Africa,2017,6.35
+ZWE,Zimbabwe,Sub-Saharan Africa,2018,6.788
+ZWE,Zimbabwe,Sub-Saharan Africa,2019,7.373
+ZWE,Zimbabwe,Sub-Saharan Africa,2020,8.617
+ZWE,Zimbabwe,Sub-Saharan Africa,2021,9.54
+ZWE,Zimbabwe,Sub-Saharan Africa,2022,10.087
+ZWE,Zimbabwe,Sub-Saharan Africa,2023,9.348
+ZWE,Zimbabwe,Sub-Saharan Africa,2024,9.435
+ZWE,Zimbabwe,Sub-Saharan Africa,2025,9.293

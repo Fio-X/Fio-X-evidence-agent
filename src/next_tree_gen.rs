@@ -22,7 +22,9 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 /// The page input paths a declaration template may read (`$shape.main`, ...); nothing else is substituted.
-const PAGE_IN_PATHS: [&str; 36] = [
+const PAGE_IN_PATHS: [&str; 45] = [
+    "total.filter",
+    "total.periods",
     "shape.scale",
     "shape.main",
     "shape.source",
@@ -40,6 +42,8 @@ const PAGE_IN_PATHS: [&str; 36] = [
     "picks.t1",
     "picks.top",
     "picks.focus",
+    "picks.asked_first_n",
+    "picks.asked_last_n",
     "fill.accent",
     "fmt.change",
     "shape.members",
@@ -59,7 +63,57 @@ const PAGE_IN_PATHS: [&str; 36] = [
     "block.by",
     "block.year",
     "block.src",
+    "shape.whole",
+    "shape.prev",
+    "shape.target.table",
+    "shape.target.time",
+    "shape.target.place",
 ];
+
+/// The page input's coordinates only some pages have (next_run external_coords: the whole, the year before, the registered
+/// target): a first_holding candidate that reads one the page input lacks is left out of the list, never refused; any other
+/// path the page input lacks still refuses (sub).
+const OPTIONAL_PATHS: [&str; 5] = [
+    "shape.whole",
+    "shape.prev",
+    "shape.target.table",
+    "shape.target.time",
+    "shape.target.place",
+];
+
+/// Whether a template reads an optional page input path (OPTIONAL_PATHS) the page input lacks, as a string or a key.
+fn reads_absent(v: &J, page_in: &J) -> bool {
+    let absent = |s: &str| {
+        s.strip_prefix('$').is_some_and(|p| {
+            OPTIONAL_PATHS.contains(&p) && p.split('.').try_fold(page_in, |x, k| x.get(k)).is_none()
+        })
+    };
+    match v {
+        J::Str(s) => absent(s),
+        J::Arr(a) => a.iter().any(|x| reads_absent(x, page_in)),
+        J::Obj(m) => m.iter().any(|(k, x)| absent(k) || reads_absent(x, page_in)),
+        _ => false,
+    }
+}
+
+/// A first_holding candidate list (a list, or lists by key) less each candidate that reads an optional path the page input
+/// lacks (reads_absent).
+fn present_candidates(c: &J, page_in: &J) -> J {
+    match c {
+        J::Arr(a) => J::Arr(
+            a.iter()
+                .filter(|x| !reads_absent(x, page_in))
+                .cloned()
+                .collect(),
+        ),
+        J::Obj(m) => J::Obj(
+            m.iter()
+                .map(|(k, x)| (k.clone(), present_candidates(x, page_in)))
+                .collect(),
+        ),
+        x => x.clone(),
+    }
+}
 
 /// A template with every `$path` (a string value or an object key) read from the page input by PAGE_IN_PATHS.
 fn sub(v: &J, page_in: &J) -> Result<J, String> {
@@ -102,6 +156,15 @@ fn sub(v: &J, page_in: &J) -> Result<J, String> {
         ),
         v => v.clone(),
     })
+}
+
+/// Whether a page input path (`$shape.whole`) is there and not empty: a path the page input lacks, or one that is no `$path`,
+/// is not held.
+fn path_held(path: &J, page_in: &J) -> bool {
+    st(path)
+        .strip_prefix('$')
+        .and_then(|p| p.split('.').try_fold(page_in, |x, k| x.get(k)))
+        .is_some_and(J::truthy)
 }
 
 /// The page's selects: the shape's countries and each pick rule the recipe names, as the registry's select declaration
@@ -285,10 +348,8 @@ fn node_of(
     let has_items = entry.has("items");
     // a first_holding field's candidates are the declaration's, over the page input, each chosen code a literal code
     if let Some(c) = d.get("candidates") {
-        let c = codes_in(
-            &sub(c, facts.and_then(|f| f.get("in")).unwrap_or(page_in))?,
-            got,
-        );
+        let view = facts.and_then(|f| f.get("in")).unwrap_or(page_in);
+        let c = codes_in(&sub(&present_candidates(c, view), view)?, got);
         let with = |fd: &J| {
             let mut fd = fd.clone();
             if fd.g("kind").s() == Some("first_holding") {
@@ -353,6 +414,126 @@ fn node_of(
         n.set("geometry", sub(g, page_in)?);
     }
     Ok(n)
+}
+
+/// A declaration's concentration (declares.concentration: the first of its `pool` selects the page holds, the table, place
+/// dimension, year, value format, the year before when the page input holds it, the ladder of top-n sizes and the least share)
+/// as fact specs (next_facts::concentration_facts), each code a literal code. Only where the page's unit adds up (the core's
+/// unit_adds_up) and every pool code has one row with a number at the year; else none. The pool and the top n are read only
+/// from `picks`, the selects the page tree carries (selects_of): a top n none of them holds just is no fact, as the page
+/// tree refuses a fact filter code set no select holds (as_refs), so a page with no such select has no concentration.
+fn concentration_of(
+    cq: &J,
+    page_in: &J,
+    got: &Got,
+    picks: &[String],
+) -> Result<Vec<(String, J)>, String> {
+    let adds = J::Arr(vec![J::obj_of(vec![("if", J::str("unit_adds_up"))])]);
+    if !core::conditions_hold(&adds, &plain_holding(got, page_in))? {
+        return Ok(Vec::new());
+    }
+    let prev = match cq.get("prev") {
+        Some(p) if path_held(p, page_in) => Some(st(&sub(p, page_in)?)),
+        _ => None,
+    };
+    let q = sub(
+        &J::Obj(
+            cq.obj()
+                .iter()
+                .filter(|(k, _)| k != "prev")
+                .cloned()
+                .collect(),
+        ),
+        page_in,
+    )?;
+    let (table, by, time, fmt) = (
+        st(q.g("table")),
+        st(q.g("by")),
+        st(q.g("time")),
+        st(q.g("fmt")),
+    );
+    let Some(pool) = q
+        .g("pool")
+        .arr()
+        .iter()
+        .map(st)
+        .filter(|id| picks.contains(id))
+        .find_map(|id| got.get(&id))
+    else {
+        return Err("concentration: the page holds none of its pool selects".to_string());
+    };
+    let rows = page_in.g("rows").arr();
+    let one = |code: &str, t: &str| -> Option<f64> {
+        let hit: Vec<&J> = rows
+            .iter()
+            .filter(|r| {
+                st(r.g("table")) == table
+                    && st(r.g("time")) == t
+                    && r.g("dims").g(&by).s() == Some(code)
+            })
+            .collect();
+        match hit.as_slice() {
+            [r] => r
+                .g("value")
+                .s()
+                .and_then(|v| v.parse::<f64>().ok())
+                .filter(|v| v.is_finite()),
+            _ => None,
+        }
+    };
+    let mut at = Vec::new();
+    for c in pool.arr() {
+        let c = st(c);
+        let Some(v) = one(&c, &time) else {
+            return Ok(Vec::new());
+        };
+        let before = prev.as_deref().and_then(|p| one(&c, p));
+        at.push((c, v, before));
+    }
+    let totals: BTreeSet<String> = rows
+        .iter()
+        .filter(|r| st(r.g("table")) == table && st(r.g("time")) == time)
+        .filter_map(|r| r.g("dims").g(&by).s())
+        .filter(|c| crate::next_ledger::total_row(&table, &by, c))
+        .map(str::to_string)
+        .collect();
+    let totals: Vec<String> = totals.into_iter().collect();
+    let total = match totals.as_slice() {
+        [t] => one(t, &time).map(|v| (t.as_str(), v, prev.as_deref().and_then(|p| one(t, p)))),
+        _ => None,
+    };
+    let ladder: Vec<usize> = q
+        .g("ladder")
+        .arr()
+        .iter()
+        .filter_map(|n| n.num())
+        .map(|n| n as usize)
+        .collect();
+    let at_least = q
+        .g("at_least")
+        .num()
+        .ok_or("concentration: at_least is no number")?;
+    let held: Vec<Vec<String>> = picks
+        .iter()
+        .filter_map(|id| got.get(id))
+        .map(|r| r.arr().iter().map(st).collect())
+        .collect();
+    let ranked = crate::next_facts::Ranked {
+        table: &table,
+        by: &by,
+        time: &time,
+        prev: prev.as_deref(),
+        fmt: &fmt,
+        at: &at,
+        total,
+        ladder: &ladder,
+        at_least,
+        held: &held,
+    };
+    Ok(crate::next_facts::concentration_facts(&ranked)
+        .into_iter()
+        .map(|(k, v)| (k, J::from_value(&v)))
+        .collect())
 }
 
 /// What a condition over the selects and the page input alone reads (count_at_least, page_is): no facts, formats, name
@@ -420,6 +601,15 @@ fn filter_codes(v: &J, got: &Got) -> J {
     )
 }
 
+/// Whether a row's code at every dimension of a filter is the filter's code there, or one of its codes when it gives a list
+/// (next_facts select reads a filter the same way).
+fn in_filter(r: &J, filter: &J) -> bool {
+    filter.obj().iter().all(|(k, v)| match v {
+        J::Arr(codes) => codes.contains(r.g("dims").g(k)),
+        v => r.g("dims").g(k) == v,
+    })
+}
+
 /// The select a node's items follow: its ranked bind, else its items_for.
 fn order_of(n: &J) -> Option<String> {
     let b = n.g("binds");
@@ -478,6 +668,9 @@ pub struct NodeDeclared {
     /// The names the layer prints, as requests the flow resolves through the knowledge group's name table: (name kind,
     /// codes, whether they are also the leaf's labels of codes that are no place).
     pub names: Vec<(String, Vec<String>, bool)>,
+    /// Names the layer prints only where the name table holds them: (name kind, codes), each one the table names none of
+    /// left out of the named rows (the leaf then prints none of it), never a stop.
+    pub names_if_any: Vec<(String, Vec<String>)>,
     /// Name rows of words the visual group holds (a frame's heading, the unit's short form): (src, text).
     pub fixed: Vec<(String, String)>,
     /// What a parts_of_whole layer drew, left out and named under it, for the run's record.
@@ -749,14 +942,21 @@ fn pairs_declared(layer: &str, d: &J, page_in: &J, reg: &J) -> Result<J, String>
         .filter(|x| *x > 0.0)
         .map_or(0, |x| (-x.log10()).round() as usize);
     let dec = (dec + moved).min(d.g("dec_max").num().unwrap_or(0.0) as usize);
-    let fmts = J::obj_of(vec![(
-        fmt.as_str(),
-        J::obj_of(vec![
-            ("scale", page_scale(page_in)),
-            ("dec", J::Int(dec as i64)),
-            ("suffix", sh.g("suffix").clone()),
-        ]),
-    )]);
+    let fmts = J::obj_of(vec![
+        (
+            fmt.as_str(),
+            J::obj_of(vec![
+                ("scale", page_scale(page_in)),
+                ("dec", J::Int(dec as i64)),
+                ("suffix", sh.g("suffix").clone()),
+            ]),
+        ),
+        // the node_times ratios below: one decimal, as every times on a page prints
+        (
+            "times",
+            J::obj_of(vec![("scale", J::Int(1)), ("dec", J::Int(1))]),
+        ),
+    ]);
     let fixed = vec![
         (
             format!("name:{}", st(d.g("title").g("fixed"))),
@@ -807,7 +1007,11 @@ fn pairs_declared(layer: &str, d: &J, page_in: &J, reg: &J) -> Result<J, String>
         Vec::new(),
         Vec::new(),
     );
-    let (mut node_share, mut side_total) = (J::Obj(vec![]), J::Obj(vec![]));
+    let (mut node_share, mut side_total, mut node_times) =
+        (J::Obj(vec![]), J::Obj(vec![]), J::Obj(vec![]));
+    // each side's node key and drawn codes (neither merged nor zero only), for the bands' shares below
+    let mut sides_drawn: Vec<(String, Vec<String>)> = Vec::new();
+    let mut target_whole = false;
     let excluded: Vec<String> = listed("pairs_excluded");
     for (i, (sd, dim)) in d
         .g("sides")
@@ -847,6 +1051,39 @@ fn pairs_declared(layer: &str, d: &J, page_in: &J, reg: &J) -> Result<J, String>
                 ]),
             );
         }
+        // 11-28: the side's largest drawn node as a multiple of its second (op times over their facts above, which the core
+        // recomputes), for the headline's comparison; first and second by the rows' sums, declared only where the first is
+        // above the second and the second above 0; the leaf takes it only where its own first and second are these two
+        let sum = |c: &str| -> f64 {
+            rows.iter()
+                .filter(|r| r.g("dims").g(dim).s() == Some(c))
+                .filter_map(|r| num(r))
+                .sum()
+        };
+        let mut by_value: Vec<(f64, &String)> = drawn.iter().map(|c| (sum(c), *c)).collect();
+        by_value.sort_by(|x, y| y.0.total_cmp(&x.0).then_with(|| x.1.cmp(y.1)));
+        if let [(va, a), (vb, b), ..] = by_value.as_slice() {
+            if va > vb && *vb > 0.0 {
+                let key = format!("{node}_times");
+                facts.set(
+                    &key,
+                    J::obj_of(vec![
+                        ("op", J::str("times")),
+                        ("a", J::Str(format!("{node}.{a}"))),
+                        ("b", J::Str(format!("{node}.{b}"))),
+                        ("fmt", J::str("times")),
+                    ]),
+                );
+                node_times.set(
+                    &st(sd.g("side")),
+                    J::obj_of(vec![
+                        ("a", J::str(a)),
+                        ("b", J::str(b)),
+                        ("src", J::Str(format!("fact:{key}.n"))),
+                    ]),
+                );
+            }
+        }
         let zero_only: Vec<&String> = side_held.iter().filter(|c| !summed.contains(c)).collect();
         // the codes the registry asks for on this side (the flow's run fact) the rows hold none of
         let none: Vec<String> = listed(["pairs_asked_source", "pairs_asked_target"][i])
@@ -863,6 +1100,7 @@ fn pairs_declared(layer: &str, d: &J, page_in: &J, reg: &J) -> Result<J, String>
         // else nothing is said. The whole sums the side's codes, a total the nodes' comparison set leaves out by its row
         // type (the core's rule, line 1)
         if none.is_empty() && left_out.is_empty() {
+            target_whole |= i == 1;
             let whole = format!("{node}_total");
             facts.set(&whole, q(J::obj_of(vec![(dim.as_str(), J::strs(&summed))])));
             side_total.set(&st(sd.g("side")), J::Str(format!("fact:{whole}.n")));
@@ -899,6 +1137,38 @@ fn pairs_declared(layer: &str, d: &J, page_in: &J, reg: &J) -> Result<J, String>
                 .map(|c| J::obj_of(vec![("src", J::Str(format!("name:zh_names:{dim}:{c}")))])),
         );
         held.push(side_held);
+        sides_drawn.push((node, drawn.iter().map(|c| c.to_string()).collect()));
+    }
+    // R1 b: each drawn band's share of its source node (the leaf's flow_share, printed inside the band where it is thick
+    // enough): the band's value (a fact over its one row) over the source node's value (its fact above), declared for a
+    // band whose source and target are both drawn nodes, never a merged member's
+    let mut flow_share = J::Obj(vec![]);
+    if let [(snode, sources), (_, targets)] = sides_drawn.as_slice() {
+        for r in &flows {
+            let (sc, tc) = (st(r.g("dims").g(&source)), st(r.g("dims").g(&target)));
+            if !sources.contains(&sc) || !targets.contains(&tc) {
+                continue;
+            }
+            let band = format!("{snode}_band.{sc}.{tc}");
+            facts.set(
+                &band,
+                q(J::obj_of(vec![
+                    (source.as_str(), J::str(&sc)),
+                    (target.as_str(), J::str(&tc)),
+                ])),
+            );
+            let share = format!("{snode}_band_share.{sc}.{tc}");
+            facts.set(
+                &share,
+                J::obj_of(vec![
+                    ("op", J::str("share")),
+                    ("a", J::Str(band)),
+                    ("b", J::Str(format!("{snode}.{sc}"))),
+                    ("fmt", J::str("pct")),
+                ]),
+            );
+            flow_share.set(&format!("{sc}>{tc}"), J::Str(format!("fact:{share}")));
+        }
     }
     let k = |name: &str| st(d.g("keys").g(name));
     let w = |name: &str| d.g("words").g(name).clone();
@@ -991,8 +1261,34 @@ fn pairs_declared(layer: &str, d: &J, page_in: &J, reg: &J) -> Result<J, String>
             ]));
         }
     }
+    // the measure the flows add up to: where the targets are their dimension's whole (as side_total says), the name row of
+    // that dimension's total code in the registered parts table (nrg_bal's FC_E), asked of the name table only if it holds
+    // one (names_if_any): the leaf prints it before its title where the ledger has the row, and nothing where not
+    let mut names_if_any: Vec<J> = Vec::new();
+    if let Some(t) = target_whole
+        .then(|| core::total_code(&main, &target))
+        .flatten()
+    {
+        leaf.set(
+            "measure",
+            J::Arr(vec![J::obj_of(vec![(
+                "src",
+                J::Str(format!("name:zh_names:{target}:{t}")),
+            )])]),
+        );
+        names_if_any.push(J::obj_of(vec![
+            ("kind", J::str(&target)),
+            ("codes", J::strs(&[t])),
+        ]));
+    }
     leaf.set("node_text", node_text);
     leaf.set("node_share", node_share);
+    if !node_times.obj().is_empty() {
+        leaf.set("node_times", node_times);
+    }
+    if !flow_share.obj().is_empty() {
+        leaf.set("flow_share", flow_share);
+    }
     leaf.set("side_total", side_total);
     if empty.truthy() {
         leaf.set("empty", empty);
@@ -1010,6 +1306,7 @@ fn pairs_declared(layer: &str, d: &J, page_in: &J, reg: &J) -> Result<J, String>
         ),
         ("leaves", J::Obj(vec![(layer.to_string(), leaf)])),
         ("names", J::Arr(names)),
+        ("names_if_any", J::Arr(names_if_any)),
         (
             "fixed",
             J::Arr(
@@ -1306,6 +1603,10 @@ fn finding_declared(d: &J, page_in: &J, reg: &J) -> Result<J, String> {
     let has_fact = |k: &str| fill.g("facts").arr().iter().any(|x| x.s() == Some(k));
     if d.g("rule").s() == Some("none") {
         return Ok(none("the recipe declares no finding"));
+    }
+    // a question holding its places against a number it gives: the threshold's answer in place of the extremes' finding
+    if let Some(t) = threshold_declared(page_in)? {
+        return Ok(t);
     }
     if !d.g("needs_facts").arr().iter().all(|k| has_fact(&st(k))) {
         return Ok(none("a fact the finding needs is not the page's"));
@@ -1611,7 +1912,19 @@ fn finding_declared(d: &J, page_in: &J, reg: &J) -> Result<J, String> {
     // words has none either. The subject must be one of those places (the set_of select's codes), else the set words would
     // place it among places it is not: a declaration whose plain words claim nothing of the set (outside_set "plain", the
     // ring's own rise or fall) then says them in its scoped wording too, and any other has no finding.
+    // A declaration's own words that count their set ({n}: "among the {n} countries with the largest total") take the count from the page's fact the
+    // declaration names (set_words_count, its printed number with its source), never a number of their own; a page without
+    // that fact has no finding.
     let set = match (d.g("set_words").s(), view.g("set").g("words").s()) {
+        (Some(w), _) if w.contains("{n}") => {
+            let count = st(d.g("set_words_count"));
+            if count.is_empty() || !has_fact(&count) {
+                return Ok(none(
+                    "set words that count their set with no count fact of the page",
+                ));
+            }
+            Some(w.replace("{n}", &format!("{{{count}}}")))
+        }
         (Some(w), _) => Some(w.to_string()),
         (None, Some(w)) => {
             let count = st(d.g("set_count"));
@@ -1724,7 +2037,7 @@ fn finding_declared(d: &J, page_in: &J, reg: &J) -> Result<J, String> {
 
 /// The mean a note compares with ("图中平均", the leader notes' mean_n, or mean_n0 and mean_n1 at a change's two ends: a
 /// count of the places averaged) is over exactly the places the page draws, at each end: the places its averaged rows hold at their time are as many as the page's drawn
-/// count (its `drawn` fact, a plain count over the rows the page keeps), else the page stops. A page with no such mean
+/// count (its `drawn` fact, a count over the rows the page keeps, of the places it names when it has a filter), else the page stops. A page with no such mean
 /// passes.
 fn mean_recheck(fill: &J) -> Result<(), String> {
     let facts = fill.g("knobs").g("spec").g("facts");
@@ -1758,11 +2071,10 @@ fn mean_recheck(fill: &J) -> Result<(), String> {
     let drawn = facts.g("drawn");
     let shown = places(drawn).len();
     for (key, q) in counts {
-        if drawn.g("op").s() != Some("n")
-            || drawn.get("filter").is_some()
-            || q.g("op").s() != Some("n")
-        {
-            return Err(format!("node leader_notes: the mean's count {key} and the page's drawn count must both be plain counts"));
+        // the drawn count may name the places it counts (a page drawing the first n of a ranking counts select:ranked's
+        // codes, not every row it keeps); the mean is still held to exactly as many places as it counts
+        if drawn.g("op").s() != Some("n") || q.g("op").s() != Some("n") {
+            return Err(format!("node leader_notes: the mean's count {key} and the page's drawn count must both be counts"));
         }
         let averaged = places(q).len();
         if averaged != shown {
@@ -1772,16 +2084,255 @@ fn mean_recheck(fill: &J) -> Result<(), String> {
     Ok(())
 }
 
+/// The fact keys a threshold page declares (next_facts request_const, count_past, count_have), which hero.data.threshold
+/// names and the registry's threshold words print (shape_registry THRESHOLD_HEADLINE); the bars' registry ref reads THR_KEY.
+const THR_KEY: &str = "thr";
+const THR_N_KEY: &str = "thr_n";
+const THR_M_KEY: &str = "thr_m";
+
+/// A threshold page's declaration (the finding node's, in place of the extremes' finding), over the page input: none when the
+/// input carries no level threshold (`level_line`, the knowledge group's answer_plan::level_line: the comparison, the number
+/// as the question writes it, where it starts, its plain value and the question) or the page draws no level bars (its order
+/// holds no bars, or it runs between two ends: a change). The facts: the request constant THR_KEY read from the question (in
+/// the page's own format, which next_facts holds to the question and to the table's unit), N (THR_N_KEY, count_past: the
+/// ranked places past it by the comparison) and M (THR_M_KEY, count_have: the asked members with data, the ranked places
+/// with a row; the page tree writes its codes as the ranked select, as_refs; the group's members with no data, `no_data`,
+/// are the picture's `missing` and never in M), each recounted from the rows by next_facts and the core; the picture's data
+/// (threshold: thr, op, n, and m with the members with no data when there are any); no subject, so no accent; and the
+/// finding's words, the registry's threshold words (shape_registry THRESHOLD_*): the headline how many of the members with
+/// data are past the line, the dek who is, named in the ranked order, each past it by its one row of the main at the year
+/// (a ranked place with no such row, or two, refuses).
+fn threshold_declared(page_in: &J) -> Result<Option<J>, String> {
+    use crate::shape_registry::{
+        THRESHOLD_DEK, THRESHOLD_DEK_NONE, THRESHOLD_HEADLINE, THRESHOLD_JOIN, THRESHOLD_OP_WORDS,
+    };
+    let line = page_in.g("level_line");
+    let shape = page_in.g("shape");
+    let level_bars = page_in
+        .g("order")
+        .arr()
+        .iter()
+        .any(|l| l.s() == Some("bars"))
+        && !shape.g("t0").truthy();
+    if line.is_null() || !level_bars {
+        return Ok(None);
+    }
+    let no = |why: String| Err(format!("threshold: {why}"));
+    let op = st(line.g("op"));
+    let Some(word) = THRESHOLD_OP_WORDS
+        .iter()
+        .find(|(o, _)| *o == op)
+        .map(|(_, w)| *w)
+    else {
+        return no(format!("no words for the comparison {op}"));
+    };
+    let Some(value) = line.g("value").s().and_then(|v| v.parse::<f64>().ok()) else {
+        return no(format!("its value {} is no number", line.g("value").repr()));
+    };
+    let (table, year, by, fmt) = (
+        st(shape.g("main")),
+        st(shape.g("year")),
+        st(shape.g("place")),
+        st(shape.g("fmt")),
+    );
+    let ranked: Vec<String> = page_in
+        .g("picks")
+        .g("ranked")
+        .arr()
+        .iter()
+        .map(st)
+        .collect();
+    if ranked.is_empty() {
+        return no("the page ranks no place".into());
+    }
+    let missing: Vec<String> = page_in.g("no_data").arr().iter().map(st).collect();
+    let mut past: Vec<String> = Vec::new();
+    for code in &ranked {
+        let at: Vec<Option<f64>> = page_in
+            .g("rows")
+            .arr()
+            .iter()
+            .filter(|r| {
+                st(r.g("table")) == table
+                    && st(r.g("time")) == year
+                    && st(r.g("dims").g(&by)) == *code
+            })
+            .map(row_num)
+            .collect();
+        let v = match at.as_slice() {
+            [Some(v)] => *v,
+            _ => {
+                return no(format!(
+                    "{code} has {} rows with a number at {year}, not one",
+                    at.len()
+                ))
+            }
+        };
+        let is_past = match op.as_str() {
+            "gt" => v > value,
+            "ge" => v >= value,
+            "lt" => v < value,
+            _ => v <= value,
+        };
+        if is_past {
+            past.push(format!("{{name.{code}}}"));
+        }
+    }
+    let said = |w: &str| {
+        J::str(
+            &w.replace("{op}", word)
+                .replace("{names}", &past.join(THRESHOLD_JOIN)),
+        )
+    };
+    let dek = said(if past.is_empty() {
+        THRESHOLD_DEK_NONE
+    } else {
+        THRESHOLD_DEK
+    });
+    let headline = said(THRESHOLD_HEADLINE);
+    let filter = J::obj_of(vec![(by.as_str(), J::strs(&ranked))]);
+    let facts = J::obj_of(vec![
+        (
+            THR_KEY,
+            J::obj_of(vec![
+                ("op", J::str("request_const")),
+                ("question", line.g("question").clone()),
+                ("at", line.g("at").clone()),
+                ("span", line.g("span").clone()),
+                ("value", line.g("value").clone()),
+                ("fmt", J::str(&fmt)),
+            ]),
+        ),
+        (
+            THR_N_KEY,
+            J::obj_of(vec![
+                ("op", J::str("count_past")),
+                ("table", J::str(&table)),
+                ("time", J::str(&year)),
+                ("by", J::str(&by)),
+                ("filter", filter.clone()),
+                ("thr", J::str(THR_KEY)),
+                ("cmp", J::str(&op)),
+                ("fmt", J::str("n")),
+            ]),
+        ),
+        (
+            THR_M_KEY,
+            J::obj_of(vec![
+                ("op", J::str("count_have")),
+                ("table", J::str(&table)),
+                ("time", J::str(&year)),
+                ("by", J::str(&by)),
+                ("filter", filter),
+                ("codes", J::strs(&ranked)),
+                ("fmt", J::str("n")),
+            ]),
+        ),
+    ]);
+    let mut threshold = J::obj_of(vec![
+        ("thr", J::str(THR_KEY)),
+        ("op", J::str(&op)),
+        ("n", J::str(THR_N_KEY)),
+    ]);
+    if !missing.is_empty() {
+        threshold.set("m", J::str(THR_M_KEY));
+        threshold.set("missing", J::strs(&missing));
+    }
+    Ok(Some(J::obj_of(vec![
+        ("facts", facts),
+        ("reads", J::Arr(vec![])),
+        (
+            "finding",
+            J::obj_of(vec![
+                ("dek", dek.clone()),
+                ("scoped", dek),
+                (
+                    "headline",
+                    J::obj_of(vec![("title", headline.clone()), ("scoped", headline)]),
+                ),
+            ]),
+        ),
+        ("subject", J::Null),
+        ("data", J::obj_of(vec![("threshold", threshold)])),
+    ])))
+}
+
+/// A threshold page held to its declaration (threshold_declared over the page input, `t`): no accent; each fact it declares
+/// the page's as declared; the picture's threshold the declared one; the dek's finding and the headline the declared words.
+/// The constant itself is held to the question and the counts to the rows by next_facts (recheck) and the core.
+fn threshold_recheck(t: &J, fill: &J) -> Result<(), String> {
+    let spec = fill.g("knobs").g("spec");
+    let no = |why: String| Err(format!("threshold page: {why}"));
+    if spec.g("hero").g("data").has("accent") {
+        return no("an accent is set; the members past the line are the page's accent".into());
+    }
+    for (k, q) in t.g("facts").obj() {
+        if spec.g("facts").g(k) != q {
+            return no(format!("fact {k} is not its declaration: {}", q.repr()));
+        }
+    }
+    let drawn = spec.g("hero").g("data").g("threshold");
+    if drawn != t.g("data").g("threshold") {
+        return no(format!(
+            "the picture's threshold {} is not its declaration {}",
+            drawn.repr(),
+            t.g("data").g("threshold").repr()
+        ));
+    }
+    let mut said = t.g("finding").clone();
+    let headline = said.remove("headline").unwrap_or(J::Null);
+    if fill.g("finding") != &said {
+        return no(format!(
+            "the dek's finding {} is not its declaration {}",
+            fill.g("finding").repr(),
+            said.repr()
+        ));
+    }
+    if fill.g("headline") != &headline {
+        return no(format!(
+            "the headline {} is not its declaration {}",
+            fill.g("headline").repr(),
+            headline.repr()
+        ));
+    }
+    Ok(())
+}
+
 /// The page's finding declared again over the finished fill (its facts' keys and formats, its labels' codes and its
 /// composition's bars, never what the flow handed in), and held to the page: each fact it declares, each row it reads among
 /// the page's, its dek's and its headline's words, and the accent (the subject when ranked, else none).
 fn finding_recheck(page_in: &J, fill: &J, reg: &J) -> Result<(), String> {
+    let drawn_threshold = !fill
+        .g("knobs")
+        .g("spec")
+        .g("hero")
+        .g("data")
+        .g("threshold")
+        .is_null();
     let Some(d) = declares(reg, FINDING, page_in)
         .ok()
         .filter(|d| d.g("shape").s() == Some(FINDING))
     else {
-        return Ok(());
+        return match drawn_threshold {
+            true => Err("node finding: the page draws a threshold, and its recipe declares no finding to answer it".into()),
+            false => Ok(()),
+        };
     };
+    // a threshold page (the page input's level_line, a question holding its places against a number it gives) says the
+    // threshold's answer in place of the extremes' finding: held to its declaration over the page input (threshold_recheck)
+    let threshold = match d.g("rule").s() {
+        Some("none") => None,
+        _ => threshold_declared(page_in)?,
+    };
+    match (threshold, drawn_threshold) {
+        (Some(t), _) => return threshold_recheck(&t, fill),
+        (None, true) => {
+            return Err(
+                "node finding: the page draws a threshold its page input does not ask".into(),
+            )
+        }
+        (None, false) => {}
+    }
     let spec = fill.g("knobs").g("spec");
     let keys = |o: &J| J::Arr(o.obj().iter().map(|(k, _)| J::Str(k.clone())).collect());
     let mut own = J::obj_of(vec![
@@ -1902,6 +2453,8 @@ fn declared_j(layer: &str, page_in: &J, reg: &J) -> Result<J, String> {
     let view = with_values(layer, page_in, reg)?;
     let page_in = view.as_ref().unwrap_or(page_in);
     let (mut sels, mut given) = selects_of(page_in, reg)?;
+    // the selects the page tree carries (tree_j's): the layer's own below are resolved into codes and not carried
+    let picks: Vec<String> = sels.iter().map(|s| st(s.g("id"))).collect();
     let (bad, mut got) = recompute(page_in, &sels, &given);
     if !bad.is_empty() {
         return Err(format!(
@@ -1912,6 +2465,11 @@ fn declared_j(layer: &str, page_in: &J, reg: &J) -> Result<J, String> {
     // the layer's own selects (declares.selects), each only where its conditions hold over the page's selects
     let mut own = Vec::new();
     for s in d.g("selects").arr() {
+        // a select made only when a page input value is there and not empty (when_held: its path, as the finding's selects
+        // read it); the path is read before anything of the select is, so a page without it never reads it
+        if s.get("when_held").is_some_and(|p| !path_held(p, page_in)) {
+            continue;
+        }
         if core::conditions_hold(s.g("when"), &plain_holding(&got, page_in))? {
             // a given select's result is the flow's pick, as a pick rule's (selects_of)
             if let (Some("given"), Some(g)) = (s.g("kind").s(), s.get("given")) {
@@ -1921,7 +2479,7 @@ fn declared_j(layer: &str, page_in: &J, reg: &J) -> Result<J, String> {
                 &J::Obj(
                     s.obj()
                         .iter()
-                        .filter(|(k, _)| k != "when" && k != "given")
+                        .filter(|(k, _)| k != "when" && k != "given" && k != "when_held")
                         .cloned()
                         .collect(),
                 ),
@@ -2070,7 +2628,10 @@ fn declared_j(layer: &str, page_in: &J, reg: &J) -> Result<J, String> {
         ("in", facts_in.clone()),
     ]);
     let n = node_of(layer, page_in, reg, (&got, &sels), None, None, Some(&held))?;
-    // the facts of each item's chosen candidate (a first_holding field's): one key two items declare apart refuses
+    // the facts of each item's chosen candidate (a first_holding field's): one key two items declare apart refuses; the
+    // input rows each reads are kept as read rows (a note against the whole, the year before or the target reads rows no
+    // select draws), so the page holds every row its facts read
+    let mut chosen_reads: Vec<J> = Vec::new();
     for it in n.g("items").arr() {
         for (_, v) in it.obj() {
             for (k, q) in v.g("facts").obj() {
@@ -2078,20 +2639,35 @@ fn declared_j(layer: &str, page_in: &J, reg: &J) -> Result<J, String> {
                     return Err(format!("{layer}: fact {k} is declared two ways"));
                 }
                 facts.set(k, q.clone());
+                for r in core::fact_rows(&core::resolved(q, &got)?, page_in.g("rows").arr()) {
+                    if !chosen_reads.contains(r) {
+                        chosen_reads.push(r.clone());
+                    }
+                }
             }
+        }
+    }
+    // the concentration of the ranked table (declares.concentration, next_facts::concentration_facts): facts the ledger
+    // recomputes from the rows, the rows they read kept as read rows
+    if let Some(cq) = d.get("concentration") {
+        for (k, q) in concentration_of(cq, page_in, &got, &picks)? {
+            if facts.get(&k).is_some_and(|w| *w != q) {
+                return Err(format!("{layer}: fact {k} is declared two ways"));
+            }
+            for r in core::fact_rows(&q, page_in.g("rows").arr()) {
+                if !chosen_reads.contains(r) {
+                    chosen_reads.push(r.clone());
+                }
+            }
+            facts.set(&k, q);
         }
     }
     let (drawn, reads) = if d.g("rows").g("rule").s() == Some("rows_of_code") {
         // rows_of_code: the page input's rows (its main's, then its other rows: a second table's) at the table and every
-        // filter dimension, a select reference read as its code; all drawn, in the input's order
+        // filter dimension (one code, or any code of a list: one_total's filter), a select reference read as its code; all
+        // drawn, in the input's order
         let q = codes_in(&sub(d.g("rows"), page_in)?, &got);
-        let hit = |r: &&J| {
-            r.g("table") == q.g("table")
-                && q.g("filter")
-                    .obj()
-                    .iter()
-                    .all(|(k, v)| r.g("dims").g(k) == v)
-        };
+        let hit = |r: &&J| r.g("table") == q.g("table") && in_filter(r, q.g("filter"));
         (
             page_in
                 .g("rows")
@@ -2177,10 +2753,21 @@ fn declared_j(layer: &str, page_in: &J, reg: &J) -> Result<J, String> {
         let codes = got.get(&sid).cloned().unwrap_or(J::Arr(vec![]));
         let by = st(over.g("by"));
         // the rows of the select at its time (rows_of_select), or at its time and the time its change runs from
+        // rows_of_root: the rows of the root rank's codes at its time (a page drawing the first n of a ranking reads every
+        // ranked place's row, which the members it leaves out are held against); the select's own on a page that cuts none
+        let all = got
+            .get(&st(root.g("id")))
+            .cloned()
+            .unwrap_or(J::Arr(vec![]));
         let rows_by = |rule: &J| -> Result<Vec<J>, String> {
+            let codes = if rule.s() == Some("rows_of_root") {
+                &all
+            } else {
+                &codes
+            };
             let times: Vec<&J> = match rule.s() {
                 None => return Ok(vec![]),
-                Some("rows_of_select") => vec![over.g("time")],
+                Some("rows_of_select" | "rows_of_root") => vec![over.g("time")],
                 Some("rows_of_select_both_ends") => {
                     vec![over.g("time"), core::change_from(root).unwrap_or(&J::Null)]
                 }
@@ -2206,6 +2793,12 @@ fn declared_j(layer: &str, page_in: &J, reg: &J) -> Result<J, String> {
     } else {
         (Vec::new(), Vec::new())
     };
+    let mut reads = reads;
+    for r in chosen_reads {
+        if !drawn.contains(&r) && !reads.contains(&r) {
+            reads.push(r);
+        }
+    }
     let mut data = J::Obj(vec![]);
     for (k, v) in n.g("binds").obj() {
         let x = match v {
@@ -2621,6 +3214,12 @@ pub fn declare(layer: &str, page_in: &Value) -> Result<NodeDeclared, String> {
                     n.g("labels").truthy(),
                 )
             })
+            .collect(),
+        names_if_any: out
+            .g("names_if_any")
+            .arr()
+            .iter()
+            .map(|n| (st(n.g("kind")), n.g("codes").arr().iter().map(st).collect()))
             .collect(),
         fixed: out
             .g("fixed")
@@ -3562,11 +4161,25 @@ fn parts_expand(
         subx(leaf_d.g("title"), view, &[])?,
         subx(leaf_d.g("unit"), view, &[])?,
     );
-    let fixed = vec![
-        (
+    // the head: the short name of the quantity the main holds when the declaration heads with it (measure_first) and the page
+    // input has one (the knowledge group's, name:measure_short:<main>, held to it by the flow's take_names), else the frame's
+    // heading; R1 f: a composition's picture names what it breaks down ("power generation mix"), not "composition of the whole"
+    let head = match view
+        .g("measure_short")
+        .s()
+        .filter(|m| t.g("measure_first").truthy() && !m.trim().is_empty())
+    {
+        Some(m) => (
+            format!("name:measure_short:{}", st(shape.g("main"))),
+            m.trim().to_string(),
+        ),
+        None => (
             format!("name:{}", st(t.g("fixed"))),
             frame_words(&st(t.g("frame")))?,
         ),
+    };
+    let fixed = vec![
+        head,
         (format!("name:{}", st(u.g("fixed"))), st(u.g("text"))),
     ];
     leaf.set(
@@ -3760,6 +4373,22 @@ fn as_refs(v: &J, got: &Got, order: &[String], place: &str) -> Result<J, String>
                         f.set(place, J::Str(format!("select:{sid}")));
                         return Ok((k.clone(), f));
                     }
+                    // a count_have's codes (a threshold page's M: the ranked places, those with a row) are the select whose
+                    // result they are, whole, as a filter's list is
+                    if let (true, J::Arr(codes)) =
+                        (k == "codes" && v.g("op").s() == Some("count_have"), x)
+                    {
+                        let sid = order
+                            .iter()
+                            .find(|sid| got.get(*sid).is_some_and(|r| r.arr() == codes.as_slice()))
+                            .ok_or_else(|| {
+                                format!(
+                                    "fact count_have codes: no select holds just the codes {}",
+                                    x.repr()
+                                )
+                            })?;
+                        return Ok((k.clone(), J::Str(format!("select:{sid}"))));
+                    }
                     // a position's code (the place it says the place of) is a chosen code as a filter's is
                     if let (true, Some(c)) = (
                         k == "code" && v.g("op").s() == Some("position"),
@@ -3919,30 +4548,35 @@ fn checks_of(page_in: &J, reg: &J, body: &[J], external: &[String], unit: &J) ->
 }
 
 /// The knobs a node laid out in a rows frame carries: where the frame starts across the page, after a panel the registry
-/// says stands beside it when the fill draws that panel (frames.<f>.beside: the leaves it is, its width and the gap).
+/// says stands beside it when the fill draws that panel (frames.<f>.beside: the leaves it is, its width and the gap); and,
+/// when the fill draws the leaves the registry says stand above it and not those of its `unless` (frames.<f>.above: the
+/// column page's notes at the bars, with no map beside them), the room over its first row (y0, its h).
 fn frame_knobs(layer: &str, reg: &J, fill: &J) -> Option<J> {
     let fr = reg.g("frames").g(&st(reg.g("nodes").g(layer).g("frame")));
     if fr.g("kind").s() != Some("rows") {
         return None;
     }
+    let leaves = fill.g("knobs").g("spec").g("hero").g("leaves");
+    let has = |p: &J, k: &str| p.g(k).s().is_some_and(|l| leaves.has(l));
     let beside = fr.g("beside");
-    let drawn = beside
-        .g("leaves")
-        .s()
-        .is_some_and(|l| fill.g("knobs").g("spec").g("hero").g("leaves").has(l));
-    let x0 = if drawn {
+    let x0 = if has(beside, "leaves") {
         beside.g("w").num().unwrap_or(0.0) + beside.g("gap").num().unwrap_or(0.0)
     } else {
         0.0
     };
-    Some(J::obj_of(vec![(
-        "x0",
-        if x0.fract() == 0.0 {
-            J::Int(x0 as i64)
+    let px = |v: f64| {
+        if v.fract() == 0.0 {
+            J::Int(v as i64)
         } else {
-            J::Num(x0)
-        },
-    )]))
+            J::Num(v)
+        }
+    };
+    let mut knobs = vec![("x0", px(x0))];
+    let above = fr.g("above");
+    if has(above, "leaves") && !has(above, "unless") {
+        knobs.push(("y0", px(above.g("h").num().unwrap_or(0.0))));
+    }
+    Some(J::obj_of(knobs))
 }
 
 /// The fill's rows in the order the page input holds them (R10 holds the tree's rows to it): the fill keeps each layer's
@@ -3958,6 +4592,32 @@ fn in_input_order(rows: &[J], input: &[J]) -> Vec<J> {
     let mut out = rows.to_vec();
     out.sort_by_key(at);
     out
+}
+
+/// A data code as the page tree schema takes it (Code): letters, digits and . _ @ : > - only, and not a select reference.
+fn code_ok(s: &str) -> bool {
+    !s.is_empty()
+        && !s.starts_with("select:")
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._@:>-".contains(c))
+}
+
+/// The page's tables as the tree's facts hold them: a table whose id is no data code (a law's clause, which the footer marks
+/// as a reference by its words and digits) is named by its key there, which is the table's id; the request keeps the clause.
+fn tree_tables(tables: &J) -> J {
+    J::Obj(
+        tables
+            .obj()
+            .iter()
+            .map(|(k, t)| {
+                let id = st(t.g("id"));
+                match code_ok(&id) {
+                    true => (k.clone(), t.clone()),
+                    false => (k.clone(), J::obj_of(vec![("id", J::str(k))])),
+                }
+            })
+            .collect(),
+    )
 }
 
 /// The page tree the core checks and asks the external layers over, from the page input and the finished fill.
@@ -4121,7 +4781,7 @@ pub(crate) fn tree_j(page_in: &J, fill: &J, reg: &J, external: &[String]) -> Res
             J::obj_of(
                 vec![
                     ("kind", J::str("Facts")),
-                    ("tables", spec.g("tables").clone()),
+                    ("tables", tree_tables(spec.g("tables"))),
                     ("facts", facts),
                     ("fmts", fmts),
                     (
@@ -4594,6 +5254,30 @@ mod tests {
             assert!(!crate::next_ledger::ratio_free_unit(u), "{u}");
         }
     }
+
+    /// rows_of_code's filter (in_filter): a dimension's one code, or any code of its list (one_total's filter: a whole
+    /// code, the summed parts, a lone total code); a row at another code of a filtered dimension, or with no such
+    /// dimension, is not drawn; an empty filter keeps every row.
+    #[test]
+    fn rows_of_code_reads_a_filter_s_one_code_or_any_of_its_list() {
+        let row = |siec: &str, geo: &str| {
+            J::from_value(&serde_json::json!({"dims": {"siec": siec, "geo": geo}}))
+        };
+        let f = |v: serde_json::Value| J::from_value(&v);
+        let (total, gas) = (row("TOTAL", "DE"), row("G3000", "DE"));
+        let listed = f(serde_json::json!({"siec": ["TOTAL"]}));
+        assert!(in_filter(&total, &listed));
+        assert!(!in_filter(&gas, &listed));
+        let one = f(serde_json::json!({"siec": "TOTAL", "geo": "DE"}));
+        assert!(in_filter(&total, &one));
+        assert!(!in_filter(&gas, &one));
+        let parts = f(serde_json::json!({"geo": ["DE", "FR"], "siec": ["TOTAL"]}));
+        assert!(in_filter(&row("TOTAL", "FR"), &parts));
+        assert!(!in_filter(&row("TOTAL", "IT"), &parts));
+        let other = f(serde_json::json!({"nrg_bal": ["NRGSUP"]}));
+        assert!(!in_filter(&total, &other));
+        assert!(in_filter(&gas, &f(serde_json::json!({}))));
+    }
     use std::path::{Path, PathBuf};
 
     fn fixtures() -> PathBuf {
@@ -4809,6 +5493,129 @@ mod tests {
                 key,
                 "{rule:?}: {}",
                 found.repr()
+            );
+        }
+    }
+
+    /// A change page's change in a unit that counts (the unit table's count and persons rules: passengers carried, n20 and
+    /// t3) prints as a whole number, its bars' and its notes' alike, though the data's values hold decimals; any other
+    /// unit's change keeps the decimals its rows hold (at most COLUMN_DEC), a percentage's in percentage points as before.
+    #[test]
+    fn next_tree_gen_change_prints_a_count_change_whole() {
+        let mut pi = read("q1-gen.json").g("page_in").clone();
+        let ranked: Vec<String> = pi.g("picks").g("ranked").arr().iter().map(st).collect();
+        let mut rows = Vec::new();
+        for (k, c) in ranked.iter().enumerate() {
+            for y in ["2021", "2025"] {
+                let up = 1.0e7 * (4 - k) as f64 + 0.37;
+                let v = format!("{:.2}", 1.0e8 + if y == "2025" { up } else { 0.8 });
+                rows.push(J::from_value(&serde_json::json!({"src": format!("series:sdg/{c}:{y}:OBS_VALUE"), "table": "sdg",
+                    "dims": {"freq": "A", "unit": "PC", "geo": c}, "time": y, "value": v})));
+            }
+        }
+        pi.set("rows", J::Arr(rows));
+        pi.set("recipe", J::str("change"));
+        assert!(pi.set_path(&["picks", "t0"].map(String::from), J::str("2021")));
+        assert!(pi.set_path(&["shape", "t0"].map(String::from), J::str("2021")));
+        let reg = core::load_registry(&core::bindings());
+        for (rule, short, suffix, key, dec) in [
+            (Some("count"), "数量", "", "chg", 0.0),
+            (Some("persons"), "人", "人", "chg", 0.0),
+            (Some("amount"), "美元", " 美元", "chg", 2.0),
+            (Some("pct_family"), "%", "%", "pp", 1.0),
+        ] {
+            let mut p = pi.clone();
+            p.set("short", J::str(short));
+            assert!(p.set_path(&["shape", "suffix"].map(String::from), J::str(suffix)));
+            if let Some(r) = rule {
+                assert!(p.set_path(&["shape", "rule"].map(String::from), J::str(r)));
+            }
+            for layer in ["bars", "leader_notes"] {
+                let out = declared_j(layer, &p, &reg).unwrap();
+                let f = out.g("fmts").g(key);
+                assert_eq!(
+                    f.g("dec").num(),
+                    Some(dec),
+                    "{rule:?} {layer}: {}",
+                    out.g("fmts").repr()
+                );
+            }
+        }
+    }
+
+    /// A question asking how its places fell (picks.asked_fall, the knowledge group's reading of "how much did each fall"; dev e11, rounds
+    /// 17-19) on a change page: the title leads with the largest fall whenever a fall is drawn, though the rises tie or
+    /// outnumber the falls (as without the pick, which leads with the largest rise then); with no fall drawn it leads with the
+    /// rise as before. Two data shapes: two rises and two falls, three rises and one fall.
+    #[test]
+    fn next_tree_gen_a_question_asking_the_falls_leads_with_the_largest_fall() {
+        let base = read("q1-gen.json").g("page_in").clone();
+        let codes: Vec<String> = base
+            .g("picks")
+            .g("ranked")
+            .arr()
+            .iter()
+            .take(4)
+            .map(st)
+            .collect();
+        let reg = core::load_registry(&core::bindings());
+        let d = declares(
+            &reg,
+            FINDING,
+            &J::from_value(&serde_json::json!({"recipe": "change"})),
+        )
+        .unwrap()
+        .clone();
+        for (changes, asked, want) in [
+            ([30.0, 10.0, -5.0, -40.0], false, 0),
+            ([30.0, 10.0, -5.0, -40.0], true, 3),
+            ([30.0, 20.0, 10.0, -40.0], true, 3),
+            ([30.0, 20.0, 10.0, 5.0], true, 0),
+        ] {
+            let mut rows = Vec::new();
+            for (c, ch) in codes.iter().zip(changes) {
+                for (y, v) in [("2021", 100.0), ("2025", 100.0 + ch)] {
+                    rows.push(serde_json::json!({"src": format!("series:sdg/{c}:{y}:OBS_VALUE"), "table": "sdg",
+                        "dims": {"freq": "A", "unit": "PC", "geo": c}, "time": y, "value": format!("{v:.1}")}));
+                }
+            }
+            let mut pi = base.clone();
+            pi.set("rows", J::from_value(&serde_json::json!(rows)));
+            pi.set("recipe", J::str("change"));
+            pi.set("short", J::str("数量"));
+            for (path, v) in [
+                (&["picks", "ranked"][..], serde_json::json!(codes)),
+                (
+                    &["picks", "rules"][..],
+                    serde_json::json!(["changed", "claim_marks"]),
+                ),
+                (&["picks", "t0"][..], serde_json::json!("2021")),
+                (&["shape", "t0"][..], serde_json::json!("2021")),
+            ] {
+                assert!(pi.set_path(
+                    &path.iter().map(|k| k.to_string()).collect::<Vec<_>>(),
+                    J::from_value(&v)
+                ));
+            }
+            pi.set(
+                "fill",
+                J::from_value(&serde_json::json!({"facts": ["chg", "drawn"], "named": codes})),
+            );
+            if asked {
+                assert!(pi.set_path(&["picks", "asked_fall"].map(String::from), J::Bool(true)));
+            }
+            let said = finding_declared(&d, &pi, &reg).unwrap().to_value();
+            let at = format!("{changes:?} asked_fall {asked}");
+            assert_eq!(said["subject"], codes[want].as_str(), "{at}: {said}");
+            let word = if changes[want] < 0.0 {
+                "降幅最大"
+            } else {
+                "增幅最大"
+            };
+            assert_eq!(
+                said["finding"]["headline"]["title"],
+                format!("{{name.{}}}{word}", codes[want]),
+                "{at}"
             );
         }
     }
@@ -5211,15 +6018,22 @@ mod tests {
                 .filter(|l| leaf_stops(l, &page_in, &fill, &reg).is_none())
                 .cloned()
                 .collect();
-            // the column recipe has had no map since v5 item 2 (11-13): the circles the prototype asked on its pages are not asked
-            let mapless = st(c.g("recipe")) == "column";
-            let want: Vec<String> = c
+            // the column recipe has had no map since v5 item 2 (11-13), the change recipe none since 11-22: the circles the
+            // prototype asked on their pages are not asked
+            let mapless = matches!(st(c.g("recipe")).as_str(), "column" | "change");
+            let mut want: Vec<String> = c
                 .g("asked")
                 .arr()
                 .iter()
                 .map(st)
                 .filter(|l| !(mapless && l == "bubbles"))
                 .collect();
+            // 11-22: the change recipe has no map, so its bars keep no stop of the map's (one_ext, view_ext) and are asked on
+            // the map's two stops as change_bars' and the column page's are (P8, P9: the column cases ask the bars); the leaf
+            // still stops at its panel there, before the bars are drawn
+            if st(c.g("recipe")) == "change" && matches!(st(c.g("id")).as_str(), "P8" | "P9") {
+                want = vec!["bars".to_string()];
+            }
             if asked != want {
                 off.push(format!(
                     "{} {}: asked {asked:?}, the prototype {want:?}",
@@ -5228,13 +6042,11 @@ mod tests {
                 ));
             }
         }
-        // P6 and B2 take one entry out of the ledger, which the flow prints from the facts it declares (unreachable, design
-        // 11.2): the generator sees the declared family, so it asks; the leaf still stops on the missing entry as before, at
-        // its panel (P6) or in the circles' input half, which runs before their placed geometry is read (B2)
-        let ledger_only = [
-            "P6 change: asked [\"bubbles\", \"bars\"], the prototype []",
-            "B2 change: asked [\"bubbles\", \"bars\"], the prototype [\"bars\"]",
-        ];
+        // P6 takes one entry out of the ledger, which the flow prints from the facts it declares (unreachable, design 11.2):
+        // the generator sees the declared family, so it asks; the leaf still stops on the missing entry as before, at its
+        // panel. (B2's stop stood in the circles' input half; the change page draws no circles since 11-22, so its bars are
+        // asked as the prototype asked them.)
+        let ledger_only = ["P6 change: asked [\"bars\"], the prototype []"];
         assert_eq!(off, ledger_only, "{off:#?}");
         // a panel stop: draw asks nothing, not even the ground, and leaves each layer to its leaf rule
         let p3 = fx
@@ -5600,7 +6412,8 @@ mod tests {
             .filter(|(_, n)| n.g("geometry").s() == Some("leaf"))
             .map(|(k, _)| k.as_str())
             .collect();
-        // the line leaf (a series over time, the trend declaration) places its own lines, ticks and end labels too
+        // the line leaf (a series over time, the trend declaration) places its own lines, ticks and end labels too, and the
+        // total_columns leaf its columns from zero (each column's cells read by run.py's shell, the printed text a ledger entry)
         assert_eq!(
             leaf,
             [
@@ -5613,6 +6426,7 @@ mod tests {
                 "sankey",
                 "line",
                 "rank_lines",
+                "total_columns",
                 "waterfall",
                 "stacked100"
             ]
@@ -5742,7 +6556,7 @@ mod tests {
                 let plain = said(true, last, unit, false);
                 assert_eq!(plain["subject"], "KHM", "{recipe} {last} {unit}");
                 assert_eq!(
-                    plain["finding"]["headline"]["title"], "{name.KHM}最低",
+                    plain["finding"]["headline"]["title"], "{name.KHM}垫底，为{lo}",
                     "{recipe} {last} {unit}"
                 );
             }
@@ -5825,6 +6639,179 @@ mod tests {
         }
     }
 
+    /// A question asking for the first or the last n (picks.asked_first_n or asked_last_n, set by the flow only when it cuts
+    /// the page to those n): the column and ranked bars rank the whole set (ranked_all) and draw its first or last n (the
+    /// core's top_n), and the finding says the end the question asks for against its neighbour inside the n (the second,
+    /// or the one before last), never against the other end of a ranking it no longer draws. Two data shapes: a World Bank
+    /// count over iso3 countries, a Eurostat percentage over geo.
+    #[test]
+    fn next_tree_gen_a_question_naming_the_second_place_says_the_gap_to_it() {
+        // a question that compares its end with the second place (picks.asked_second, asked_second_low) on a page the
+        // program did not cut: every place drawn, the dek says the end against its neighbour (90 - 70, 30 - 10), never
+        // against the other end, in the words the first-n page says it with
+        let (reg, _) = core::registry_in_force();
+        for recipe in ["column", "ranked_bars"] {
+            let d = declares(
+                &reg,
+                FINDING,
+                &J::from_value(&serde_json::json!({"recipe": recipe})),
+            )
+            .unwrap()
+            .clone();
+            let codes = ["USA", "DEU", "FRA", "ITA", "CAN"];
+            let vals = ["90", "70", "50", "30", "10"];
+            let row = |p: &str, v: &str| serde_json::json!({"src": format!("series:t/{p}:2024:OBS_VALUE"), "table": "t", "dims": {"country": p}, "time": "2024", "value": v});
+            let rows: Vec<serde_json::Value> =
+                codes.iter().zip(vals).map(|(c, v)| row(c, v)).collect();
+            let mut sorted = codes.to_vec();
+            sorted.sort();
+            let pi = |key: &str| {
+                let mut v = serde_json::json!({"recipe": recipe,
+                    "shape": {"main": "t", "place": "country", "year": "2024", "unit": "PC", "fmt": "pc", "countries": sorted},
+                    "picks": {"rules": ["ranked"], "ranked": codes, "marks": [], "t0": "", "t1": ""},
+                    "rows": rows, "short": "%",
+                    "fill": {"facts": ["drawn", "hi", "lo", "gap", "times"], "fmts": {"pc": {"dec": 0}}, "named": sorted}});
+                if !key.is_empty() {
+                    v["picks"][key] = serde_json::json!(true);
+                }
+                J::from_value(&v)
+            };
+            let at = recipe;
+            let top = finding_declared(&d, &pi("asked_second"), &reg)
+                .unwrap()
+                .to_value();
+            assert_eq!(top["subject"], "USA", "{at}");
+            assert_eq!(
+                top["finding"]["dek"],
+                "{lead1.t}，{name.USA}最高，为{lead1}，比第二位的{name.DEU}高{next_gap}",
+                "{at}"
+            );
+            let low = finding_declared(&d, &pi("asked_second_low"), &reg)
+                .unwrap()
+                .to_value();
+            assert_eq!(low["subject"], "CAN", "{at}");
+            assert_eq!(
+                low["finding"]["dek"],
+                "{lead1.t}，{name.CAN}最低，为{lead1}，比倒数第二的{name.ITA}低{next_gap}",
+                "{at}"
+            );
+            let r: Vec<J> = rows.iter().map(J::from_value).collect();
+            for said in [&top, &low] {
+                assert!(
+                    said["facts"].get("pool").is_none(),
+                    "{at}: an uncut page reads no pool"
+                );
+                let facts = J::from_value(&said["facts"]);
+                assert_eq!(
+                    core::fact_value(&facts, &r, "next_gap").unwrap(),
+                    20.0,
+                    "{at}"
+                );
+            }
+            // with neither pick the page says its top against its bottom, as before
+            let plain = finding_declared(&d, &pi(""), &reg).unwrap().to_value();
+            assert!(
+                plain["finding"]["dek"]
+                    .as_str()
+                    .is_some_and(|t| t.contains("比最低的{name.CAN}")),
+                "{at}: {}",
+                plain["finding"]["dek"]
+            );
+        }
+    }
+
+    #[test]
+    fn next_tree_gen_a_question_asking_the_first_n_says_its_end_against_its_neighbour() {
+        let (reg, _) = core::registry_in_force();
+        for recipe in ["column", "ranked_bars"] {
+            let d = declares(
+                &reg,
+                FINDING,
+                &J::from_value(&serde_json::json!({"recipe": recipe})),
+            )
+            .unwrap()
+            .clone();
+            for (unit, fmt, place, codes) in [
+                ("NR", "nr", "country", ["USA", "DEU", "FRA", "ITA", "CAN"]),
+                ("PC", "pc", "geo", ["ES", "GR", "IT", "FR", "DE"]),
+            ] {
+                let vals = ["90", "70", "50", "30", "10"];
+                let row = |p: &str, v: &str| serde_json::json!({"src": format!("series:t/{p}:2024:OBS_VALUE"), "table": "t", "dims": {place: p}, "time": "2024", "value": v});
+                let rows: Vec<serde_json::Value> =
+                    codes.iter().zip(vals).map(|(c, v)| row(c, v)).collect();
+                let mut sorted = codes.to_vec();
+                sorted.sort();
+                let pi = |low: bool| {
+                    let (rule, key, kept) = if low {
+                        ("ranked_bottom", "asked_last_n", &codes[2..])
+                    } else {
+                        ("ranked_top", "asked_first_n", &codes[..3])
+                    };
+                    let mut v = serde_json::json!({"recipe": recipe,
+                        "shape": {"main": "t", "place": place, "year": "2024", "unit": unit, "fmt": fmt, "countries": sorted},
+                        "picks": {"rules": ["ranked_all", rule], "ranked": kept, "marks": [], "t0": "", "t1": ""},
+                        "rows": rows, "short": "数量",
+                        "fill": {"facts": ["drawn", "hi", "lo", "gap", "times"], "fmts": {fmt: {"dec": 0}}, "named": sorted}});
+                    v["picks"][key] = serde_json::json!(3);
+                    J::from_value(&v)
+                };
+                let top = finding_declared(&d, &pi(false), &reg).unwrap().to_value();
+                let at = format!("{recipe} {unit}");
+                assert_eq!(top["subject"], codes[0], "{at}");
+                assert_eq!(
+                    top["finding"]["dek"],
+                    format!("{{lead1.t}}，{{name.{}}}最高，为{{lead1}}，比第二位的{{name.{}}}高{{next_gap}}", codes[0], codes[1]),
+                    "{at}"
+                );
+                assert_eq!(
+                    top["finding"]["headline"]["title"],
+                    format!(
+                        "{{name.{}}}居首，是第二位{{name.{}}}的{{next_times}}",
+                        codes[0], codes[1]
+                    ),
+                    "{at}"
+                );
+                let low = finding_declared(&d, &pi(true), &reg).unwrap().to_value();
+                assert_eq!(low["subject"], codes[4], "{at}");
+                assert_eq!(
+                    low["finding"]["dek"],
+                    format!("{{lead1.t}}，{{name.{}}}最低，为{{lead1}}，比倒数第二的{{name.{}}}低{{next_gap}}", codes[4], codes[3]),
+                    "{at}"
+                );
+                assert_eq!(
+                    low["finding"]["headline"]["title"],
+                    format!(
+                        "{{name.{}}}垫底，倒数第二的{{name.{}}}是它的{{next_times}}",
+                        codes[4], codes[3]
+                    ),
+                    "{at}"
+                );
+                // the finding reads every ranked place's row at the year (pool, over ranked_all), so the request keeps the
+                // rows of the places the page leaves out, which the whole-page check holds the cut against (cut_said)
+                for said in [&top, &low] {
+                    let mut pooled: Vec<String> = said["facts"]["pool"]["filter"][place]
+                        .as_array()
+                        .unwrap_or_else(|| panic!("{at}: no pool filter in {}", said["facts"]))
+                        .iter()
+                        .map(|c| c.as_str().unwrap().to_string())
+                        .collect();
+                    pooled.sort();
+                    assert_eq!(pooled, sorted, "{at}");
+                }
+                // the neighbour's gap is recomputed from the rows: 90 - 70 at the top, 30 - 10 at the bottom
+                let r: Vec<J> = rows.iter().map(J::from_value).collect();
+                for (said, want) in [(&top, 20.0), (&low, 20.0)] {
+                    let facts = J::from_value(&said["facts"]);
+                    assert_eq!(
+                        core::fact_value(&facts, &r, "next_gap").unwrap(),
+                        want,
+                        "{at}"
+                    );
+                }
+            }
+        }
+    }
+
     /// A level headline whose times print as 1.0 (e8, n45: "1.0 times the lowest, South Korea") says the finding without them, from the
     /// highest and from the lowest, in two data shapes (dollars, percentages), plain and narrowed; times that print above
     /// 1.0 stay. The decimals are the registry's (formats.times.dec).
@@ -5896,12 +6883,12 @@ mod tests {
             // 90 over 88 prints 1.0: the plain headline, from the highest and from the lowest
             assert_eq!(
                 title(&said(false, vals[2], false)),
-                "{name.SGP}最高",
+                "{name.SGP}居首，为{hi}",
                 "{unit}"
             );
             assert_eq!(
                 title(&said(true, vals[2], false)),
-                "{name.KHM}最低",
+                "{name.KHM}垫底，为{lo}",
                 "{unit}"
             );
             // 90 over 85 prints 1.1: the times stay
@@ -6137,5 +7124,504 @@ mod tests {
             runs_of("5岁以下儿童").arr()[0].dump(),
             J::obj_of(vec![("term", J::str("5岁以下"))]).dump()
         );
+    }
+
+    /// A select with a when_held path is made only when the page input holds that path and it is not empty; a page without it
+    /// never reads the path (the whole's select on a page with no whole).
+    #[test]
+    fn a_path_is_held_only_when_the_page_input_has_it_and_it_is_not_empty() {
+        let p = |t: &str| core::parse(t).unwrap();
+        let page = p(r#"{"shape": {"place": "geo", "whole": "EU27_2020", "prev": ""}}"#);
+        assert!(path_held(&J::str("$shape.whole"), &page));
+        assert!(
+            !path_held(&J::str("$shape.prev"), &page),
+            "an empty value is not held"
+        );
+        assert!(
+            !path_held(&J::str("$shape.target.place"), &page),
+            "an absent path is not held"
+        );
+        assert!(
+            !path_held(&J::str("shape.whole"), &page),
+            "a text that is no $path is not held"
+        );
+    }
+
+    /// A first_holding candidate that reads an optional coordinate the page input lacks (shape.whole, a key or a value) is
+    /// left out of its list, by key or alone; one whose coordinate is there stays, and an absent path that is not optional
+    /// still refuses the template.
+    #[test]
+    fn a_candidate_reading_an_absent_coordinate_is_left_out_and_any_other_absent_path_refuses() {
+        let p = |t: &str| core::parse(t).unwrap();
+        let cands = p(
+            r#"{"hi": [{"text": [{"name": "$shape.whole"}]}, {"facts": {"x": {"filter": {"$shape.place": "{code}"}, "time": "$shape.prev"}}}, {"text": []}],
+            "lo": [{"when": [{"table": "$shape.target.table"}]}, {"text": []}]}"#,
+        );
+        let bare = p(r#"{"shape": {"place": "geo"}}"#);
+        let kept = present_candidates(&cands, &bare);
+        assert_eq!(kept.g("hi").arr().len(), 1);
+        assert_eq!(kept.g("lo").arr().len(), 1);
+        let full = p(
+            r#"{"shape": {"place": "geo", "whole": "EU27_2020", "prev": "2023", "target": {"table": "t", "time": "2030", "place": "EU27_2020"}}}"#,
+        );
+        assert_eq!(present_candidates(&cands, &full), cands);
+        assert!(sub(&p(r#"{"a": "$shape.whole"}"#), &full).is_ok());
+        let e = sub(&p(r#"{"a": "$shape.hub"}"#), &bare).unwrap_err();
+        assert!(e.contains("the page input has no hub"), "{e}");
+        assert!(
+            present_candidates(&p(r#"[{"a": "$shape.hub"}]"#), &bare)
+                .arr()
+                .len()
+                == 1
+        );
+    }
+
+    /// 12-03: a concentration fact's top n is a literal code set, which the page tree holds only as a select whose result is
+    /// just those codes (as_refs). The q6 shape (ten citizenships, a total row, the top five hold a third): a page whose
+    /// selects hold no such set has no concentration at all (no fact, so no section), one that holds it (ranked the top
+    /// five, the total row's code held alone) gets the facts and the page tree holds conc_top to that select and the whole
+    /// to the total's; a set held only by a select the page tree does not carry is none, as is a page with no select of
+    /// just the total's code; and the recheck still refuses a conc_top whose codes no select holds.
+    #[test]
+    fn concentration_only_over_a_top_n_a_select_of_the_page_holds() {
+        let codes = ["AF", "VE", "SY", "BD", "TR", "CO", "PK", "GN", "ML", "SO"];
+        let vals = [
+            "112310", "90950", "43290", "37350", "31010", "30000", "25000", "20000", "15000",
+            "14000",
+        ];
+        let mut rows: Vec<Value> = codes
+            .iter()
+            .zip(vals)
+            .map(|(c, v)| serde_json::json!({"src": format!("t:{c}"), "table": "t", "dims": {"unit": "PER", "citizen": c}, "time": "2025", "value": v}))
+            .collect();
+        rows.push(serde_json::json!({"src": "t:TOTAL", "table": "t", "dims": {"unit": "PER", "citizen": crate::next_facts::TOTAL_CODE}, "time": "2025", "value": "802910"}));
+        let page_in = J::from_value(&serde_json::json!({"rows": rows}));
+        let cq = J::from_value(
+            &serde_json::json!({"pool": ["ranked_all", "ranked"], "table": "t", "by": "citizen",
+            "time": "2025", "fmt": "m", "ladder": [2, 3, 5, 10], "at_least": 0.3333}),
+        );
+        let set = |c: &[&str]| J::Arr(c.iter().map(|x| J::str(x)).collect());
+        // the total row's code held alone by a select the page tree carries (whole), as the whole's filter must be
+        let picks: Vec<String> = ["countries", "ranked_all", "ranked", "whole"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let got_of = |ranked: &[&str], own: Option<&[&str]>| {
+            let mut g = Got::new();
+            g.insert("countries".into(), set(&codes));
+            g.insert("ranked_all".into(), set(&codes));
+            g.insert("ranked".into(), set(ranked));
+            g.insert("whole".into(), set(&[crate::next_facts::TOTAL_CODE]));
+            if let Some(o) = own {
+                g.insert("own".into(), set(o));
+            }
+            g
+        };
+        // no select holds the top five: no fact, so the column leaf words no section
+        let whole = got_of(&codes, None);
+        assert_eq!(concentration_of(&cq, &page_in, &whole, &picks), Ok(vec![]));
+        // held only by a select the page tree does not carry: none either
+        let own = got_of(&codes, Some(&codes[..5]));
+        assert_eq!(concentration_of(&cq, &page_in, &own, &picks), Ok(vec![]));
+        // ranked is the top five: the facts, and the page tree holds conc_top and conc_n to the select ranked
+        let top = got_of(&codes[..5], None);
+        let facts = concentration_of(&cq, &page_in, &top, &picks).unwrap();
+        let keys: Vec<&str> = facts.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "conc_top",
+                "conc_n",
+                "conc_whole",
+                "conc_share",
+                "conc_rest"
+            ]
+        );
+        let conc_top = &facts[0].1;
+        assert_eq!(conc_top.g("filter").g("citizen"), &set(&codes[..5]));
+        for (k, q) in &facts[..2] {
+            let held = as_refs(q, &top, &picks, "citizen").unwrap();
+            assert_eq!(
+                held.g("filter").g("citizen").s(),
+                Some("select:ranked"),
+                "{k}"
+            );
+        }
+        // the whole is the total row, held to the select whole
+        let held = as_refs(&facts[2].1, &top, &picks, "citizen").unwrap();
+        assert_eq!(held.g("filter").g("citizen").s(), Some("select:whole[0]"));
+        // the page tree does not carry the select whole: the total's code no select holds, so no fact at all
+        let no_whole: Vec<String> = picks[..3].to_vec();
+        assert_eq!(concentration_of(&cq, &page_in, &top, &no_whole), Ok(vec![]));
+        // the recheck is not loosened: the same conc_top on a page whose selects do not hold the five refuses
+        let refused = as_refs(conc_top, &whole, &picks, "citizen").unwrap_err();
+        assert!(
+            refused.contains("no select holds just the codes"),
+            "{refused}"
+        );
+        // a pool no pick holds: refused as the declaration's own words say
+        let none: Vec<String> = vec!["countries".into()];
+        assert_eq!(
+            concentration_of(&cq, &page_in, &top, &none),
+            Err("concentration: the page holds none of its pool selects".to_string())
+        );
+    }
+
+    /// 12-03 (review): the q6 shape end to end through tree_j, the page tree the column page draws by. Ten citizenships in
+    /// persons (a unit that adds up), the registered total row, the page ranking the top five (ranked_top over ranked_all):
+    /// the leader notes' declaration with the bars' is the fill, and tree_j holds every fact filter to a select of the page.
+    /// With no select of just the total's code (no column page's picks carry one today) the page has no concentration and
+    /// still builds; with one (the given pick change_focus holding just the total's code) every conc_* fact is held, the
+    /// whole to that select. The fill's old conc_whole over
+    /// the total's literal code, on a page with no such select, is still refused (as_refs is not loosened).
+    #[test]
+    fn q6_shape_concentration_through_tree_j_holds_every_filter_or_has_none() {
+        let codes = ["AF", "VE", "SY", "BD", "TR", "CO", "PK", "GN", "ML", "SO"];
+        let vals = [
+            "112310", "90950", "43290", "37350", "31010", "30000", "25000", "20000", "15000",
+            "14000",
+        ];
+        let total = crate::next_facts::TOTAL_CODE;
+        let row = |c: &str, v: &str| serde_json::json!({"src": format!("series:asy/{c}:2025:OBS_VALUE"), "table": "asy", "dims": {"unit": "PER", "citizen": c}, "time": "2025", "value": v});
+        let mut rows: Vec<serde_json::Value> =
+            codes.iter().zip(vals).map(|(c, v)| row(c, v)).collect();
+        rows.push(row(total, "802910"));
+        let names: serde_json::Map<String, serde_json::Value> = codes
+            .iter()
+            .map(|c| (c.to_string(), serde_json::json!(format!("n{c}"))))
+            .collect();
+        let reg = core::load_registry(&core::bindings());
+        let pi = |with_whole: bool| {
+            let mut rules = vec!["ranked_all", "ranked_top", "claim_marks"];
+            // a registry pick rule whose given result is the total's code alone (change_focus: the select top)
+            if with_whole {
+                rules.push("change_focus");
+            }
+            J::from_value(&serde_json::json!({"recipe": "column",
+                "shape": {"main": "asy", "place": "citizen", "year": "2025", "unit": "PER", "fmt": "per", "suffix": "人", "countries": codes},
+                "picks": {"rules": rules, "ranked_all": codes, "ranked": &codes[..5], "asked_first_n": 5, "top": [total], "marks": [], "t0": "", "t1": ""},
+                "rows": rows, "names": names, "named": {}, "short": "人", "name_kind": "iso2"}))
+        };
+        // the fill as the leaves hand it back: the bars' and the leader notes' declared facts and formats, every row held
+        let fill_of = |p: &J| {
+            let (mut facts, mut fmts) = (J::Obj(vec![]), J::Obj(vec![]));
+            for layer in ["bars", "leader_notes"] {
+                let d = declared_j(layer, p, &reg).unwrap_or_else(|e| panic!("{layer}: {e}"));
+                for (k, q) in d.g("facts").obj() {
+                    facts.set(k, q.clone());
+                }
+                for (k, f) in d.g("fmts").obj() {
+                    fmts.set(k, f.clone());
+                }
+            }
+            J::from_value(
+                &serde_json::json!({"recipe": "column", "order": ["bars", "leader_notes"],
+                "rows": rows, "drawn": [],
+                "knobs": {"spec": {"title": "", "dek": "", "kicker": "", "tables": {"asy": {"id": "asy"}},
+                    "facts": facts.to_value(), "fmts": fmts.to_value(), "hero": {}}}}),
+            )
+        };
+        let ext = ["bars".to_string()];
+        let conc = |facts: &J| -> Vec<String> {
+            facts
+                .obj()
+                .iter()
+                .map(|(k, _)| k.clone())
+                .filter(|k| k.starts_with("conc_"))
+                .collect()
+        };
+        // no select of just the total's code: no conc fact, and the page still builds
+        let bare = pi(false);
+        let fill = fill_of(&bare);
+        assert_eq!(
+            conc(fill.g("knobs").g("spec").g("facts")),
+            Vec::<String>::new()
+        );
+        let tree = tree_j(&bare, &fill, &reg, &ext).unwrap();
+        let tree_facts = tree.g("page_spec").g("facts").g("facts");
+        assert!(tree_facts.has("hi"), "{}", tree_facts.repr());
+        assert_eq!(conc(tree_facts), Vec::<String>::new());
+        // the total's code held alone: every conc fact passes tree_j, each code filter a select reference
+        let held = pi(true);
+        let fill = fill_of(&held);
+        assert_eq!(
+            conc(fill.g("knobs").g("spec").g("facts")),
+            [
+                "conc_n",
+                "conc_rest",
+                "conc_share",
+                "conc_top",
+                "conc_whole"
+            ]
+        );
+        let tree = tree_j(&held, &fill, &reg, &ext).unwrap();
+        let tree_facts = tree.g("page_spec").g("facts").g("facts");
+        let by = |k: &str| {
+            tree_facts
+                .g(k)
+                .g("filter")
+                .g("citizen")
+                .s()
+                .map(str::to_string)
+        };
+        assert_eq!(by("conc_top").as_deref(), Some("select:ranked"));
+        assert_eq!(by("conc_n").as_deref(), Some("select:ranked"));
+        assert_eq!(by("conc_whole").as_deref(), Some("select:top[0]"));
+        for k in conc(tree_facts) {
+            let f = tree_facts.g(&k).g("filter").g("citizen");
+            assert!(
+                f.is_null() || f.s().is_some_and(|s| s.starts_with("select:")),
+                "{k}: {}",
+                f.repr()
+            );
+        }
+        // the old shape (the whole over the total's literal code) on a page with no such select is still refused
+        let mut stale = fill_of(&bare);
+        let mut facts = stale.g("knobs").g("spec").g("facts").clone();
+        for (k, q) in fill.g("knobs").g("spec").g("facts").obj() {
+            let mut q = q.clone();
+            if k == "conc_whole" {
+                q.set(
+                    "filter",
+                    J::from_value(&serde_json::json!({"citizen": total})),
+                );
+            }
+            facts.set(k, q);
+        }
+        assert!(stale.set_path(&["knobs", "spec", "facts"].map(String::from), facts));
+        let refused = tree_j(&bare, &stale, &reg, &ext).unwrap_err();
+        assert!(
+            refused.contains(&format!(
+                "fact filter citizen={total}: no select holds the code"
+            )),
+            "{refused}"
+        );
+    }
+
+    /// A total block's page (recipe total_columns, one value fact per period over the total's filter) has a finding
+    /// declaration, so the page step no longer stops at "the registry declares nothing for it": the recipe declares no
+    /// finding (rule none, as flow and block_ranks), since a rank select orders the codes of one dimension at one time
+    /// and none orders a total's periods, so no case can name its highest period or the direction it moved; a one-period
+    /// total has nothing to compare at all. The page has no finding, declares no fact of its own, and says why (its title
+    /// falls back to the text step's label); the same holds for one period and for several. Every recipe the registry
+    /// binds has a finding declaration. Must fail: with the entry taken out, the declaration stops as before.
+    #[test]
+    fn next_tree_gen_a_total_page_declares_no_finding_and_says_why() {
+        let (reg, _) = core::registry_in_force();
+        for recipe in reg.g("recipes").obj().iter().map(|(k, _)| k.clone()) {
+            let pi = J::from_value(&serde_json::json!({"recipe": recipe}));
+            let d = declares(&reg, FINDING, &pi).unwrap_or_else(|e| panic!("{recipe}: {e}"));
+            assert_eq!(d.g("shape").s(), Some(FINDING), "{recipe}");
+        }
+        for periods in [vec!["2023"], vec!["2019", "2023"]] {
+            let facts: Vec<String> = periods.iter().map(|p| format!("tot_{p}")).collect();
+            let page_in = serde_json::json!({"recipe": "total_columns",
+                "total": {"filter": {"geo": ["DE"], "siec": ["TOTAL"]}, "periods": periods},
+                "fill": {"facts": facts, "fmts": {}, "named": ["DE"]}});
+            let out = declare(FINDING, &page_in).unwrap();
+            assert!(out.finding.is_none(), "{periods:?}");
+            assert!(out.facts.is_empty() && out.reads.is_empty(), "{periods:?}");
+            assert_eq!(
+                out.fell_back.as_deref(),
+                Some("the recipe declares no finding")
+            );
+        }
+        // must fail: the registry without the total_columns entry declares nothing for the page
+        let mut bare = reg.clone();
+        let mut by = bare.g("nodes").g(FINDING).g("declares_by_recipe").clone();
+        by.remove("total_columns");
+        assert!(bare.set_path(
+            &["nodes", FINDING, "declares_by_recipe"].map(String::from),
+            by
+        ));
+        let pi = J::from_value(&serde_json::json!({"recipe": "total_columns"}));
+        assert_eq!(
+            declares(&bare, FINDING, &pi).unwrap_err(),
+            "node finding: the registry declares nothing for it"
+        );
+    }
+
+    /// A level threshold question's page (threshold_declared, the finding node's declaration over the page input): the
+    /// request constant read from the question, N past it over the ranked places and M the asked members with data (the
+    /// ranked places, never the group's members with no data), the picture's threshold naming them with the missing member, no subject (so
+    /// no accent), and the headline and dek the registry's threshold words over the places past the line (a value on the
+    /// line is past it only for ge; nobody past it says so); a page input with no threshold, or a change page, declares none;
+    /// the page is held to the declaration (threshold_recheck): another dek, an accent, a fact or a picture's threshold
+    /// other than declared refuses.
+    #[test]
+    fn a_threshold_page_says_who_is_past_the_line() {
+        let q = "2024 年东盟哪些国家的人均 GDP 超过 10,000 美元？";
+        let at = q.chars().position(|c| c == '1').unwrap();
+        let page = |op: &str, span: &str, value: &str, missing: &[&str]| {
+            J::from_value(&serde_json::json!({
+                "order": ["bars", "leader_notes"],
+                "shape": {"main": "t", "year": "2024", "place": "geo", "fmt": "usd"},
+                "picks": {"ranked": ["SG", "MY", "TH"]},
+                "no_data": missing,
+                "level_line": {"op": op, "at": at, "span": span, "value": value, "question": q},
+                "rows": [
+                    {"src": "a", "table": "t", "dims": {"geo": "SG"}, "time": "2024", "value": "90000"},
+                    {"src": "b", "table": "t", "dims": {"geo": "MY"}, "time": "2024", "value": "10000"},
+                    {"src": "c", "table": "t", "dims": {"geo": "TH"}, "time": "2024", "value": "7000"}]
+            }))
+        };
+        let t = threshold_declared(&page("gt", "10,000", "10000", &["MM"]))
+            .unwrap()
+            .unwrap();
+        let v = t.to_value();
+        assert_eq!(
+            v["facts"]["thr"],
+            serde_json::json!({"op": "request_const", "question": q, "at": at, "span": "10,000", "value": "10000", "fmt": "usd"})
+        );
+        assert_eq!(v["facts"]["thr_n"]["cmp"], "gt");
+        assert_eq!(
+            v["facts"]["thr_n"]["filter"],
+            serde_json::json!({"geo": ["SG", "MY", "TH"]})
+        );
+        // M: the asked members with data, the ranked places; MM (no data) is the picture's missing, never in M
+        assert_eq!(
+            v["facts"]["thr_m"]["codes"],
+            serde_json::json!(["SG", "MY", "TH"])
+        );
+        assert_eq!(
+            v["data"]["threshold"],
+            serde_json::json!({"thr": "thr", "op": "gt", "n": "thr_n", "m": "thr_m", "missing": ["MM"]})
+        );
+        assert!(v["subject"].is_null());
+        assert_eq!(v["finding"]["dek"], "{name.SG}超过{thr}");
+        assert_eq!(
+            v["finding"]["headline"]["title"],
+            "{thr_m.n}个中{thr_n.n}个超过{thr}"
+        );
+        // ties on the line: MY holds 10,000 exactly, past it for ge only; nobody past 200,000; no member with no data, no m
+        let ge = threshold_declared(&page("ge", "10,000", "10000", &[]))
+            .unwrap()
+            .unwrap()
+            .to_value();
+        assert_eq!(ge["finding"]["dek"], "{name.SG}、{name.MY}不低于{thr}");
+        assert_eq!(
+            ge["data"]["threshold"],
+            serde_json::json!({"thr": "thr", "op": "ge", "n": "thr_n"})
+        );
+        let none = threshold_declared(&page("gt", "200,000", "200000", &[]))
+            .unwrap()
+            .unwrap()
+            .to_value();
+        assert_eq!(none["finding"]["dek"], "没有一个超过{thr}");
+        // no threshold asked, or a change page (two ends): none declared
+        let mut plain = page("gt", "10,000", "10000", &[]);
+        plain.remove("level_line");
+        assert_eq!(threshold_declared(&plain), Ok(None));
+        let mut change = page("gt", "10,000", "10000", &[]);
+        change.set_path(&["shape", "t0"].map(String::from), J::str("2015"));
+        assert_eq!(threshold_declared(&change), Ok(None));
+        // the page held to its declaration, as fill_of writes it: the facts, the picture's threshold, the finding
+        // without its headline, the headline beside it
+        let fill = |t: &J| {
+            let v = t.to_value();
+            let mut finding = v["finding"].clone();
+            let headline = finding.as_object_mut().unwrap().remove("headline").unwrap();
+            J::from_value(&serde_json::json!({
+                "knobs": {"spec": {"facts": v["facts"], "hero": {"data": {"chart": "bars", "threshold": v["data"]["threshold"]}}}},
+                "finding": finding,
+                "headline": headline
+            }))
+        };
+        assert_eq!(threshold_recheck(&t, &fill(&t)), Ok(()));
+        let mut bent = fill(&t);
+        bent.set_path(
+            &["finding", "dek"].map(String::from),
+            J::str("{name.SG}、{name.MY}超过{thr}"),
+        );
+        assert!(threshold_recheck(&t, &bent)
+            .unwrap_err()
+            .contains("the dek's finding"));
+        let mut accented = fill(&t);
+        accented.set_path(
+            &["knobs", "spec", "hero", "data", "accent"].map(String::from),
+            J::str("SG"),
+        );
+        assert!(threshold_recheck(&t, &accented)
+            .unwrap_err()
+            .contains("an accent"));
+        let mut counted = fill(&t);
+        counted.set_path(
+            &["knobs", "spec", "facts", "thr_n", "cmp"].map(String::from),
+            J::str("ge"),
+        );
+        assert!(threshold_recheck(&t, &counted)
+            .unwrap_err()
+            .contains("fact thr_n"));
+        let mut redrawn = fill(&t);
+        redrawn.set_path(
+            &["knobs", "spec", "hero", "data", "threshold", "op"].map(String::from),
+            J::str("ge"),
+        );
+        assert!(threshold_recheck(&t, &redrawn)
+            .unwrap_err()
+            .contains("the picture's threshold"));
+    }
+
+    /// The q1 column page (scripts/fixtures/p4a/q1-gen.json, bars and leader notes) asked as a level threshold: which
+    /// members' share is more than 30 (a level_line the finding node answers, threshold_declared).
+    fn threshold_column_page_in() -> J {
+        let mut pi = read("q1-gen.json").g("page_in").clone();
+        pi.set("recipe", J::str("column"));
+        pi.set(
+            "order",
+            J::strs(&["bars".to_string(), "leader_notes".to_string()]),
+        );
+        let q = "2025 年欧盟哪些国家的可再生能源占比超过 30%？";
+        let at = q
+            .char_indices()
+            .position(|(i, _)| q[i..].starts_with("30%"))
+            .unwrap();
+        pi.set(
+            "level_line",
+            J::from_value(
+                &serde_json::json!({"op": "gt", "at": at, "span": "30", "value": "30", "question": q}),
+            ),
+        );
+        pi
+    }
+
+    /// The leader notes' items a column page input declares (declared_j over the production registry): each item's code.
+    fn leader_note_codes(pi: &J) -> Vec<String> {
+        let reg = core::load_registry(&core::bindings());
+        let out = declared_j("leader_notes", pi, &reg).unwrap_or_else(|e| panic!("{e}"));
+        out.g("leaves")
+            .g("leader_notes")
+            .g("notes")
+            .arr()
+            .iter()
+            .map(|n| st(n.g("name")))
+            .collect()
+    }
+
+    /// Open point 1 of the threshold answer (75b3c29e, thr-interface-1206: a threshold page should carry no hi/lo extremes
+    /// leader notes), the current behaviour: the registry declares the column page's leader notes (the first and the last
+    /// ranked, ends hi and lo) whatever the page input asks, so a threshold column page still carries both extremes' notes
+    /// beside its threshold finding, as a page with no threshold does.
+    #[test]
+    fn a_threshold_column_page_still_declares_the_extremes_leader_notes() {
+        let pi = threshold_column_page_in();
+        assert!(threshold_declared(&pi).unwrap().is_some());
+        let ranked: Vec<String> = pi.g("picks").g("ranked").arr().iter().map(st).collect();
+        let ends = vec![ranked[0].clone(), ranked[ranked.len() - 1].clone()];
+        assert_eq!(leader_note_codes(&pi), ends);
+        let mut plain = pi.clone();
+        plain.remove("level_line");
+        assert_eq!(threshold_declared(&plain), Ok(None));
+        assert_eq!(leader_note_codes(&plain), ends);
+    }
+
+    /// The desired behaviour for open point 1: a column page answering a level threshold declares no extremes' leader
+    /// notes (the hi/lo notes say how far the highest is above the lowest, which a threshold answer does not ask).
+    #[test]
+    #[ignore = "open: the registry declares column hi/lo leader notes on every column page; a threshold page does not drop them"]
+    fn a_threshold_column_page_declares_no_extremes_leader_notes() {
+        let pi = threshold_column_page_in();
+        assert!(threshold_declared(&pi).unwrap().is_some());
+        assert_eq!(leader_note_codes(&pi), Vec::<String>::new());
     }
 }

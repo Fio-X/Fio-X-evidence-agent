@@ -25,6 +25,8 @@ runMutants({
     { name: "sheet written where a source reference can name it", find: 'export const SHEET_PREFIX = "shadow/candidate_sheet-";', replace: 'export const SHEET_PREFIX = "data/candidate_sheet-";', mustSay: /Missing expected rejection|strictly equal/ },
     { name: "rank_top tie left to file order", edits: [{ find: "` ORDER BY value ${dir}, ${n} LIMIT 1`", replace: "` ORDER BY value ${dir} LIMIT 1`" }, { find: "${where.length ? ` WHERE ${where.join(\" AND \")}` : \"\"} ORDER BY ${n}`", replace: "${where.length ? ` WHERE ${where.join(\" AND \")}` : \"\"}`" }], mustSay: /tie|ZZ|AA/ },
     { name: "the cut total change offered without a series", find: "in {first.to_year}.`, memberMoves);", replace: "in {first.to_year}.`);", mustSay: /cut_total_change has no series_sql/ },
+    { name: "composition share divided by the parts' sum, not the whole row", find: "ROUND(p.${m} / NULLIF(${whole}, 0) * 100, 1) AS share", replace: "ROUND(p.${m} / NULLIF((SELECT SUM(x.${m}) FROM ${src} x WHERE x.${P} IN (${composition.parts.map((code) => `'${code}'`).join(\", \")})${t ? ` AND x.${t} = p.${t}` : \"\"}), 0) * 100, 1) AS share", mustSay: /accounts for 50 percent|share over the whole row/ },
+    { name: "a code with no name shown as the code", find: "if (typeof name !== \"string\" || !name.trim()) throw new Error(`no reviewed name for ${dims[i]} ${code.slice(0, 40)}, so the sentence is not shown`);", replace: "if (typeof name !== \"string\" || !name.trim()) return code;", mustSay: /no reviewed name|is dropped|shows no code/ },
     { name: "writeSheet does not wait for the write", find: "  await write(path, record);", replace: "  write(path, record);", mustSay: /the sheet is the only new file|waits for the write/ },
   ],
 });

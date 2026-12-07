@@ -400,16 +400,17 @@ def printed_negative(i):
 
 def key_lines(f):
     """The key's words in lines at the width knob, each holding a source (sourced): bubble_key.area with the measure the bubbles'
-    entry names, or bubble_key.area_any without one, or when that takes more than KEY_LINES lines or a line wider than the map's
+    entry names (else the page spec's measure_name, layer 1's reviewed name of the main table), or bubble_key.area_any without one, or when that takes more than KEY_LINES lines or a line wider than the map's
     rect holds (its width less the inset, KEY_GAP and KEY_PAD on both sides); the year (date.y over the map's period entry) on one line."""
     h = f.h; d = (h.get("leaves") or {}).get("bubbles") or {}
+    m = d.get("measure") or (f.c.spec.get("measure_name") if getattr(f, "c", None) is not None else None)   # the page's measure name (layer 1's spec)
     sz, width = K.knob(h, KEY, "size"), K.knob(h, KEY, "width")
     if K.WD.WORDS["date.y"].count("{y}") != 1 or not K.WD.WORDS["date.y"].startswith("{y}"): raise Refused("bubble_key: the word date.y does not start with its year")
     year = (True, [{"src": f"period:{f.table}:{f.year}"}, *[{"w": w} for w in K.WD.WORDS["date.y"].split("{y}") if w]]) if "-" not in f.year else (True, period_segs(f.table, f.year))
     most = f.mv.W - 2 * (K.knob(h, NODE, "inset") + KEY_GAP + KEY_PAD)
     # a map with a circle below 0 says how it is drawn (bubble_key.negative), after the area's words, in the same lines
     tail = word_units("bubble_key.negative") if any(printed_negative(i) for i in d.get("items") or []) else []
-    lines = sourced(lay_units(word_units("bubble_key.area", m=(False, d["measure"]), y=year) + tail, sz, width)) if d.get("measure") else None
+    lines = sourced(lay_units(word_units("bubble_key.area", m=(False, m), y=year) + tail, sz, width)) if m else None
     if lines and len(lines) <= KEY_LINES and all(tw("".join(t for t, _ in ln).rstrip(), sz) <= most for ln in lines): return lines
     return sourced(lay_units(word_units("bubble_key.area_any", y=year) + tail, sz, width))
 

@@ -65,8 +65,8 @@ def check_svg(svg):
 
 
 def squares(svg):
-    return [(float(m.group(1)), float(m.group(2)), m.group(3), m.group(4))
-            for m in re.finditer(r'<rect x="([^"]+)" y="([^"]+)" width="[^"]+" height="[^"]+" fill="([^"]+)" data-code="([^"]+)"/>', svg)]
+    return [(float(m.group(1)), float(m.group(2)), m.group(3), m.group(4) or "rest")
+            for m in re.finditer(r'<rect x="([^"]+)" y="([^"]+)" width="[^"]+" height="[^"]+" fill="([^"]+)"(?: data-code="([^"]+)"| data-role="other")/>', svg)]
 
 
 def themed(svg, w, h):

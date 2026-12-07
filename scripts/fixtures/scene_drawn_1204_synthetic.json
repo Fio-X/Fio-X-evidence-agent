@@ -1,0 +1,1080 @@
+{
+ "_synthetic": "SYNTHETIC: hand-written 12-04 before any compiled run wrote knobs.drawn; the page knobs a published request.json would hold (spec.sections with the lead picture subject asked, drawn.illus_hero {scene, counted, asked} as next_visual drawn_record writes it from run_hero.py counted_of). Rows and facts: next_facts tests scene_page(9.3, 13.6). Replace with captured records after the compile (works/factgap-1204.md).",
+ "columns_counted": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "scene",
+       "template": "event_up_down",
+       "lit": [
+        "CN"
+       ],
+       "others": [
+        "US"
+       ],
+       "direction": "up",
+       "identity": "landmarks",
+       "seed": 0,
+       "family": "co2",
+       "contrast": [
+        "US"
+       ],
+       "columns": {
+        "max": 7,
+        "sides": [
+         {
+          "code": "US",
+          "end": "fact:us1",
+          "change": "fact:us_ch",
+          "levels": 7,
+          "moved": 1
+         },
+         {
+          "code": "CN",
+          "end": "fact:cn1",
+          "change": "fact:cn_ch",
+          "levels": 5,
+          "moved": 2
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "event_up_down/plant",
+    "counted": {
+     "columns": {
+      "max": 7,
+      "sides": [
+       {
+        "code": "US",
+        "end": "fact:us1",
+        "change": "fact:us_ch",
+        "levels": 7,
+        "moved": 1
+       },
+       {
+        "code": "CN",
+        "end": "fact:cn1",
+        "change": "fact:cn_ch",
+        "levels": 5,
+        "moved": 2
+       }
+      ]
+     },
+     "lit": [
+      "CN"
+     ],
+     "others": [
+      "US"
+     ]
+    },
+    "asked": {
+     "look": "scene",
+     "template": "event_up_down",
+     "lit": [
+      "CN"
+     ],
+     "others": [
+      "US"
+     ],
+     "direction": "up",
+     "identity": "landmarks",
+     "seed": 0,
+     "family": "co2",
+     "contrast": [
+      "US"
+     ],
+     "columns": {
+      "max": 7,
+      "sides": [
+       {
+        "code": "US",
+        "end": "fact:us1",
+        "change": "fact:us_ch",
+        "levels": 7,
+        "moved": 1
+       },
+       {
+        "code": "CN",
+        "end": "fact:cn1",
+        "change": "fact:cn_ch",
+        "levels": 5,
+        "moved": 2
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "columns_bent": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "scene",
+       "template": "event_up_down",
+       "lit": [
+        "CN"
+       ],
+       "others": [
+        "US"
+       ],
+       "direction": "up",
+       "identity": "landmarks",
+       "seed": 0,
+       "family": "co2",
+       "contrast": [
+        "US"
+       ],
+       "columns": {
+        "max": 7,
+        "sides": [
+         {
+          "code": "US",
+          "end": "fact:us1",
+          "change": "fact:us_ch",
+          "levels": 7,
+          "moved": 1
+         },
+         {
+          "code": "CN",
+          "end": "fact:cn1",
+          "change": "fact:cn_ch",
+          "levels": 5,
+          "moved": 2
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "event_up_down/plant",
+    "counted": {
+     "columns": {
+      "max": 7,
+      "sides": [
+       {
+        "code": "US",
+        "end": "fact:us1",
+        "change": "fact:us_ch",
+        "levels": 7,
+        "moved": 1
+       },
+       {
+        "code": "CN",
+        "end": "fact:cn1",
+        "change": "fact:cn_ch",
+        "levels": 6,
+        "moved": 2
+       }
+      ]
+     },
+     "lit": [
+      "CN"
+     ],
+     "others": [
+      "US"
+     ]
+    },
+    "asked": {
+     "look": "scene",
+     "template": "event_up_down",
+     "lit": [
+      "CN"
+     ],
+     "others": [
+      "US"
+     ],
+     "direction": "up",
+     "identity": "landmarks",
+     "seed": 0,
+     "family": "co2",
+     "contrast": [
+      "US"
+     ],
+     "columns": {
+      "max": 7,
+      "sides": [
+       {
+        "code": "US",
+        "end": "fact:us1",
+        "change": "fact:us_ch",
+        "levels": 7,
+        "moved": 1
+       },
+       {
+        "code": "CN",
+        "end": "fact:cn1",
+        "change": "fact:cn_ch",
+        "levels": 5,
+        "moved": 2
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "no_record": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "scene",
+       "template": "event_up_down",
+       "lit": [
+        "CN"
+       ],
+       "others": [
+        "US"
+       ],
+       "direction": "up",
+       "identity": "landmarks",
+       "seed": 0,
+       "family": "co2",
+       "contrast": [
+        "US"
+       ],
+       "columns": {
+        "max": 7,
+        "sides": [
+         {
+          "code": "US",
+          "end": "fact:us1",
+          "change": "fact:us_ch",
+          "levels": 7,
+          "moved": 1
+         },
+         {
+          "code": "CN",
+          "end": "fact:cn1",
+          "change": "fact:cn_ch",
+          "levels": 6,
+          "moved": 2
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "no_counted": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "scene",
+       "template": "event_up_down",
+       "lit": [
+        "CN"
+       ],
+       "others": [
+        "US"
+       ],
+       "direction": "up",
+       "identity": "landmarks",
+       "seed": 0,
+       "family": "co2",
+       "contrast": [
+        "US"
+       ],
+       "columns": {
+        "max": 7,
+        "sides": [
+         {
+          "code": "US",
+          "end": "fact:us1",
+          "change": "fact:us_ch",
+          "levels": 7,
+          "moved": 1
+         },
+         {
+          "code": "CN",
+          "end": "fact:cn1",
+          "change": "fact:cn_ch",
+          "levels": 5,
+          "moved": 2
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "event_up_down/plant",
+    "asked": {
+     "look": "scene",
+     "template": "event_up_down",
+     "lit": [
+      "CN"
+     ],
+     "others": [
+      "US"
+     ],
+     "direction": "up",
+     "identity": "landmarks",
+     "seed": 0,
+     "family": "co2",
+     "contrast": [
+      "US"
+     ],
+     "columns": {
+      "max": 7,
+      "sides": [
+       {
+        "code": "US",
+        "end": "fact:us1",
+        "change": "fact:us_ch",
+        "levels": 7,
+        "moved": 1
+       },
+       {
+        "code": "CN",
+        "end": "fact:cn1",
+        "change": "fact:cn_ch",
+        "levels": 5,
+        "moved": 2
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "columns_uncounted": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "scene",
+       "template": "event_up_down",
+       "lit": [
+        "CN"
+       ],
+       "others": [
+        "US"
+       ],
+       "direction": "up",
+       "identity": "landmarks",
+       "seed": 0,
+       "family": "co2",
+       "contrast": [
+        "US"
+       ],
+       "columns": {
+        "max": 7,
+        "sides": [
+         {
+          "code": "US",
+          "end": "fact:us1",
+          "change": "fact:us_ch",
+          "levels": 7,
+          "moved": 1
+         },
+         {
+          "code": "CN",
+          "end": "fact:cn1",
+          "change": "fact:cn_ch",
+          "levels": 5,
+          "moved": 2
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "event_up_down/plant",
+    "counted": {},
+    "asked": {
+     "look": "scene",
+     "template": "event_up_down",
+     "lit": [
+      "CN"
+     ],
+     "others": [
+      "US"
+     ],
+     "direction": "up",
+     "identity": "landmarks",
+     "seed": 0,
+     "family": "co2",
+     "contrast": [
+      "US"
+     ],
+     "columns": {
+      "max": 7,
+      "sides": [
+       {
+        "code": "US",
+        "end": "fact:us1",
+        "change": "fact:us_ch",
+        "levels": 7,
+        "moved": 1
+       },
+       {
+        "code": "CN",
+        "end": "fact:cn1",
+        "change": "fact:cn_ch",
+        "levels": 5,
+        "moved": 2
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "name_row_fallback": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "scene",
+       "template": "event_up_down",
+       "lit": [
+        "CN"
+       ],
+       "others": [
+        "US"
+       ],
+       "direction": "up",
+       "identity": "landmarks",
+       "seed": 0,
+       "family": "co2",
+       "contrast": [
+        "US"
+       ],
+       "columns": {
+        "max": 7,
+        "sides": [
+         {
+          "code": "US",
+          "end": "fact:us1",
+          "change": "fact:us_ch",
+          "levels": 7,
+          "moved": 1
+         },
+         {
+          "code": "CN",
+          "end": "fact:cn1",
+          "change": "fact:cn_ch",
+          "levels": 5,
+          "moved": 2
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "identity_row",
+    "counted": {},
+    "asked": {
+     "look": "scene",
+     "template": "event_up_down",
+     "lit": [
+      "CN"
+     ],
+     "others": [
+      "US"
+     ],
+     "direction": "up",
+     "identity": "landmarks",
+     "seed": 0,
+     "family": "co2",
+     "contrast": [
+      "US"
+     ],
+     "columns": {
+      "max": 7,
+      "sides": [
+       {
+        "code": "US",
+        "end": "fact:us1",
+        "change": "fact:us_ch",
+        "levels": 7,
+        "moved": 1
+       },
+       {
+        "code": "CN",
+        "end": "fact:cn1",
+        "change": "fact:cn_ch",
+        "levels": 5,
+        "moved": 2
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "tally_uncounted": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "etch",
+       "kind": "tally",
+       "members": [
+        {
+         "code": "A",
+         "value": 1.0
+        },
+        {
+         "code": "B",
+         "value": 2.0
+        },
+        {
+         "code": "C",
+         "value": 3.0
+        },
+        {
+         "code": "D",
+         "value": 4.0
+        },
+        {
+         "code": "E",
+         "value": 5.0
+        }
+       ],
+       "rule": {
+        "op": "ge",
+        "ref": 3.0
+       },
+       "declared": {
+        "count": 3,
+        "total": 5
+       },
+       "lit_tone": "ink"
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "default.tally",
+    "counted": {},
+    "asked": {
+     "look": "etch",
+     "kind": "tally",
+     "members": [
+      {
+       "code": "A",
+       "value": 1.0
+      },
+      {
+       "code": "B",
+       "value": 2.0
+      },
+      {
+       "code": "C",
+       "value": 3.0
+      },
+      {
+       "code": "D",
+       "value": 4.0
+      },
+      {
+       "code": "E",
+       "value": 5.0
+      }
+     ],
+     "rule": {
+      "op": "ge",
+      "ref": 3.0
+     },
+     "declared": {
+      "count": 3,
+      "total": 5
+     },
+     "lit_tone": "ink"
+    }
+   }
+  }
+ },
+ "tally_counted": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "etch",
+       "kind": "tally",
+       "members": [
+        {
+         "code": "A",
+         "value": 1.0
+        },
+        {
+         "code": "B",
+         "value": 2.0
+        },
+        {
+         "code": "C",
+         "value": 3.0
+        },
+        {
+         "code": "D",
+         "value": 4.0
+        },
+        {
+         "code": "E",
+         "value": 5.0
+        }
+       ],
+       "rule": {
+        "op": "ge",
+        "ref": 3.0
+       },
+       "declared": {
+        "count": 3,
+        "total": 5
+       },
+       "lit_tone": "ink"
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "default.tally",
+    "counted": {
+     "members": [
+      {
+       "code": "A",
+       "value": 1.0
+      },
+      {
+       "code": "B",
+       "value": 2.0
+      },
+      {
+       "code": "C",
+       "value": 3.0
+      },
+      {
+       "code": "D",
+       "value": 4.0
+      },
+      {
+       "code": "E",
+       "value": 5.0
+      }
+     ],
+     "rule": {
+      "op": "ge",
+      "ref": 3.0
+     },
+     "declared": {
+      "count": 3,
+      "total": 5
+     }
+    },
+    "asked": {
+     "look": "etch",
+     "kind": "tally",
+     "members": [
+      {
+       "code": "A",
+       "value": 1.0
+      },
+      {
+       "code": "B",
+       "value": 2.0
+      },
+      {
+       "code": "C",
+       "value": 3.0
+      },
+      {
+       "code": "D",
+       "value": 4.0
+      },
+      {
+       "code": "E",
+       "value": 5.0
+      }
+     ],
+     "rule": {
+      "op": "ge",
+      "ref": 3.0
+     },
+     "declared": {
+      "count": 3,
+      "total": 5
+     },
+     "lit_tone": "ink"
+    }
+   }
+  }
+ },
+ "tally_miscounted": {
+  "spec": {
+   "sections": [
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "etch",
+       "kind": "tally",
+       "members": [
+        {
+         "code": "A",
+         "value": 1.0
+        },
+        {
+         "code": "B",
+         "value": 2.0
+        },
+        {
+         "code": "C",
+         "value": 3.0
+        },
+        {
+         "code": "D",
+         "value": 4.0
+        },
+        {
+         "code": "E",
+         "value": 5.0
+        }
+       ],
+       "rule": {
+        "op": "ge",
+        "ref": 3.0
+       },
+       "declared": {
+        "count": 3,
+        "total": 5
+       },
+       "lit_tone": "ink"
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "default.tally",
+    "counted": {
+     "members": [
+      {
+       "code": "A",
+       "value": 1.0
+      },
+      {
+       "code": "B",
+       "value": 2.0
+      },
+      {
+       "code": "C",
+       "value": 3.0
+      },
+      {
+       "code": "D",
+       "value": 4.0
+      },
+      {
+       "code": "E",
+       "value": 5.0
+      }
+     ],
+     "rule": {
+      "op": "ge",
+      "ref": 3.0
+     },
+     "declared": {
+      "count": 4,
+      "total": 5
+     }
+    },
+    "asked": {
+     "look": "etch",
+     "kind": "tally",
+     "members": [
+      {
+       "code": "A",
+       "value": 1.0
+      },
+      {
+       "code": "B",
+       "value": 2.0
+      },
+      {
+       "code": "C",
+       "value": 3.0
+      },
+      {
+       "code": "D",
+       "value": 4.0
+      },
+      {
+       "code": "E",
+       "value": 5.0
+      }
+     ],
+     "rule": {
+      "op": "ge",
+      "ref": 3.0
+     },
+     "declared": {
+      "count": 3,
+      "total": 5
+     },
+     "lit_tone": "ink"
+    }
+   }
+  }
+ },
+ "untitled_first": {
+  "spec": {
+   "sections": [
+    {
+     "id": "pre",
+     "picture": {
+      "subject": {
+       "look": "etch",
+       "kind": "tally",
+       "members": [
+        {
+         "code": "A",
+         "value": 1.0
+        },
+        {
+         "code": "B",
+         "value": 2.0
+        },
+        {
+         "code": "C",
+         "value": 3.0
+        },
+        {
+         "code": "D",
+         "value": 4.0
+        },
+        {
+         "code": "E",
+         "value": 5.0
+        }
+       ],
+       "rule": {
+        "op": "ge",
+        "ref": 3.0
+       },
+       "declared": {
+        "count": 3,
+        "total": 5
+       },
+       "lit_tone": "ink"
+      }
+     }
+    },
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "scene",
+       "template": "event_up_down",
+       "lit": [
+        "CN"
+       ],
+       "others": [
+        "US"
+       ],
+       "direction": "up",
+       "identity": "landmarks",
+       "seed": 0,
+       "family": "co2",
+       "contrast": [
+        "US"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "event_up_down/plant",
+    "counted": {},
+    "asked": {
+     "look": "scene",
+     "template": "event_up_down",
+     "lit": [
+      "CN"
+     ],
+     "others": [
+      "US"
+     ],
+     "direction": "up",
+     "identity": "landmarks",
+     "seed": 0,
+     "family": "co2",
+     "contrast": [
+      "US"
+     ]
+    }
+   }
+  }
+ },
+ "untitled_first_tally_asked": {
+  "spec": {
+   "sections": [
+    {
+     "id": "pre",
+     "picture": {
+      "subject": {
+       "look": "etch",
+       "kind": "tally",
+       "members": [
+        {
+         "code": "A",
+         "value": 1.0
+        },
+        {
+         "code": "B",
+         "value": 2.0
+        },
+        {
+         "code": "C",
+         "value": 3.0
+        },
+        {
+         "code": "D",
+         "value": 4.0
+        },
+        {
+         "code": "E",
+         "value": 5.0
+        }
+       ],
+       "rule": {
+        "op": "ge",
+        "ref": 3.0
+       },
+       "declared": {
+        "count": 3,
+        "total": 5
+       },
+       "lit_tone": "ink"
+      }
+     }
+    },
+    {
+     "id": "lead",
+     "title": "t",
+     "picture": {
+      "subject": {
+       "look": "scene",
+       "template": "event_up_down",
+       "lit": [
+        "CN"
+       ],
+       "others": [
+        "US"
+       ],
+       "direction": "up",
+       "identity": "landmarks",
+       "seed": 0,
+       "family": "co2",
+       "contrast": [
+        "US"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "drawn": {
+   "illus_hero": {
+    "scene": "default.tally",
+    "counted": {},
+    "asked": {
+     "look": "etch",
+     "kind": "tally",
+     "members": [
+      {
+       "code": "A",
+       "value": 1.0
+      },
+      {
+       "code": "B",
+       "value": 2.0
+      },
+      {
+       "code": "C",
+       "value": 3.0
+      },
+      {
+       "code": "D",
+       "value": 4.0
+      },
+      {
+       "code": "E",
+       "value": 5.0
+      }
+     ],
+     "rule": {
+      "op": "ge",
+      "ref": 3.0
+     },
+     "declared": {
+      "count": 3,
+      "total": 5
+     },
+     "lit_tone": "ink"
+    }
+   }
+  }
+ }
+}

@@ -147,9 +147,13 @@ pub fn leaf_gaps(root: &Path, dir: &str, manifest: &Value, fetched: &[Fetch]) ->
             Vec::new()
         }
     };
-    match read_json(root, "runtime/next-page.json").and_then(|state| state["question"].as_str().map(str::to_string)) {
+    // the run's question as layer 1 kept it (PAGE_STATE): the views it asks for, and the text every request constant of the
+    // page must read (LeafRecheck); none kept is a gap, and an empty question then fits no request constant
+    let question = read_json(root, "runtime/next-page.json")
+        .and_then(|state| state["question"].as_str().map(str::to_string));
+    match &question {
         Some(question) => gaps.extend(
-            unanswered_modes(&question, &layers)
+            unanswered_modes(question, &layers)
                 .into_iter()
                 .map(|mode| format!("leaf page {at}: the question asks for a {mode} view, which no layer of {dir} draws")),
         ),
@@ -170,6 +174,7 @@ pub fn leaf_gaps(root: &Path, dir: &str, manifest: &Value, fetched: &[Fetch]) ->
                 html: &html,
                 ledger: &ledger,
                 refs: &refs,
+                question: question.as_deref().unwrap_or_default(),
                 facts: (&spec, &rows, &facts),
                 knobs: &knobs,
             };
@@ -207,6 +212,10 @@ pub fn unanswered_modes(question: &str, layers: &[String]) -> Vec<&'static str> 
         .map(|(mode, _)| mode)
         .collect()
 }
+
+/// The table a target row names: this and its main table, as the knowledge group's targets registry writes it (a test holds
+/// the two the same).
+const TARGET_TABLE: &str = "target_";
 
 /// The knowledge group's fetches as events.jsonl records them: a program-run (auto) DATA_PREPARE_TOOL call that ended
 /// without error and names its provider, a dataset, its file and that file's sha256. A Eurostat dataset is its table (an id
@@ -251,6 +260,48 @@ fn reread_gaps(root: &Path, rows: &[Row], fetched: &[Fetch]) -> Vec<String> {
     let mut read: BTreeMap<String, Row> = BTreeMap::new();
     let tables: BTreeSet<&str> = rows.iter().map(|r| r.table.as_str()).collect();
     for table in tables {
+        // a target row is no fetch: the knowledge group reads it again from the legal-targets registry (next_targets), whose
+        // entries are checked against the stored excerpts of the acts before any row is given out
+        if let Some(main) = table.strip_prefix(TARGET_TABLE) {
+            let request = crate::next_knowledge::Request::Targets { main };
+            match knowledge_call(&calls, "targets", json!({"main": main}), request) {
+                Ok(crate::next_knowledge::Reply::Targets(found)) => {
+                    if found.is_empty() {
+                        off.push(format!(
+                            "no registered target of {main} to read {table}'s rows again from"
+                        ));
+                    }
+                    for t in found {
+                        // the registry gives the value as the act prints it (text, a decimal point), as the flow reads it
+                        let value = t["value"]
+                            .as_f64()
+                            .or_else(|| t["value"].as_str()?.trim().parse::<f64>().ok());
+                        let again = match serde_json::from_value::<Row>(json!({
+                            "src": t["src"], "table": t["table"], "dims": t["dims"], "time": t["time"], "value": value,
+                        })) {
+                            Ok(row) => row,
+                            Err(e) => {
+                                off.push(format!("{table}: a target row the knowledge group read is not a row: {e}"));
+                                continue;
+                            }
+                        };
+                        match read.get(&again.src) {
+                            Some(first) if *first != again => off.push(format!(
+                                "{} is read two ways from the targets registry",
+                                again.src
+                            )),
+                            Some(_) => {}
+                            None => {
+                                read.insert(again.src.clone(), again);
+                            }
+                        }
+                    }
+                }
+                Ok(_) => unreachable!("the knowledge group answered targets with another reply"),
+                Err(e) => off.push(format!("{table}: the targets registry: {e}")),
+            }
+            continue;
+        }
         let files: Vec<&Fetch> = fetched.iter().filter(|f| f.table == table).collect();
         if files.is_empty() {
             off.push(format!(
@@ -406,7 +457,7 @@ fn request(root: &Path, at: &str) -> Result<Checked, String> {
 
 /// The page's text checks the old critic made and nothing else here does: one headline of at most TITLE_MAX characters, a dek
 /// of at most DEK_MAX, and every `role="img"` graphic named (aria-label) and described (aria-describedby an element with text).
-fn text_gaps(html: &str) -> Vec<String> {
+pub(crate) fn text_gaps(html: &str) -> Vec<String> {
     let mut gaps = Vec::new();
     let heads = elements(html, "h1");
     match heads.as_slice() {
@@ -720,6 +771,55 @@ mod tests {
             .any(|g| g.contains("not the bytes")));
     }
 
+    /// A target row is read again from the legal-targets registry, not from a fetch: the registry's row passes, the same
+    /// source at another value or another year is a finding, and a target table of a main no target is set on has no row.
+    #[test]
+    fn reread_gaps_holds_a_target_row_to_the_registry() {
+        let dir = tempfile::tempdir().unwrap();
+        let reg = crate::next_targets::target_rows("nrg_ind_ren").unwrap();
+        let t = &reg[0];
+        let row = |time: &str, value: f64| Row {
+            src: t["src"].as_str().unwrap().into(),
+            table: "target_nrg_ind_ren".into(),
+            dims: [(
+                "geo".to_string(),
+                t["dims"]["geo"].as_str().unwrap().to_string(),
+            )]
+            .into(),
+            time: time.into(),
+            value,
+        };
+        assert_eq!(t["table"], format!("{TARGET_TABLE}nrg_ind_ren"));
+        let (year, value) = (
+            t["time"].as_str().unwrap(),
+            t["value"].as_str().unwrap().parse::<f64>().unwrap(),
+        );
+        let gaps = reread_gaps(dir.path(), &[row(year, value)], &[]);
+        assert!(gaps.is_empty(), "{gaps:?}");
+        assert_eq!(
+            reread_gaps(dir.path(), &[row(year, value + 1.0)], &[]),
+            [format!(
+                "{}: not as its fetched file holds it",
+                t["src"].as_str().unwrap()
+            )]
+        );
+        assert_eq!(reread_gaps(dir.path(), &[row("2040", value)], &[]).len(), 1);
+        let mut none = row(year, value);
+        none.table = "target_une_rt_a".into();
+        none.src = "target:none".into();
+        let gaps = reread_gaps(dir.path(), &[none], &[]);
+        assert!(
+            gaps.iter()
+                .any(|g| g.starts_with("no registered target of une_rt_a")),
+            "{gaps:?}"
+        );
+        assert!(
+            gaps.iter()
+                .any(|g| g == "target:none: no recorded fetch holds it"),
+            "{gaps:?}"
+        );
+    }
+
     /// A World Bank fetch as the knowledge group records it, the file written under its sha256 in `root`: the events.jsonl
     /// line (auto, no error) and the row its one cell is.
     fn wb_run(root: &Path) -> (String, Value, Row) {
@@ -831,6 +931,179 @@ mod tests {
             sha256: sha.into(),
             worldbank,
         }]
+    }
+
+    /// The fetches the flow lends the gate on a page (next_run lent_fetches): a World Bank main of one country and the fetch
+    /// made for a recipe's wants (every place, under the main's id). A page of a recipe that declares those same wants
+    /// reads a place only the wants file holds; a row in neither file is still held by no fetch; a recipe with no wants, or
+    /// with other wants, is never lent the wants file; a wants file whose bytes are not its content-addressed name is no fetch.
+    #[test]
+    fn a_wants_recipe_s_rows_are_read_again_from_its_wants_fetch_alone() {
+        use crate::next_leaf::Want;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        let write = |csv: &str| {
+            let sha = crate::hash::sha256_bytes(csv.as_bytes());
+            let file = format!("data/{sha}.csv");
+            std::fs::write(root.join(&file), csv).unwrap();
+            file
+        };
+        let head = "country,country_name,region,date,value\n";
+        let main = write(&format!("{head}POL,\"Poland\",\"Europe\",2024,914.7\n"));
+        let wants_file = write(&format!(
+            "{head}POL,\"Poland\",\"Europe\",2024,914.7\nZAF,\"South Africa\",\"Africa\",2024,400.3\n"
+        ));
+        let row = |code: &str, value: f64| Row {
+            src: format!("series:SP.X@2/{code}:2024:value"),
+            table: "SP.X@2".into(),
+            dims: [("country".to_string(), code.to_string())].into(),
+            time: "2024".into(),
+            value,
+        };
+        let wants = vec![Want::AllPlaces];
+        let prepared = |file: &str| crate::next_flow::Prepared {
+            id: "SP.X@2".into(),
+            title: "t".into(),
+            file: main.clone(),
+            args: serde_json::Map::new(),
+            sheet: "0123456789abcdef".into(),
+            claims: Vec::new(),
+            places_zh: Vec::new(),
+            companions: Vec::new(),
+            asked: json!([]),
+            relation: None,
+            chain: Vec::new(),
+            wanted: Some(crate::next_flow::Wanted {
+                recipe: "r".into(),
+                wants: wants.clone(),
+                file: file.to_string(),
+            }),
+        };
+        let ok = [prepared(&wants_file)];
+        let lent = crate::next_run::lent_fetches(root, &wants, &ok);
+        assert_eq!(
+            lent.iter().map(|f| f.file.as_str()).collect::<Vec<_>>(),
+            [main.as_str(), wants_file.as_str()]
+        );
+        let gaps = reread_gaps(root, &[row("POL", 914.7), row("ZAF", 400.3)], &lent);
+        assert!(gaps.is_empty(), "{gaps:?}");
+        // a value the wants file does not hold, and a place neither file holds
+        assert_eq!(
+            reread_gaps(root, &[row("ZAF", 401.0), row("DEU", 1.0)], &lent),
+            [
+                "series:SP.X@2/ZAF:2024:value: not as its fetched file holds it",
+                "series:SP.X@2/DEU:2024:value: no recorded fetch holds it",
+            ]
+        );
+        // no wants, or other wants than the fetch was made for: the main alone is lent, and the other place is held by none
+        for other in [
+            vec![],
+            vec![Want::AllPlaces, Want::ParentAggregates],
+            vec![Want::ParentAggregates],
+        ] {
+            let lent = crate::next_run::lent_fetches(root, &other, &ok);
+            assert_eq!(
+                lent.iter().map(|f| f.file.as_str()).collect::<Vec<_>>(),
+                [main.as_str()],
+                "{other:?}"
+            );
+            assert_eq!(
+                reread_gaps(root, &[row("POL", 914.7), row("ZAF", 400.3)], &lent),
+                ["series:SP.X@2/ZAF:2024:value: no recorded fetch holds it"],
+                "{other:?}"
+            );
+        }
+        // a wants file that is not under the name of its bytes is no fetch
+        let renamed = format!("data/{}.csv", "0".repeat(64));
+        std::fs::copy(root.join(&wants_file), root.join(&renamed)).unwrap();
+        let lent = crate::next_run::lent_fetches(root, &wants, &[prepared(&renamed)]);
+        assert_eq!(lent.len(), 1);
+        assert_eq!(
+            reread_gaps(root, &[row("ZAF", 400.3)], &lent),
+            ["series:SP.X@2/ZAF:2024:value: no recorded fetch holds it"]
+        );
+    }
+
+    /// The same lending for a Eurostat main (run sm5-1206: nama_10_gdp at geo PL, its wants fetch naming every country of
+    /// the table): the wants file is lent under the main's id as a Eurostat fetch, a page row of a country only that file
+    /// holds is read again from it, the main's own row from either file alike, and a country neither holds is held by none.
+    #[test]
+    fn a_eurostat_wants_recipe_s_rows_are_read_again_from_its_wants_fetch() {
+        use crate::next_leaf::Want;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        let write = |csv: &str| {
+            let sha = crate::hash::sha256_bytes(csv.as_bytes());
+            let file = format!("data/{sha}.csv");
+            std::fs::write(root.join(&file), csv).unwrap();
+            file
+        };
+        let head = "DATAFLOW,LAST UPDATE,freq,unit,na_item,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG,CONF_STATUS\n";
+        let line = |geo: &str, v: &str| {
+            format!("ESTAT:NAMA_10_GDP(1.0),x,A,CLV_I20,B1GQ,{geo},2025,{v},,\n")
+        };
+        let main = write(&format!("{head}{}", line("PL", "121.0")));
+        let wants_file = write(&format!(
+            "{head}{}{}",
+            line("DE", "104.2"),
+            line("PL", "121.0")
+        ));
+        let row = |geo: &str, value: f64| Row {
+            src: format!("series:nama_10_gdp/A.CLV_I20.B1GQ.{geo}:2025:OBS_VALUE"),
+            table: "nama_10_gdp".into(),
+            dims: [
+                ("freq", "A"),
+                ("unit", "CLV_I20"),
+                ("na_item", "B1GQ"),
+                ("geo", geo),
+            ]
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .into(),
+            time: "2025".into(),
+            value,
+        };
+        let wants = vec![Want::AllPlaces];
+        let prepared = crate::next_flow::Prepared {
+            id: "nama_10_gdp".into(),
+            title: "t".into(),
+            file: main.clone(),
+            args: serde_json::Map::new(),
+            sheet: "a6fbf7fa6fd7d830".into(),
+            claims: Vec::new(),
+            places_zh: Vec::new(),
+            companions: Vec::new(),
+            asked: json!([]),
+            relation: None,
+            chain: Vec::new(),
+            wanted: Some(crate::next_flow::Wanted {
+                recipe: "page_named".into(),
+                wants: wants.clone(),
+                file: wants_file.clone(),
+            }),
+        };
+        let lent = crate::next_run::lent_fetches(root, &wants, std::slice::from_ref(&prepared));
+        assert_eq!(
+            lent.iter()
+                .map(|f| (f.table.as_str(), f.file.as_str(), f.worldbank))
+                .collect::<Vec<_>>(),
+            [
+                ("nama_10_gdp", main.as_str(), false),
+                ("nama_10_gdp", wants_file.as_str(), false)
+            ]
+        );
+        let gaps = reread_gaps(root, &[row("PL", 121.0), row("DE", 104.2)], &lent);
+        assert!(gaps.is_empty(), "{gaps:?}");
+        assert_eq!(
+            reread_gaps(root, &[row("FR", 1.0)], &lent),
+            ["series:nama_10_gdp/A.CLV_I20.B1GQ.FR:2025:OBS_VALUE: no recorded fetch holds it"]
+        );
+        let alone = crate::next_run::lent_fetches(root, &[], std::slice::from_ref(&prepared));
+        assert_eq!(
+            reread_gaps(root, &[row("DE", 104.2)], &alone),
+            ["series:nama_10_gdp/A.CLV_I20.B1GQ.DE:2025:OBS_VALUE: no recorded fetch holds it"]
+        );
     }
 
     /// Every row a run's recorded fetches hold, whoever ran them: each DATA_PREPARE_TOOL end event without error that names

@@ -1,0 +1,85 @@
+{
+ "note": "One batch of table ids and the measure family each belongs to, which every reader of measure-families.json must give alike: the knowledge group (l5geo family_zh_of_table, the zh), the visual group (next_visual measure_family, the id) and the leaves (words.py short_measure, the zh of the word table's copy). The rule: a family listing the id itself before one holding it by a listed prefix ending in _ or ., a longer prefix before a shorter, else the first in file order; an entry not ending in _ or . holds only itself.",
+ "cases": [
+  {
+   "table": "nrg_bal_peh",
+   "family": "electricity_mix",
+   "zh": "发电结构"
+  },
+  {
+   "table": "nrg_bal_c",
+   "family": "energy_balance",
+   "zh": "能源来源与去向"
+  },
+  {
+   "table": "sdg_07_40",
+   "family": "renewable_share",
+   "zh": "可再生能源占比"
+  },
+  {
+   "table": "EG.ELC.RNEW.ZS",
+   "family": "renewable_share",
+   "zh": "可再生能源占比"
+  },
+  {
+   "table": "EG.ELC.ACCS.ZS",
+   "family": null,
+   "zh": null
+  },
+  {
+   "table": "EG.ELC.COAL.ZS",
+   "family": "electricity_mix",
+   "zh": "发电结构"
+  },
+  {
+   "table": "SP.POP.65UP.TO.ZS",
+   "family": "pop65",
+   "zh": "老年人口"
+  },
+  {
+   "table": "SP.POP.TOTL",
+   "family": "population",
+   "zh": "人口"
+  },
+  {
+   "table": "SP.POP.TOTL.FE.IN",
+   "family": null,
+   "zh": null
+  },
+  {
+   "table": "migr_asy",
+   "family": "asylum",
+   "zh": "庇护申请"
+  },
+  {
+   "table": "migr_asyappctza",
+   "family": "asylum",
+   "zh": "庇护申请"
+  },
+  {
+   "table": "migr_asyappctzm",
+   "family": "asylum",
+   "zh": "庇护申请"
+  },
+  {
+   "table": "migr_asydcfsta",
+   "family": null,
+   "zh": null
+  },
+  {
+   "table": "SL.UEM.1524.ZS",
+   "family": "unemployment",
+   "zh": "失业率"
+  },
+  {
+   "table": "nrg_pc_204",
+   "family": "electricity_price",
+   "zh": "电价"
+  },
+  {
+   "table": "not_a_table",
+   "family": null,
+   "zh": null
+  }
+ ]
+}

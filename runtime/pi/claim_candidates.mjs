@@ -29,6 +29,9 @@ const label = (name) => (/^[A-Za-z_]+$/.test(name) ? name.replace(/_/g, " ") : "
  * candidate SQL is the operator over `(slice)`; its series_sql is the slice itself, so a chart that shows the slice binds to the claim by the same SQL whatever the operator is.
  * An entity is the combination of the varying columns (a code, a country, a flow's origin and destination, a pair of dimensions); the module never asks what the chart will be.
  * Which specs exist depends only on whether a time column is given. Same input, same specs, same order.
+ * `wholes` ({ <varying column>: [codes] }, from the program's registered totals and aggregates, never the model): the codes of a dimension that stand for its
+ * whole (TOTAL beside the citizens it adds up, siec TOTAL beside its fuels); both slices leave their rows out, so a whole is never ranked, gapped or divided
+ * as one of its own parts.
  */
 export const MAX_ENTITY_DIMS = 3;
 // The entity column is called `name` unless the caller passes one of these: the new route names a place dimension whose codes the data side shows to be
@@ -43,8 +46,43 @@ const CODE = /^[A-Za-z0-9_-]{1,40}$/;
 // registered words, so no candidate reads as a statement about every economy. The words carry no number and no placeholder (the n and the year are the
 // page's selection line, read from the narrow record).
 const SCOPE_PREFIX = /^Among [A-Za-z ]{1,100}, $/;
+// The slices' filters that leave out a dimension's whole codes (buildCandidates `wholes`), on a column alias ("", "a.", "b."); each key is one of the varying
+// columns and each code a plain code, else the spec is refused.
+function wholeFilters(wholes, dims) {
+  if (wholes === undefined) return () => [];
+  const entries = Object.entries(wholes ?? {});
+  for (const [dim, codes] of entries) {
+    if (!dims.includes(dim)) throw new Error(`a whole names one of the varying columns, not ${String(dim).slice(0, 40)}`);
+    if (!Array.isArray(codes) || !codes.length || !codes.every((code) => CODE.test(String(code)))) throw new Error("a whole names its codes (letters, digits, _ and -)");
+  }
+  return (alias) => entries.map(([dim, codes]) => `${alias}${quote(dim)} NOT IN (${codes.map((code) => `'${code}'`).join(", ")})`);
+}
+// The display side (new route): `names` ({ <varying column>: { <code>: <reviewed name> } }, the name table's, sent by the program) and
+// `measure_word` (the table's reviewed short measure name). Each spec then also carries `display`: the same template built with the measure word
+// (or "value" when there is none, never the column name), filled by materializeCandidates from the same rows with each entity code swapped for its
+// name. The claim template, its SQL and what its fill binds stay the code's: the name is shown to the model only, never registered or bound.
+const WORD = /^[^\u0000-\u001f{}0-9０-９]{1,40}$/u;
+export const displayWord = (word) => (typeof word === "string" && WORD.test(word.trim()) && word.trim() ? word.trim() : "value");
+const plain = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const withDisplay = (specs, shown, column, dims, names) => {
+  if (!plain(names) || !Object.values(names).every(plain)) throw new Error("names are { <varying column>: { <code>: <name> } }");
+  return displayed(specs, shown, column, dims);
+};
+const displayed = (specs, shown, column, dims) => specs.map((s, i) => {
+  if (shown[i].kind !== s.kind || shown[i].sql !== s.sql) throw new Error("the display specs do not line up with the claim specs");
+  return { ...s, display: { template: shown[i].template, column, dims } };
+});
 export function buildCandidates(spec) {
-  const { ref, measure, time, entity: alias, cut, scope } = spec ?? {};
+  const specs = buildSpecs(spec, label(spec?.measure));
+  if (spec?.names === undefined) return specs;
+  const dims = Array.isArray(spec?.dimensions) ? spec.dimensions : [spec?.dimension];
+  return withDisplay(specs, buildSpecs(spec, displayWord(spec.measure_word)), spec.entity ?? "name", dims, spec.names);
+}
+// `parts_of_whole` ({ dim, whole, parts }, from the program's registered whole of one varying column: its one whole code and the file's other codes of
+// that column): a part's share is its value over the whole row's own value, the whole code's row of the same file at the same time (and, when other
+// columns vary, the same member); no code is ever summed into a whole. A missing or doubled whole row gives a null share, and the filler drops it.
+function buildSpecs(spec, word) {
+  const { ref, measure, time, entity: alias, cut, scope, wholes, parts_of_whole: composition } = spec ?? {};
   if (alias !== undefined && !ENTITY_ALIASES.includes(alias)) throw new Error(`candidate entity column must be one of ${ENTITY_ALIASES.join(", ")}, not ${String(alias).slice(0, 40)}`);
   const n = alias ?? "name";
   const dims = Array.isArray(spec?.dimensions) ? spec.dimensions : [spec?.dimension];
@@ -54,7 +92,6 @@ export function buildCandidates(spec) {
   const m = quote(measure);
   const t = time ? quote(time) : null;
   const src = `'${ref}'`;
-  const word = label(measure);
   const latest = t ? `(SELECT MAX(${t}) FROM ${src})` : null;
   const earliest = t ? `(SELECT MIN(${t}) FROM ${src})` : null;
   const entity = (alias = "") => (ds.length === 1 ? `${alias}${ds[0]}` : ds.map((d) => `CAST(${alias}${d} AS VARCHAR)`).join(" || ' / ' || "));
@@ -67,19 +104,28 @@ export function buildCandidates(spec) {
     const total = cut.total ?? null;
     if (total !== null && (typeof total !== "string" || !CODE.test(total) || members.includes(total))) throw new Error("a cut's total is one code outside its members, or null");
   }
+  const keepOut = wholeFilters(wholes, dims);
+  if (composition !== undefined) {
+    if (cut !== undefined) throw new Error("a table is either a cut or a composition, not both");
+    const { dim, whole, parts } = composition ?? {};
+    if (!dims.includes(dim)) throw new Error(`a composition names one of the varying columns, not ${String(dim).slice(0, 40)}`);
+    if (typeof whole !== "string" || !CODE.test(whole)) throw new Error("a composition's whole is one code (letters, digits, _ and -)");
+    if (!Array.isArray(parts) || parts.length < 2 || !parts.every((code) => CODE.test(String(code))) || parts.includes(whole)) throw new Error("a composition names two part codes or more, none of them its whole");
+    if (!(wholes?.[dim] ?? []).includes(whole) || Object.keys(wholes ?? {}).length !== 1) throw new Error("a composition's whole is the one registered whole of its column");
+  }
   if (scope !== undefined) {
     if (cut !== undefined) throw new Error("a table is either a cut or a scope, not both");
     if (typeof scope?.prefix !== "string" || !SCOPE_PREFIX.test(scope.prefix)) throw new Error("a scope's prefix is registered words of the form \"Among <letters and spaces>, \"");
   }
-  const where = [t ? `${t} = ${latest}` : null, cut ? `${ds[0]} IN (${cut.members.map((code) => `'${code}'`).join(", ")})` : null].filter(Boolean);
+  const where = [t ? `${t} = ${latest}` : null, cut ? `${ds[0]} IN (${cut.members.map((code) => `'${code}'`).join(", ")})` : null, ...keepOut("")].filter(Boolean);
   // slice 1: every entity at the latest time (or the whole file when there is no time); a cut keeps its members only
   const level = `SELECT ${entity()} AS ${n}, ${m} AS value${t ? `, ${t} AS year` : ""} FROM ${src}${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY ${n}`;
   // slice 2: every entity's move from the first to the last time
   const on = ds.map((d) => `a.${d} = b.${d}`).join(" AND ");
-  const move = t ? `SELECT ${entity("a.")} AS ${n}, a.${m} AS from_value, b.${m} AS to_value, b.${m} - a.${m} AS change, a.${t} AS from_year, b.${t} AS to_year FROM ${src} a JOIN ${src} b ON ${on} WHERE a.${t} = ${earliest} AND b.${t} = ${latest} ORDER BY ${n}` : null;
+  const move = t ? `SELECT ${entity("a.")} AS ${n}, a.${m} AS from_value, b.${m} AS to_value, b.${m} - a.${m} AS change, a.${t} AS from_year, b.${t} AS to_year FROM ${src} a JOIN ${src} b ON ${on} WHERE ${[`a.${t} = ${earliest}`, `b.${t} = ${latest}`, ...keepOut("a."), ...keepOut("b.")].join(" AND ")} ORDER BY ${n}` : null;
   const out = [];
   const scoped = (template) => (scope === undefined ? template : `${scope.prefix}${/^[A-Z][a-z]/.test(template) ? template[0].toLowerCase() + template.slice(1) : template}`);
-  const add = (kind, claim_kind, sql, template, series_sql = null) => out.push({ kind, claim_kind, sql, template: scoped(template), ...(series_sql ? { series_sql } : {}) });
+  const add = (kind, claim_kind, sql, template, series_sql = null, extra = {}) => out.push({ kind, claim_kind, sql, template: scoped(template), ...(series_sql ? { series_sql } : {}), ...extra });
   const over = (slice, select, tail = "") => `SELECT ${select} FROM (${slice}) s${tail}`;
   const top = (dir) => over(level, `${n}, value${yearCol}`, ` ORDER BY value ${dir}, ${n} LIMIT 1`);
   add("rank_top", "comparative", top("DESC"), `{first.${n}} has the highest ${word}${inYear}: {first.value}.`, level);
@@ -108,7 +154,17 @@ export function buildCandidates(spec) {
   add("extreme_gap", "quantitative", over(level, `MAX(value) - MIN(value) AS gap${t ? ", MAX(year) AS year" : ""}`), `The gap between the highest and the lowest ${word}${inYear} is {first.gap}.`, level);
   // "N times the lowest" reads only over positive values: a lowest at or below zero gives no ratio (null), so the filler drops it.
   add("top_to_bottom_ratio", "quantitative", over(level, `ROUND(MAX(value) / CASE WHEN MIN(value) > 0 THEN MIN(value) END, 1) AS ratio${t ? ", MAX(year) AS year" : ""}`), `The highest ${word}${inYear} is {first.ratio} times the lowest.`, level);
-  add("share_of_total", "quantitative", over(level, `${n}, ROUND(value / NULLIF((SELECT SUM(value) FROM (${level})), 0) * 100, 1) AS share${yearCol}`, ` ORDER BY value DESC, ${n} LIMIT 1`), `{first.${n}} accounts for {first.share} percent of the total${inYear}.`, level);
+  if (composition) {
+    // each part's row (at the latest time) beside the whole row of the same time and the same member: the denominator is that row's own value
+    const P = quote(composition.dim);
+    const others = ds.filter((d) => d !== P);
+    const whole = `(SELECT MAX(w.${m}) FROM ${src} w WHERE ${[`w.${P} = '${composition.whole}'`, ...(t ? [`w.${t} = p.${t}`] : []), ...others.map((d) => `w.${d} = p.${d}`)].join(" AND ")} HAVING COUNT(*) = 1)`;
+    const shares = `SELECT ${entity("p.")} AS ${n}, p.${m} AS value, ROUND(p.${m} / NULLIF(${whole}, 0) * 100, 1) AS share${t ? `, p.${t} AS year` : ""} FROM ${src} p WHERE ${[`p.${P} IN (${composition.parts.map((code) => `'${code}'`).join(", ")})`, ...(t ? [`p.${t} = ${latest}`] : [])].join(" AND ")} ORDER BY ${n}`;
+    // any part without its whole row sorts first, so the filler refuses the null: "the largest share" is never read off fewer parts than the file holds
+    const best = (by) => over(shares, `${n}, share${yearCol}`, ` ORDER BY share IS NULL DESC, ${by} DESC, ${n} LIMIT 1`);
+    if (!others.length) add("share_of_total", "quantitative", best("value"), `{first.${n}} accounts for {first.share} percent of the total ${word}${inYear}, the largest share.`, level, { whole_row: true });
+    else add("share_of_total", "quantitative", best("share"), `Of each member's own total ${word}${inYear}, the largest share is {first.${n}}: {first.share} percent.`, level, { whole_row: true });
+  } else add("share_of_total", "quantitative", over(level, `${n}, ROUND(value / NULLIF((SELECT SUM(value) FROM (${level})), 0) * 100, 1) AS share${yearCol}`, ` ORDER BY value DESC, ${n} LIMIT 1`), `{first.${n}} accounts for {first.share} percent of the total${inYear}.`, level);
   if (t) {
     // a rise only among places that rose, a fall only among those that fell (review 11-08: "changed the most upward" was said of
     // a place that fell when every place fell); a page with none of one kind has no such candidate
@@ -125,24 +181,55 @@ export function buildCandidates(spec) {
  * A spec whose SQL returns no rows, or whose template the filler refuses on those rows (a null from a zero total, say), is not a candidate: it is listed
  * in `dropped` with the reason. Ids are literal c1..cn over what is left. A failing `runSql` is not swallowed.
  */
-export async function materializeCandidates({ specs, runSql, fill }) {
+export async function materializeCandidates({ specs, runSql, fill, names }) {
   const candidates = [];
   const dropped = [];
   for (const spec of specs) {
     const rows = await runSql(spec.sql);
     if (!Array.isArray(rows) || rows.length === 0) { dropped.push({ kind: spec.kind, why: "the SQL returned no rows" }); continue; }
-    let text;
-    try { text = fill(spec.template, rows).text; } catch (error) { dropped.push({ kind: spec.kind, why: String(error?.message ?? error).slice(0, 200) }); continue; }
-    candidates.push({ id: `c${candidates.length + 1}`, kind: spec.kind, claim_kind: spec.claim_kind, sql: spec.sql, template: spec.template, ...(spec.series_sql ? { series_sql: spec.series_sql } : {}), text });
+    let text, shown;
+    try {
+      text = fill(spec.template, rows).text;
+      if (spec.display) shown = shownText(spec.display, rows, names, fill);
+    } catch (error) { dropped.push({ kind: spec.kind, why: String(error?.message ?? error).slice(0, 200) }); continue; }
+    candidates.push({ id: `c${candidates.length + 1}`, kind: spec.kind, claim_kind: spec.claim_kind, sql: spec.sql, template: spec.template, ...(spec.series_sql ? { series_sql: spec.series_sql } : {}), text, ...(shown !== undefined ? { shown } : {}) });
   }
   return { candidates, dropped };
+}
+
+// A name the sheet may show: the name table's own text, no digit (a digit in a sentence is a typed number) and no control character.
+const SHOWN_NAME = /^[^\u0000-\u001f0-9０-９{}]{1,40}$/u;
+/** The display sentence of a spec: its display template filled from the same rows, the entity cell (one code per varying column, joined by " / ")
+ *  swapped for the names `names` gives each code. In a column `names` names, a code with no name, or a name with a digit, throws, so the candidate is
+ *  dropped: the sheet never falls back to a code there. */
+export function shownText(display, rows, names, fill) {
+  const { template, column, dims } = display;
+  let named = rows;
+  if (template.includes(`{first.${column}}`)) {
+    const row = rows[0] ?? {};
+    const codes = String(row[column] ?? "").split(" / ");
+    if (codes.length !== dims.length) throw new Error(`the entity ${String(row[column]).slice(0, 40)} is not one code per varying column`);
+    const zh = codes.map((code, i) => {
+      // a column the program sent no names for (no name scheme in the name table, e.g. citizen) keeps its codes, as before: dropping every
+      // candidate that names it would leave the sheet empty
+      if (!plain(names?.[dims[i]])) return code;
+      const name = names[dims[i]][code];
+      if (typeof name !== "string" || !name.trim()) throw new Error(`no reviewed name for ${dims[i]} ${code.slice(0, 40)}, so the sentence is not shown`);
+      if (!SHOWN_NAME.test(name.trim())) throw new Error(`the name of ${dims[i]} ${code.slice(0, 40)} holds a digit or a mark a sentence cannot show`);
+      return name.trim();
+    });
+    named = [{ ...row, [column]: zh.join(" / ") }, ...rows.slice(1)];
+  }
+  return fill(template, named).text;
 }
 
 const canonical = (value) => JSON.stringify(value, (_k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
 
 /** The record the model sees and the program keeps. Marked candidate_only; it records, it is never read back (there is no reader in this module). */
+// With names (new route) the sheet's text is the shown sentence (names and the measure word); the claim sentence the picks register stays the
+// candidate's own `text`, filled from the codes, and is kept beside it as claim_text.
 export function sheetRecord(candidates) {
-  const list = candidates.map(({ id, kind, sql, template, text }) => ({ id, kind, sql, template, text }));
+  const list = candidates.map(({ id, kind, sql, template, text, shown }) => ({ id, kind, sql, template, text: shown ?? text, ...(shown !== undefined ? { claim_text: text } : {}) }));
   const key = createHash("sha256").update(canonical(list)).digest("hex").slice(0, 16);
   return { path: `${SHEET_PREFIX}${key}.json`, record: { schema_version: "0.1.0", kind: "candidate_sheet", candidate_only: true, candidates: list } };
 }
@@ -215,11 +302,16 @@ export const PLACE_DIMS = /^(geo|country|ref_area)$/i;
 export const ONE_KINDS = Object.freeze(["one_change", "one_peak", "one_low"]);
 
 /** The candidate specs of one place over time (dimensions: the one place column). The series is the whole line, every time in order. */
-export function buildOnePlace({ ref, dimensions, measure, time, entity: alias }) {
+export function buildOnePlace(spec) {
+  const specs = onePlaceSpecs(spec, label(spec?.measure));
+  if (spec?.names === undefined) return specs;
+  return withDisplay(specs, onePlaceSpecs(spec, displayWord(spec.measure_word)), spec.entity ?? "name", [spec.dimensions[0]], spec.names);
+}
+function onePlaceSpecs({ ref, dimensions, measure, time, entity: alias }, word) {
   if (alias !== undefined && !ENTITY_ALIASES.includes(alias)) throw new Error(`candidate entity column must be one of ${ENTITY_ALIASES.join(", ")}, not ${String(alias).slice(0, 40)}`);
   if (!DATA_REF.test(String(ref))) throw new Error(`candidate data reference must be a data/ file name: ${String(ref).slice(0, 60)}`);
   if (!Array.isArray(dimensions) || dimensions.length !== 1 || !time) throw new Error("a one-place line takes one place column and a time column");
-  const n = alias ?? "name", d = quote(dimensions[0]), m = quote(measure), t = quote(time), src = `'${ref}'`, word = label(measure);
+  const n = alias ?? "name", d = quote(dimensions[0]), m = quote(measure), t = quote(time), src = `'${ref}'`;
   const series = `SELECT ${d} AS ${n}, ${m} AS value, ${t} AS year FROM ${src} ORDER BY year`;
   const at = (dir) => `SELECT ${d} AS ${n}, ${m} AS value, ${t} AS year FROM ${src} ORDER BY ${m} ${dir}, ${t} DESC LIMIT 1`;
   return [
@@ -265,16 +357,35 @@ export function detectRoles({ header, rows, dimensions, time, measure, qualifier
   return { ok: true, dimensions: varying, time, measure, varying, times: new Set(rows.map((row) => row[t])).size };
 }
 
+/**
+ * The composition a file's candidates may state shares of, from the program's wholes and the file's own rows (`file` = { header, rows }): when exactly one
+ * dimension has a whole and it is one code, that code is the whole and the file's other codes of the dimension are its parts (the asked codes the program's
+ * registry did not read as a whole, so no part is an aggregate of another asked part). The share's denominator is the whole row's own value; no code is
+ * summed. undefined otherwise.
+ */
+export function filePartsOfWhole(wholes, header, rows) {
+  const entries = Object.entries(wholes ?? {});
+  if (entries.length !== 1 || entries[0][1].length !== 1) return undefined;
+  const [dim, [whole]] = entries[0];
+  const at = header.indexOf(dim);
+  const parts = [...new Set(rows.map((row) => row[at]))].filter((code) => code !== whole).sort();
+  return at >= 0 && parts.length >= 2 ? { dim, whole, parts } : undefined;
+}
+
 /** The candidates for a prepared data file, without the sum kinds. Same inputs and same data, same candidates, same ids. `dropped` says why a kind is missing. */
-export async function programCandidates({ ref, dimensions, measure, time, times, runSql, fill, seriesMaxRows, entity, cut, scope, one }) {
+export async function programCandidates({ ref, dimensions, measure, time, times, runSql, fill, seriesMaxRows, entity, cut, scope, one, wholes, parts_of_whole: given, file, names, measure_word }) {
+  const parts_of_whole = given ?? (file && wholes && !cut && !one ? filePartsOfWhole(wholes, file.header, file.rows) : undefined);
+  const shown = names !== undefined ? { names, ...(measure_word !== undefined ? { measure_word } : {}) } : {};
   if (one) {
-    const out = await materializeCandidates({ specs: buildOnePlace({ ref, dimensions, measure, time, ...(entity ? { entity } : {}) }), runSql, fill });
+    const out = await materializeCandidates({ specs: buildOnePlace({ ref, dimensions, measure, time, ...(entity ? { entity } : {}), ...shown }), runSql, fill, names });
     return { conclusions: out.candidates, dropped: out.dropped };
   }
-  const specs = buildCandidates({ ref, dimensions, measure, time, ...(entity ? { entity } : {}), ...(cut ? { cut } : {}), ...(scope ? { scope } : {}) });
+  const specs = buildCandidates({ ref, dimensions, measure, time, ...(entity ? { entity } : {}), ...(cut ? { cut } : {}), ...(scope ? { scope } : {}), ...(wholes ? { wholes } : {}), ...(parts_of_whole ? { parts_of_whole } : {}), ...shown });
+  // a share over the whole row's own value (composition) sums nothing, so it is offered; the sum kinds are not
+  const summed = (spec) => SUM_KINDS.includes(spec.kind) && spec.whole_row !== true;
   // A change between the first and the last time needs two of them; with one, "from 2015 to 2015" would be written as a finding.
   const flat = (spec) => (spec.kind.startsWith("change_") || spec.kind.endsWith("_change")) && times === 1;
-  const offered = specs.filter((spec) => !SUM_KINDS.includes(spec.kind) && !flat(spec));
+  const offered = specs.filter((spec) => !summed(spec) && !flat(spec));
   if (cut) {
     for (let i = offered.length - 1; i >= 0; i -= 1) if (!CUT_KINDS.includes(offered[i].kind)) offered.splice(i, 1);
   }
@@ -285,12 +396,13 @@ export async function programCandidates({ ref, dimensions, measure, time, times,
       if (Array.isArray(rows) && rows.length > seriesMaxRows) return { conclusions: [], dropped: [], narrowing: `the series behind the conclusions has ${rows.length} rows and a chart shows at most ${seriesMaxRows}: narrow the filters (fewer codes in the open dimensions, or fewer years)` };
     }
   }
-  const out = await materializeCandidates({ specs: offered, runSql, fill });
-  const sums = specs.filter((spec) => SUM_KINDS.includes(spec.kind)).map((spec) => ({ kind: spec.kind, why: scope ? "the file holds only the economies the program chose; a total over them is not the world's, so not offered" : "sums every code of the dimension, which can include aggregate codes; not offered" }));
-  const flats = specs.filter((spec) => !SUM_KINDS.includes(spec.kind) && flat(spec)).map((spec) => ({ kind: spec.kind, why: "the file holds one time value, so there is no change to report" }));
+  const out = await materializeCandidates({ specs: offered, runSql, fill, names });
+  const sums = specs.filter(summed).map((spec) => ({ kind: spec.kind, why: scope ? "the file holds only the economies the program chose; a total over them is not the world's, so not offered" : "sums every code of the dimension, which can include aggregate codes; not offered" }));
+  const flats = specs.filter((spec) => !summed(spec) && flat(spec)).map((spec) => ({ kind: spec.kind, why: "the file holds one time value, so there is no change to report" }));
   const cuts = cut ? [...CUT_KINDS.filter((kind) => !specs.some((spec) => spec.kind === kind)).map((kind) => ({ kind, why: kind.endsWith("_change") && !time ? "the file has no time column, so there is no change to report" : "the table holds no total row to divide by; not offered" })),
     ...buildCandidates({ ref, dimensions, measure, time }).map((spec) => spec.kind).filter((kind) => !CUT_KINDS.includes(kind)).map((kind) => ({ kind, why: `the table holds only the top ${cut.members.length} codes, so this would be read off the cut; not offered` }))] : [];
-  return { conclusions: out.candidates, dropped: [...out.dropped, ...(cut ? flats.filter((item) => CUT_KINDS.includes(item.kind)) : [...flats, ...sums]), ...cuts] };
+  const left = Object.entries(wholes ?? {}).map(([dim, codes]) => ({ kind: "whole_codes", why: `${dim} ${codes.join(", ")}: the dimension's registered whole, so no candidate ranks it among its own parts; left out of every candidate` }));
+  return { conclusions: out.candidates, dropped: [...out.dropped, ...(cut ? flats.filter((item) => CUT_KINDS.includes(item.kind)) : [...flats, ...sums]), ...cuts, ...left] };
 }
 
 /**

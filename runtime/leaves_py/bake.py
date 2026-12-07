@@ -1,10 +1,11 @@
 """Bake: one page laid out once in headless Chrome, its layout scripts run and then dropped, so the page keeps only the
-renderer's ready script. One JSON line in {"html", "ready", "width"}, one line out {"html", "ms", "type"} or {"error"}.
+renderer's ready script. One JSON line in {"html", "ready", "width"}, one line out {"html", "ms", "type", "layout"} or {"error"}.
 The page is opened from a local file with every host unresolvable and, while it bakes, a content policy that blocks every
 request it would make; each blocked request is left on the page as a mark and any mark is an error, never let through.
 Once laid out, the page's text is checked where Chrome put it (QA below: out of its svg, over another text, on a line, over a
 box edge, past the page's width), html layers included; any finding is an error, but for the two the line rule lets through (LINE_RULE).
-Every text's size and contrast are measured there too and returned as "type", for layer 1 to hold to its floors (TYPE below).
+Every text's size and contrast are measured there too and returned as "type", for layer 1 to hold to its floors (TYPE below),
+and what the page lays out as "layout", for layer 1 to hold to what its leaf declared (LAYOUT_JS below).
 Layer 1 compares the texts before and after (next_leaf::bake)."""
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from html import unescape as html_unescape
@@ -43,9 +44,43 @@ QA = {"qa.js": "226ea0d3d9c9897f9e51c113de2af2fdb95c40f99f01515dc3018c2e9becc218
       "text-line-clash.js": "130b7d0fa07d606b9115b587a89516a7b078a970735d7294227acae68f220ef4",
       "text-line-hits.js": "34a93b56c7ce40783bb7d904cfc99306cdabb8e6a67e97e0143aa881fa826563",
       "page-width.js": "157b1eb25ccbedf7a34c4b85d5af90089eba5da85d5b9b6b10f4c1ba70ebc641",
-      "type-contrast.js": "a965bde748be6b980004ec7ddc6616b6f89fda7552c2a74c466f9d7d82d70bdb"}
+      "type-contrast.js": "bdcb55c0eb460f881755da9c9df7190e4c271ac43d45f58b19948bdb53bdc09e"}
+# The words over a picture (this repo's own, 12-03, after q4's section 3: a paragraph drawn over the small multiples' title, which none of the
+# checks above reads, as qa.js and the line checks read the texts of one svg and the notes of one layer): an html heading or paragraph whose
+# box crosses a chart's svg box by more than 2 px each way, a finding ("page: text over a picture: ...") like the page-box check's.
+BLOCK_JS = r"""() => { // page check: html words (headings, paragraphs) over a picture: a text block whose box crosses a chart's svg box
+  const out = [], pics = [...document.querySelectorAll('svg')].filter((s) => !s.closest('defs,clipPath,mask') && s.getBoundingClientRect().width >= 40 && s.getBoundingClientRect().height >= 40);
+  for (const t of document.querySelectorAll('h1, h2, h3, p, li, figcaption')) {
+    if (t.closest('svg,script,style') || !t.textContent.trim() || getComputedStyle(t).display === 'none') continue;
+    const a = t.getBoundingClientRect(); if (a.width < 4 || a.height < 4) continue;
+    for (const s of pics) {
+      if (s.contains(t) || t.contains(s)) continue;
+      const b = s.getBoundingClientRect(), ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (ox > 2 && oy > 2) { out.push(`text over a picture: ${t.textContent.trim().slice(0, 16)}`); break; }
+    }
+  }
+  return out.join('\n') || 'clean';
+}"""
 # The keys of type-contrast.js's result, each of which the bake's "type" must hold.
 TYPE = ("min_font_px", "min_contrast_body", "min_contrast_large", "texts", "unmeasured", "below")
+# What the laid-out page lays out, measured and not judged here (layer 1's layout_check holds it to the leaf's declared
+# knobs.spec.intent): its story root's data-layout (none without one); its opening ("picture:" and the scene its div of class
+# opening names in data-drawn, else "strip" when the strip layer is drawn, else "none"); each section with a data-id in
+# document order, one with a data-aside set aside and counted; their tops on the page as Chrome put them, whether those never go
+# up the page, and the most sections at one top (a row).
+LAYOUT_JS = """() => {
+  const root = document.querySelector('div.story'), open = document.querySelector('div.opening');
+  const opening = open ? 'picture:' + (open.getAttribute('data-drawn') || '') : document.querySelector('[data-layer="illus_strip"]') ? 'strip' : 'none';
+  const sections = [], tops = []; let asides = 0;
+  for (const s of document.querySelectorAll('section[data-id]')) {
+    if (s.hasAttribute('data-aside')) { asides += 1; continue; }
+    sections.push(s.getAttribute('data-id')); tops.push(Math.round(s.getBoundingClientRect().top + scrollY));
+  }
+  return JSON.stringify({layout: root ? root.getAttribute('data-layout') : null, opening, sections, asides, tops,
+    in_order: tops.every((t, i) => i === 0 || tops[i - 1] <= t), columns: Math.max(0, ...tops.map((t) => tops.filter((u) => u === t).length))});
+}"""
+# The keys of LAYOUT_JS's result, each of which the bake's "layout" must hold.
+LAYOUT = ("layout", "opening", "sections", "asides", "tops", "in_order", "columns")
 BASE = "map.base"  # the base map's layer: its borders and coastlines are background (the sea box's edge is not)
 
 def own(h):
@@ -99,7 +134,9 @@ def checks():
             f'try{{mark("data-bake-lines",({src["text-line-clash.js"]})())}}catch(e){{add("line: failed: "+e)}}'
             f'try{{mark("data-bake-hits",({src["text-line-hits.js"]})())}}catch(e){{add("line hits: failed: "+e)}}'
             f'try{{var r=({src["page-width.js"]})();if(r!=="clean")r.split("\\n").forEach(function(s){{add("page: "+s)}})}}catch(e){{add("page: failed: "+e)}}'
+            f'try{{var r=({BLOCK_JS})();if(r!=="clean")r.split("\\n").forEach(function(s){{add("page: "+s)}})}}catch(e){{add("page: failed: "+e)}}'
             f'try{{mark("data-bake-type",({src["type-contrast.js"]})())}}catch(e){{add("type: failed: "+e)}}'
+            f'try{{mark("data-bake-layout",({LAYOUT_JS})())}}catch(e){{add("layout: failed: "+e)}}'
             'f.forEach(function(s){mark("data-bake-qa",s)});mark("data-bake-qa-ran","1")},1500)})</script>')
 
 def chrome(env=None):
@@ -169,11 +206,16 @@ def bake(req):
     except ValueError: measured = None
     if not isinstance(measured, dict) or any(k not in measured for k in TYPE):
         return {"error": "the type check left no result on the laid-out page"}
-    dom = re.sub(r'<meta data-bake-(?:qa-ran|lines|hits|layers|type)="[^"]*">', "", dom)
+    laid = got("data-bake-layout")
+    try: layout = json.loads(laid[0]) if len(laid) == 1 else None
+    except ValueError: layout = None
+    if not isinstance(layout, dict) or any(k not in layout for k in LAYOUT):
+        return {"error": "the layout measure left no result on the laid-out page"}
+    dom = re.sub(r'<meta data-bake-(?:qa-ran|lines|hits|layers|type|layout)="[^"]*">', "", dom)
     dom = re.sub(r'<meta data-bake="1"[^>]*>', "", dom, count=1)
     kept = re.sub(r"<script\b[^>]*>(.*?)</script>", lambda m: m.group(0) if m.group(1) == req["ready"] else "", dom, flags=re.S)
     lead = "<!doctype html>" if req["html"].lstrip()[:15].lower() == "<!doctype html>" else ""
-    return {"html": lead + kept, "ms": ms, "type": measured}
+    return {"html": lead + kept, "ms": ms, "type": measured, "layout": layout}
 
 if __name__ == "__main__":
     for line in sys.stdin:
