@@ -5613,9 +5613,13 @@ pub(crate) const NEXT_PAGE_CHECKS: [&str; 5] = [
     "text_contrast",
 ];
 /// The program's checks the flow adds after NEXT_PAGE_CHECKS only on some pages, in this order (next_run.rs zeros_check:
-/// a composition page that declares parts 0). A page checks event may name each at most once, after the five; every
-/// check it names must still pass like the five.
-pub(crate) const NEXT_PAGE_CHECKS_WHEN_DECLARED: [&str; 1] = ["zeros_declared"];
+/// a composition page that declares parts 0; fallback_check: a page with an opening; layout_check: a page whose leaf declared
+/// its layout, or that has a story root). A page checks event may name each at most once, after the five and in this order;
+/// every check it names must still pass like the five. An event that says its page has an opening ("opening": true) must
+/// name no_silent_fallback, one that says its leaf declared a layout ("intent": true) layout_declared; one with no such key
+/// (an older binary's) need not.
+pub(crate) const NEXT_PAGE_CHECKS_WHEN_DECLARED: [&str; 3] =
+    ["zeros_declared", "no_silent_fallback", "layout_declared"];
 
 /// What keeps the publication in publications/<dir>/ (its html at `html_ref`, `sha` the hash of those bytes on disk now)
 /// from the program's page checks, None when the flow's last page checks event of it measured those bytes, names exactly
@@ -5643,8 +5647,8 @@ fn next_page_checks_gap(events: &[Value], dir: &str, html_ref: &str, sha: &str) 
         .map(|check| check["name"].as_str().unwrap_or("?"))
         .collect();
     let (five, more) = names.split_at(names.len().min(NEXT_PAGE_CHECKS.len()));
-    let more_known = more.len() <= NEXT_PAGE_CHECKS_WHEN_DECLARED.len()
-        && NEXT_PAGE_CHECKS_WHEN_DECLARED.starts_with(more);
+    let mut declared = NEXT_PAGE_CHECKS_WHEN_DECLARED.iter();
+    let more_known = more.iter().all(|m| declared.any(|d| d == m));
     if five != NEXT_PAGE_CHECKS || !more_known {
         return Some(format!(
             "its page checks are {}, not the program's {} (then {} only on a page that declares it)",
@@ -5652,6 +5656,24 @@ fn next_page_checks_gap(events: &[Value], dir: &str, html_ref: &str, sha: &str) 
             NEXT_PAGE_CHECKS.join(", "),
             NEXT_PAGE_CHECKS_WHEN_DECLARED.join(", ")
         ));
+    }
+    // a page the flow says has an opening slot, or whose leaf declared its layout, has its check; an event with no such key
+    // is an older binary's
+    for (key, check, what) in [
+        (
+            "opening",
+            "no_silent_fallback",
+            "its page has an opening (opening: true)",
+        ),
+        (
+            "intent",
+            "layout_declared",
+            "its leaf declared a layout (intent: true)",
+        ),
+    ] {
+        if event[key] == true && !more.contains(&check) {
+            return Some(format!("{what}, and its page checks name no {check}"));
+        }
     }
     let failed: Vec<String> = checks
         .iter()
@@ -9977,6 +9999,63 @@ mod tests {
         assert!(named(&publication_errors(root), "measured other bytes"));
     }
 
+    /// layout_declared after the five: on a page whose checks event says "intent": true it must be there and pass, alone or
+    /// after zeros_declared and no_silent_fallback; with "intent": false, or no such key (an older binary's event), it may be left out, as before.
+    #[test]
+    fn a_page_whose_leaf_declared_its_layout_must_name_layout_declared() {
+        let (temp, key) = build_publication_fixture(true, true);
+        let root = temp.path();
+        let manifest = format!("publications/{key}/manifest.json");
+        fs::create_dir_all(root.join("runtime")).unwrap();
+        fs::write(root.join("runtime/next-page.json"), "{}").unwrap();
+        let errors = |intent: Option<bool>, extra: &[(&str, bool)]| {
+            let mut event = page_checks_event(&key, &key, &[]);
+            if let Some(intent) = intent {
+                event["intent"] = serde_json::json!(intent);
+            }
+            for (name, passed) in extra {
+                event["checks"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(serde_json::json!({"name": name, "passed": passed, "measured": {}}));
+            }
+            write_events(root, &[event, vision_event(&manifest, true)]);
+            publication_errors(root)
+        };
+        let gap = |errors: &[String], want: &str| {
+            errors.iter().any(|e| {
+                e.contains("has no passing page checks of its bytes (next_page_checks)")
+                    && e.contains(want)
+            })
+        };
+        let layout: &[(&str, bool)] = &[("layout_declared", true)];
+        let both: &[(&str, bool)] = &[("zeros_declared", true), ("layout_declared", true)];
+        let all: &[(&str, bool)] = &[
+            ("zeros_declared", true),
+            ("no_silent_fallback", true),
+            ("layout_declared", true),
+        ];
+        for (intent, extra) in [
+            (Some(true), layout),
+            (Some(true), both),
+            (Some(true), all),
+            (None, &[][..]),
+            (Some(false), &[][..]),
+        ] {
+            let got = errors(intent, extra);
+            assert!(got.is_empty(), "{intent:?} {extra:?}: {got:?}");
+        }
+        let absent = errors(Some(true), &[]);
+        assert!(gap(&absent, "name no layout_declared"), "{absent:?}");
+        let failed = errors(Some(true), &[("layout_declared", false)]);
+        assert!(gap(&failed, "failed layout_declared"), "{failed:?}");
+        let swapped = errors(
+            Some(true),
+            &[("layout_declared", true), ("zeros_declared", true)],
+        );
+        assert!(gap(&swapped, "not the program's"), "{swapped:?}");
+    }
+
     /// A composition page that declares parts 0 gets the program's zeros_declared after the five (next_run.rs zeros_check):
     /// the five then it, passed, is no gap; it failed or passed as text is a failed check; it twice, before the five, in
     /// place of one of them, or any other check after the five is not the program's list.
@@ -10052,6 +10131,44 @@ mod tests {
             let errors = publication_errors(root);
             assert!(named(&errors, want), "{want}: {errors:?}");
         }
+    }
+
+    /// no_silent_fallback after the five: on a page whose checks event says "opening": true it must be there and pass; with
+    /// "opening": false, or no such key (an older binary's event), it may be left out, as before.
+    #[test]
+    fn a_page_with_an_opening_must_name_no_silent_fallback() {
+        let (temp, key) = build_publication_fixture(true, true);
+        let root = temp.path();
+        let manifest = format!("publications/{key}/manifest.json");
+        fs::create_dir_all(root.join("runtime")).unwrap();
+        fs::write(root.join("runtime/next-page.json"), "{}").unwrap();
+        let errors = |opening: Option<bool>, check: Option<bool>| {
+            let mut event = page_checks_event(&key, &key, &[]);
+            if let Some(opening) = opening {
+                event["opening"] = serde_json::json!(opening);
+            }
+            if let Some(passed) = check {
+                event["checks"].as_array_mut().unwrap().push(
+                    serde_json::json!({"name": "no_silent_fallback", "passed": passed, "measured": {}}),
+                );
+            }
+            write_events(root, &[event, vision_event(&manifest, true)]);
+            publication_errors(root)
+        };
+        let gap = |errors: &[String], want: &str| {
+            errors.iter().any(|e| {
+                e.contains("has no passing page checks of its bytes (next_page_checks)")
+                    && e.contains(want)
+            })
+        };
+        for (opening, check) in [(Some(true), Some(true)), (None, None), (Some(false), None)] {
+            let got = errors(opening, check);
+            assert!(got.is_empty(), "{opening:?} {check:?}: {got:?}");
+        }
+        let absent = errors(Some(true), None);
+        assert!(gap(&absent, "name no no_silent_fallback"), "{absent:?}");
+        let failed = errors(Some(true), Some(false));
+        assert!(gap(&failed, "failed no_silent_fallback"), "{failed:?}");
     }
 
     /// A new-route publication's passing browser QA must hold exactly one 1440 screenshot whose bytes on disk hash to the

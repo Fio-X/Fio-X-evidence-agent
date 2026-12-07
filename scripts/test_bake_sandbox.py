@@ -82,6 +82,36 @@ class PageWidth(unittest.TestCase):
 
 
 @unittest.skipUnless(bake.chrome(), "no Chrome to bake in")
+class LayoutMeasure(unittest.TestCase):
+    """The bake's layout measure (LAYOUT_JS) on the laid-out page, which layer 1 holds to the leaf's declared layout."""
+    def laid(self, body):
+        got = bake.bake({"html": f'<!doctype html><meta charset="utf-8"><body style="margin:0"><div class="pg" style="width:1200px">{body}</div></body>', "ready": "", "width": 1440})
+        self.assertIn("layout", got, got.get("error"))
+        self.assertNotIn("data-bake", got["html"])
+        return got["layout"]
+
+    SEC = '<section class="sec" data-id="{}" style="position:absolute;left:{}px;top:{}px;width:500px;height:80px"{}><p>节</p></section>'
+
+    def page(self, secs, opening='<div class="opening" data-drawn="people.share"><svg width="10" height="10"></svg></div>'):
+        body = "".join(self.SEC.format(i, x, y, extra) for i, x, y, extra in secs)
+        return f'{opening}<div class="story" data-layout="arc" style="position:relative;height:600px">{body}</div>'
+
+    def test_sections_are_read_in_document_order_by_where_they_sit_and_the_legend_is_set_aside(self):
+        got = self.laid(self.page([("a", 0, 0, ""), ("legend", 0, 100, ' data-aside="legend"'), ("b", 0, 200, ""), ("c", 600, 200, "")]))
+        self.assertEqual({k: got[k] for k in ("layout", "opening", "sections", "asides", "in_order", "columns")},
+                         {"layout": "arc", "opening": "picture:people.share", "sections": ["a", "b", "c"], "asides": 1, "in_order": True, "columns": 2})
+        self.assertEqual(got["tops"][1], got["tops"][2])
+
+    def test_a_section_placed_above_the_one_before_it_is_out_of_order(self):
+        got = self.laid(self.page([("a", 0, 300, ""), ("b", 0, 0, "")], opening=""))
+        self.assertEqual((got["sections"], got["in_order"], got["opening"]), (["a", "b"], False, "none"))
+
+    def test_a_page_with_no_story_root_measures_none_and_a_strip_stands_for_the_opening(self):
+        got = self.laid('<p>标题</p><div class="illus-strip"><svg width="10" height="10"><g data-layer="illus_strip"></g></svg></div>')
+        self.assertEqual((got["layout"], got["opening"], got["sections"], got["columns"]), (None, "strip", [], 0))
+
+
+@unittest.skipUnless(bake.chrome(), "no Chrome to bake in")
 class TypeContrast(unittest.TestCase):
     def typed(self, body):
         got = bake.bake({"html": f'<!doctype html><meta charset="utf-8"><body style="margin:0"><div class="pg" style="width:1200px">{body}</div></body>', "ready": "", "width": 1440})

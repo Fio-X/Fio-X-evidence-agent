@@ -6,7 +6,8 @@
 //! the page's one hero_stat is the first picked claim that shows one value of its own (the claim that answers the question),
 //! its number by value_from, and a claim with neither a body sentence nor the hero is unplaced. The drafts of page title, chart
 //! headings and the text module carry neither placeholder nor number; the title is a label, and a reworded title that asks
-//! is refused (Drafts::titles, next_flow TITLE_RULE). The dek is the frame's until the run gives the page's finding
+//! passes only over a dek that states the finding, a fact placeholder and a comparison word (Drafts::titles, next_flow
+//! TITLE_RULE and lead_gap, user 12-03 22:40). The dek is the frame's until the run gives the page's finding
 //! (with_finding: one sentence on the picked recipe's own facts, its numbers and names placeholders the program fills). The
 //! design pack's reader fields (reader problem, visual thesis, three candidate questions) are drafted from the lead chart's
 //! concept (shape_registry CONCEPTS; the lead is the first chart the page draws a card for, so these and the page title,
@@ -24,8 +25,9 @@
 use std::collections::BTreeMap;
 
 use crate::next_flow::{
-    change_word, level_question, number_not_allowed, place_count_free, placeholders, question_word,
-    unanswered_word, worded_number, year_after_fact_period, year_after_period, Ask, Choice,
+    change_word, lead_gap, level_question, number_not_allowed, place_count_free, placeholders,
+    question_word, unanswered_word, worded_number, year_after_fact_period, year_after_period, Ask,
+    Choice, TextAsk,
 };
 use crate::shape_registry::{
     Concept, Relation, View, BODY_SENTENCES, CARD_FORMS, CONCEPTS, FRAMES, HERO_LABELS,
@@ -101,11 +103,13 @@ pub const SUPERLATIVES: [&str; 7] = ["最高", "最低", "领先", "垫底", "�
 /// How the program chose a chart's places (a World Bank table narrowed by wb-rank-by.json, a Eurostat table cut to the top
 /// codes of its open dimension, estat-narrow.json's words): its own page field (the kicker and the chart's eyebrow), never
 /// model text, so the model can neither drop nor change it. `text` names the count of places the narrow record keeps;
-/// `record` is that record (data/origins), the field's source.
+/// `record` is that record (data/origins), the field's source; `table` the id of the table it narrows, whose quantity's
+/// short name the words name (the knowledge group's MeasureShort, read again with the record).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scope {
     pub text: String,
     pub record: String,
+    pub table: String,
 }
 
 /// The page fields the program drafted, numbered "1".. in order.
@@ -142,6 +146,9 @@ pub struct Drafts {
     /// reworded title that names one with a standing word (Ask::Text members). Empty when the run does not know them.
     pub members: Vec<String>,
     pub unasked: Vec<String>,
+    /// The terms the question writes with a numeral that name no number (next_flow::number_free_text: an age band, a rate's
+    /// base, a coded name such as PM2.5): the text step tells the model it may keep them as written (Ask::Text terms).
+    pub terms: Vec<String>,
 }
 
 /// The one placeholder of a claim template that holds its number: not a time column, not the chart's category column.
@@ -260,6 +267,7 @@ pub fn draft_for(
         places_drawn: None,
         members: Vec::new(),
         unasked: Vec::new(),
+        terms: Vec::new(),
     }
 }
 
@@ -367,6 +375,7 @@ impl Drafts {
             .cloned()
             .collect();
         self.members = names.into_iter().collect();
+        self.terms = crate::next_flow::number_free_terms(question);
         self
     }
 
@@ -414,7 +423,7 @@ impl Drafts {
 
     /// The fourth ask: every drafted field by number, and the slots still needing a Chinese name.
     pub fn ask(&self, slots: Vec<String>) -> Ask {
-        Ask::Text {
+        Ask::Text(Box::new(TextAsk {
             fields: self
                 .fields
                 .iter()
@@ -428,18 +437,31 @@ impl Drafts {
             levels: self.levels(),
             scoped: self.scoped_fields(),
             titles: self.titles(),
+            leads: self.leads(),
             mark: self.scope_mark.clone().unwrap_or_default(),
             places: self.places_drawn,
             members: self.members.clone(),
             unasked: self.unasked.clone(),
-        }
+            terms: self.terms.clone(),
+        }))
     }
 
-    /// The number of the page title's field, which takes a label or a conclusion, never a question.
+    /// The number of the page title's field, which takes a label, a conclusion or a question (next_flow TITLE_RULE), a
+    /// question only over a lead that states the finding (next_flow lead_gap).
     fn titles(&self) -> Vec<String> {
         self.fields
             .iter()
             .position(|(t, _)| *t == Target::PageTitle)
+            .map(Self::number)
+            .into_iter()
+            .collect()
+    }
+
+    /// The number of the lead's field (the dek), which states the finding a question title leaves to it.
+    fn leads(&self) -> Vec<String> {
+        self.fields
+            .iter()
+            .position(|(t, _)| *t == Target::PageDek)
             .map(Self::number)
             .into_iter()
             .collect()
@@ -522,9 +544,16 @@ impl Drafts {
                     && *target == Target::PageTitle
                     && level_question(wording).is_some())
                 || (self.level_title && *target == Target::PageTitle && change_word(wording).is_some())
-                || (*target == Target::PageTitle && question_word(wording).is_some())
+                || crate::next_flow::direction_against(wording, draft).is_some()
+                || crate::next_flow::order_turned(wording, draft).is_some()
+                || (*target == Target::PageTitle
+                    && (question_word(wording).is_some()
+                        || crate::next_flow::colon_label(wording))
+                    && out.get(&Target::PageDek).is_none_or(|lead| {
+                        lead_gap(lead, self.scope_mark.as_deref().unwrap_or_default()).is_some()
+                    }))
             {
-                return Err(format!("{target:?}: the wording does not keep the draft's placeholders, types a number not allowed, asks a level on a change page or titles the page with a question"));
+                return Err(format!("{target:?}: the wording does not keep the draft's placeholders (or the order of two it compares), types a number not allowed, asks a level on a change page, titles the page with a question over a lead that states no finding or says the other way than its draft's number"));
             }
         }
         let mut out = out;
@@ -857,9 +886,10 @@ mod tests {
             Some((Relation::Ranking, View::Slice)),
         );
         assert!(level.level_title && !level.change_title);
-        let Ask::Text { levels, .. } = level.ask(vec![]) else {
+        let Ask::Text(text_ask) = level.ask(vec![]) else {
             unreachable!()
         };
+        let TextAsk { levels, .. } = *text_ask;
         assert_eq!(levels, ["1"]);
         let revise = |d: &Drafts, t: &str| {
             d.revised(&Choice::Text {
@@ -1006,7 +1036,7 @@ mod tests {
     }
 
     /// A page of one year (the column page) is drafted for its lead ranking as before: the level frame, and a title that
-    /// says who is highest passes; one that asks it is refused, as on every page.
+    /// says who is highest passes; one that asks it is refused over the frame's dek, which states no finding (lead_gap).
     #[test]
     fn a_level_page_keeps_the_level_frame_and_a_title_that_says_who_is_highest() {
         let (claims, charts) = q1();
@@ -1232,6 +1262,7 @@ mod tests {
         Scope {
             text: "在人口最多的8个经济体中".into(),
             record: "data/origins/n.json".into(),
+            table: "t".into(),
         }
     }
 
@@ -1412,7 +1443,7 @@ mod tests {
                         .is_ok(),
                     "{kind}"
                 );
-                // the title field is the one the question check holds, on every page
+                // the title field is the one the question check holds, on every page (over the frame's dek, no finding)
                 let asked = ask
                     .check(&json!({"step": "text", "text": {"1": "占比为什么不同"}, "names": {}}))
                     .unwrap_err();
@@ -1611,12 +1642,137 @@ mod tests {
         }
     }
 
-    /// The page title's headline (shape_registry HEADLINES, next_run finding_of fills it as the dek's finding): only the
-    /// tokens finding_of fills, the place's name in each; filled, it types no number, asks nothing and names no year; it
-    /// holds a comparison word or a fact placeholder (a number from the ledger) and a verb, so it states a conclusion, not a
-    /// label; its scoped wording names the page's set ({set}) and holds no ranking word, as the scoped dek's.
+    /// A title may be a question (user 12-03 22:40) where the lead states the finding. Over a dek that is a DEK_FINDINGS
+    /// finding with a comparison word (Rise, Fall, Level, Share, Part: "largest increase", "highest", "ranks first"), unscoped and scoped, a question
+    /// title passes the text check and the second look (revised); over one that only states a change or a rank (Grew,
+    /// Shrank, Position: no comparison word but the scope phrase's) it is refused, the lead's gap named, and over the frame's
+    /// dek (no fact placeholder) too; revised refuses each of those. A label passes over every dek.
     #[test]
-    fn a_headline_states_its_finding_with_no_typed_number() {
+    fn a_question_title_passes_only_over_a_finding_dek_that_compares() {
+        use crate::shape_registry::Finding;
+        const ASKED: &str = "各方的高低如何？";
+        let (claims, charts) = q1();
+        let fill = |template: &str| {
+            template
+                .replace("{name}", "{name.SE}")
+                .replace("{other}", "{name.BE}")
+                .replace("{value}", "{lead}")
+                .replace("{y0}", "{lead0.t}")
+                .replace("{y1}", "{lead1.t}")
+                .replace("{set}", SET)
+        };
+        let title = |wording: &str| json!({"step": "text", "names": {}, "text": {"1": wording}});
+        let unchecked = Choice::Text {
+            text: BTreeMap::from([("1".to_string(), ASKED.to_string())]),
+            names: BTreeMap::new(),
+        };
+        let plain = draft(&claims, &charts, Vec::new());
+        let framed = plain.clone().with_finding(None);
+        let refused = framed.ask(Vec::new()).check(&title(ASKED)).unwrap_err();
+        assert!(
+            refused.problem.starts_with(
+                "field '1': '？' makes it a question; its lead (field 2) prints no number from the data"
+            ),
+            "{}",
+            refused.problem
+        );
+        assert_eq!(refused.allowed["titles"]["lead"], json!(["2"]));
+        assert!(framed.revised(&unchecked).is_err());
+        let mut seen = 0;
+        for (finding, unscoped, scoped) in DEK_FINDINGS {
+            let compares = matches!(
+                finding,
+                Finding::Rise | Finding::Fall | Finding::Level | Finding::Share | Finding::Part
+            );
+            let finding_of = Some((fill(unscoped), fill(scoped)));
+            for drafts in [
+                plain.clone().with_finding(finding_of.clone()),
+                plain
+                    .clone()
+                    .with_scopes(&[Some(by_population())])
+                    .with_finding(finding_of.clone())
+                    .with_scope_mark(Some(SET.to_string())),
+            ] {
+                let kind = format!("{finding:?} scoped {}", drafts.has_scope);
+                let ask = drafts.ask(Vec::new());
+                let checked = ask.check(&title(ASKED));
+                assert_eq!(checked.is_ok(), compares, "{kind}: {checked:?}");
+                if let Err(refused) = &checked {
+                    assert!(
+                        refused.problem.starts_with(
+                            "field '1': '？' makes it a question; its lead (field 2) holds no comparison word"
+                        ),
+                        "{kind}: {}",
+                        refused.problem
+                    );
+                    assert!(
+                        refused
+                            .problem
+                            .ends_with(&format!(", e.g. '{}'", drafts.fields[0].1)),
+                        "{kind}: {}",
+                        refused.problem
+                    );
+                }
+                assert_eq!(drafts.revised(&unchecked).is_ok(), compares, "{kind}");
+                assert!(
+                    ask.check(&title(drafts.fields[0].1.as_str())).is_ok(),
+                    "{kind}: a label"
+                );
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, 2 * DEK_FINDINGS.len());
+    }
+
+    /// A dek whose only bi "than" or zui "most" stands in a compound that compares nothing (next_knowledge COMPARE_FREE_ZH: zhanbi "share", bili "ratio", zuijin "recent")
+    /// states no finding: a question title over it is refused by the text check and by the second look (revised); a dek that
+    /// compares ("is N times ...", "higher than ...", "share higher than ...") still lets it through both.
+    #[test]
+    fn a_question_title_is_refused_over_a_dek_whose_only_comparison_is_a_compound_that_compares_nothing(
+    ) {
+        const ASKED: &str = "各方的高低如何？";
+        let (claims, charts) = q1();
+        let title = json!({"step": "text", "names": {}, "text": {"1": ASKED}});
+        let unchecked = Choice::Text {
+            text: BTreeMap::from([("1".to_string(), ASKED.to_string())]),
+            names: BTreeMap::new(),
+        };
+        let plain = draft(&claims, &charts, Vec::new());
+        for (dek, compares) in [
+            ("{lead1.t}，{name.SE}的可再生能源占比为{lead}", false),
+            ("{lead1.t}，{name.SE}的可再生能源比例为{lead}", false),
+            ("最近，{name.SE}的可再生能源份额为{lead}", false),
+            ("{lead1.t}，{name.SE}的占比是{name.BE}的{lead}倍", true),
+            ("{lead1.t}，{name.SE}比{name.BE}高{lead}", true),
+            ("{lead1.t}，{name.SE}的占比比{name.BE}高{lead}", true),
+        ] {
+            let drafts = plain
+                .clone()
+                .with_finding(Some((dek.to_string(), dek.to_string())));
+            let checked = drafts.ask(Vec::new()).check(&title);
+            assert_eq!(checked.is_ok(), compares, "{dek}: {checked:?}");
+            if let Err(refused) = &checked {
+                assert!(
+                    refused.problem.starts_with(
+                        "field '1': '？' makes it a question; its lead (field 2) holds no comparison word"
+                    ),
+                    "{dek}: {}",
+                    refused.problem
+                );
+            }
+            assert_eq!(drafts.revised(&unchecked).is_ok(), compares, "{dek}");
+        }
+    }
+
+    /// The page title's headline (shape_registry HEADLINES, next_run finding_of fills it as the dek's finding): only the
+    /// tokens finding_of fills, the place's name in each; filled, it types no number and names no year. Since 12-03 22:40 an
+    /// h1 may be a label or a question when the lead states the finding (story.py's lead test, next_flow lead_gap): a
+    /// headline that prints no fact placeholder (no number from the ledger) leaves the finding to the dek of its finding,
+    /// which prints a fact and holds a comparison word (next_flow lead_compare, the word table's); and every headline either
+    /// states its conclusion (a comparison word or a fact placeholder, a verb, no question) or has such a dek. Its scoped
+    /// wording names the page's set ({set}) and holds no ranking word, as the scoped dek's.
+    #[test]
+    fn a_headline_states_its_finding_or_leaves_it_to_its_dek_with_no_typed_number() {
         use crate::shape_registry::HEADLINES;
         let fill = |template: &str| {
             template
@@ -1625,7 +1781,17 @@ mod tests {
                 .replace("{value}", "{lead}")
                 .replace("{set}", SET)
         };
-        const COMPARES: [&str; 4] = ["最", "比", "倍", "居首"];
+        // the dek of the same finding as finding_of fills it, its years fact periods
+        let dek_of = |finding: crate::shape_registry::Finding, scoped: bool| {
+            let template = DEK_FINDINGS
+                .iter()
+                .find(|(f, _, _)| *f == finding)
+                .map(|(_, plain, set)| if scoped { *set } else { *plain })
+                .expect("a headline says a dek's finding");
+            fill(template)
+                .replace("{y0}", "{lead0.t}")
+                .replace("{y1}", "{lead1.t}")
+        };
         const VERBS: [&str; 6] = ["增", "降", "是", "占", "居首", "比"];
         for (finding, unscoped, scoped) in HEADLINES {
             assert!(
@@ -1653,17 +1819,26 @@ mod tests {
                     typed_numbers(&said).is_empty() && worded_number(&said).is_none(),
                     "{said}"
                 );
-                assert!(
-                    question_word(&said).is_none() && !said.contains('年'),
-                    "{said}"
-                );
+                assert!(!said.contains('年'), "{said}");
                 let numbered =
                     said.contains("{lead}") || said.contains("{times}") || said.contains("{rank}");
+                let concludes = (numbered
+                    || crate::next_flow::lead_compare()
+                        .iter()
+                        .any(|w| said.contains(w)))
+                    && VERBS.iter().any(|w| said.contains(w))
+                    && question_word(&said).is_none();
+                let is_scoped = template == scoped;
+                let dek = dek_of(finding, is_scoped);
+                let lead = lead_gap(&dek, if is_scoped { SET } else { "" });
                 assert!(
-                    numbered || COMPARES.iter().any(|w| said.contains(w)),
-                    "{said}: no comparison"
+                    numbered || lead.is_none(),
+                    "{said}: prints no number and its dek states no finding ({dek}: {lead:?})"
                 );
-                assert!(VERBS.iter().any(|w| said.contains(w)), "{said}: no verb");
+                assert!(
+                    concludes || lead.is_none(),
+                    "{said}: neither the headline nor its dek states the finding ({dek}: {lead:?})"
+                );
             }
             // the set right after the name, or (a composition's part: the name is a place and its part) before it
             assert!(

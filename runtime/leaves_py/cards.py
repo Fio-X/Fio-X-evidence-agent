@@ -5,7 +5,7 @@ def fmt(v, scale=1, dec=1):
 def esc(s): return str(s).replace("&","&amp;").replace("<","&lt;")
 
 def big_number(value, unit, label, sentence, scale=1, dec=1):
-    return (f'<div class="bign"><div style="font:900 88px/1.1 var(--serif);color:var(--accent)">'
+    return (f'<div class="bign"><div style="font:900 88px/1.1 var(--serif);color:var(--accent-text,var(--accent))">'
             f'{fmt(value,scale,dec)}<span style="font:600 28px var(--sans)"> {esc(unit)}</span></div>'
             f'<div style="font:600 22px/30px var(--sans);color:var(--t-title);margin-top:8px">{esc(label)}</div>'
             f'<div style="color:var(--t-dek)">{esc(sentence)}</div></div>')
@@ -25,10 +25,10 @@ def hbar(rows, unit, ref=None, title="", scale=1, dec=1, gap_word="", W=1100, br
         y = top + i*rh
         w = max(0, r["value"]/mx*bw)
         hi = r.get("highlight")
-        c = "var(--accent)" if hi else "var(--bar)"
+        c = "var(--accent-text,var(--accent))" if hi else "var(--bar)"
         o.append(f'<text x="{lw-10}" y="{y+17}" text-anchor="end" font-size="14" fill="{"var(--t-title)" if hi else "var(--t-body)"}" font-weight="{700 if hi else 400}">{esc(r["label"])}</text>'
                  f'<rect x="{lw}" y="{y+3}" width="{w:.1f}" height="{rh-6}" fill="{c}"/>'
-                 f'<text class="v" x="{lw+w+6:.1f}" y="{y+17}" font-size="13" fill="{"var(--accent)" if hi else "var(--t-sec)"}" font-weight="{700 if hi else 400}">{fmt(r["value"],scale,dec)}</text>')
+                 f'<text class="v" x="{lw+w+6:.1f}" y="{y+17}" font-size="13" fill="{"var(--accent-text,var(--accent))" if hi else "var(--t-sec)"}" font-weight="{700 if hi else 400}">{fmt(r["value"],scale,dec)}</text>')
     if bracket is None and len(rows) > 1: bracket = (0, len(rows) - 1)
     if bracket:  # (i, j): the two rows the heading compares
         i, j = bracket

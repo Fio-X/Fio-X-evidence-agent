@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import column
 import facts as FX
 import prod
-from words import word
+from words import short_measure, word
 
 SIDE, GUT = 176, 12  # callout column width and the gap between a column and the picture
 
@@ -21,6 +21,8 @@ def load(name):
 
 def anchor(at, ext):
     """A callout points at a place code from places.json or at an explicit [lon, lat]; off-map sources at the frame edge."""
+    if isinstance(at, str) and not prod.is_place(at):  # a code with no map point (places.json lists none, or only a name) cannot be placed: refuse by name, never a bare lookup error
+        raise FX.Refused(f"map: {at} has no map point (places.json gives it none), so a note or callout for it cannot be placed")
     return tuple(at) if not isinstance(at, str) else prod.at_edge(prod.PL[at], ext)
 
 def hero(c, h):
@@ -435,7 +437,7 @@ h.style.height=H+'px';svg.setAttribute('height',H);svg.setAttribute('viewBox',`0
 def page(spec, wrap=False, out=None):
     spec["fmts"]["bcm0"] = {"scale": 0.01, "dec": 0}
     c = prod.Ctx(spec)
-    nums = "".join(f'<div class="bn"><div class="bv">{c.t(b["v"])}</div><div class="bl">{c.t(b["l"])}</div></div>' for b in spec.get("bignums", []))
+    nums = "".join(f'<div class="bn" data-hot><div class="bv">{c.t(b["v"])}</div><div class="bl">{c.t(b["l"])}</div></div>' for b in spec.get("bignums", []))
     sec = lambda m, W: (f'<div class="sh"><span class="no">{m["name"]}</span>{c.t(m["h"])}</div>' if m.get("h") else "") + prod.CHARTS[m["data"]["chart"]](c, {"events": spec.get("events"), **m["data"]}, W)
     top = f'<section class="tl">{sec(spec["top"], 1140)}</section>' if spec.get("top") else ""
     band = f'<section class="band">{sec(spec["band"], 1140)}</section>' if spec.get("band") else ""
@@ -455,23 +457,60 @@ def page_head(c, spec, nums="", box=None, wide=False):
     With no box the title keeps the ring's column ("solo"), or with `wide` (a page with nothing beside its header) the
     whole width ("wide"). A full-width bracket the title ends with (a worded title may end with one) never breaks inside:
     it wraps as one piece, and a line it starts loses the bracket's blank half (text-spacing-trim, CSS Text 4, which Chrome
-    applies only with a font that carries the halt feature: the page's Songti SC and PingFang SC do not)."""
+    applies only with a font that carries the halt feature: Songti SC does not, so tokens.css sets the serif's marks in
+    PingFang SC, which does; scripts/test_leaves_cjk_punct.py). A title that wraps
+    never leaves one character alone on its last line (text-wrap: pretty, CSS Text 4: v5's and vc7's titles left the
+    measure word after their ratio there)."""
     box = box if box is not None else f"<div class=bns>{nums}</div>" if nums else ""
     o, e = map(re.escape, word("paren", v="")); title = re.sub(f"{o}[^<>{o}{e}]*{e}$", r'<span class="nb">\g<0></span>', FX.placed(c.t(spec["title"])))
     return (f'<header class="hh{" lb" if box and box.startswith("<div data-layer=") else "" if box else " wide" if wide else " solo"}"><div><div class="kicker">{prod.esc(spec["kicker"])}</div><h1>{title}</h1><p class="dek">{FX.placed(FX.worded(spec, c.F, "dek", spec["dek"]))}</p></div>'
             f'{box}</header>')
+
+# One focal point in a leaf page's head (single focus): the accent stands on the finding's number alone. A count of the members
+# a chart draws (a fact of op "n": the 8 economies, the 20 nationalities) frames the finding and is never it, so it is ink; of the other numbers
+# the headline's first keeps the accent, and the lead's first only when the headline has none (q5: the headline holds the count
+# alone, the lead the change); every other number of the two is ink (data-tone="ink", FOCUS_CSS), its text and marks unchanged.
+COUNT_OPS = ("n",)
+HEAD_NUM = re.compile(r'<b class="n">(?:<span data-src="fact:([a-z0-9_]+)\.[nw]">)?')   # .w: a display group's width part
+FOCUS_CSS = ".pg b.n[data-tone=ink]{color:var(--t-title)}"
+
+
+def focus_numbers(spec, head):
+    """`head` (page_head's html, its lead as the page prints it) with the numbers of its h1 and its lead (dek) that must not carry
+    the accent marked ink (COUNT_OPS, HEAD_NUM). A page printed with no ledger keeps its head as it is."""
+    if FX.LEDGER is None: return head
+    facts = spec.get("facts") or {}
+    count = lambda k: k is not None and isinstance(facts.get(k), dict) and facts[k].get("op") in COUNT_OPS
+    left = [True]   # the one accent number not given yet: the h1 first, then the lead
+    def mark(m):
+        if left[0] and not count(m.group(1)):
+            left[0] = False; return m.group(0)
+        return m.group(0).replace('<b class="n">', '<b class="n" data-tone="ink">', 1)
+    for pat in (r"<h1>.*?</h1>", r'<p class="dek">.*?</p>'):
+        head = re.sub(pat, lambda p: HEAD_NUM.sub(mark, p.group(0)), head, count=1, flags=re.S)
+    return head
+
 
 def title_in(hero_):
     """The title stands in the ring's open corner, unless the corner is at the top (then it stays above)."""
     return "ring" in hero_ and prod.knob(hero_, "frame", "title_in") == "on" and hero_.get("_gapdir", GAPDIR.get(prod.knob(hero_, "frame", "gap_dir"))) != -90
 
 # The page's own colours over tokens.css (its ground --bg included), which every leaf page's styles carry.
-PAGE_ROOT = ":root{--accent:#c93f2b;--accent2:#6b6b6b;--bar:#d6d6d6;--bg:#f8f6f3}"
+PAGE_ROOT = ":root{--accent:#c93f2b;--accent2:#6b6b6b;--bar:#d3d3d3;--bg:#f8f6f3}"
 # The source line under the page (over prod.CSS's footer): the page's text floor, the labels' smallest size (SOURCE_PX, the
 # low end of the bars' and the map labels' size knobs) in body ink (--t-body; every text ink of the page, --t-sec and the
 # accent included, keeps WCAG AA 4.5:1 on the ground and on white: scripts/test_leaves_bubbles.py computes them), and the
-# page ends close under it. The source text itself is the spec's.
-SOURCE_PX = 13
+# page ends close under it. The source text itself is the spec's. 14 px since 11-30: no text of the page under 14 px (SCMP sets its
+# notes at 14, works g9 scmp-type-space-1129; the q1 target page's small text floor).
+SOURCE_PX = 14
+# The closing band (R13, 12-03; 12-05 also a page with no closing sentence ends in the band, its source line alone: no sentence is made up for it): the last block of the page, full width, in ink (#1f1d1a), the closing sentence in 38-40px white serif (fact
+# sentences only: the words come from the word table with fact slots), then the source line in 15px grey; no accent in it, and the page ends at it.
+# The band is 100vw wide, which counts the scrollbar: the page overflowed sideways, a horizontal scrollbar took 15px off the viewport and a text laid
+# in the strip between the viewport's visible height and innerHeight was hit-tested at no element (text_contrast 'unmeasured', q5 12-03); the root clips x.
+CLOSE_CSS = ("html:has(.close){overflow-x:clip}.pg:has(>.close){padding-bottom:0}.close{width:100vw;margin:84px calc(50% - 50vw) 0;padding:84px 0 70px;background:#1f1d1a;box-sizing:border-box}"
+             ".close .end{max-width:1100px;margin:0 auto;padding:0 20px;font:700 39px/1.45 var(--serif);color:#fff;text-wrap:pretty}.close .end *{color:#fff}"
+             ".close footer{max-width:1100px;margin:46px auto 0;padding:0 20px;font:400 15px/1.7 var(--sans);color:#9a958b}.close footer *{color:#9a958b}"
+             ".close.bare{padding:56px 0 48px}.close.bare footer{margin-top:0}")
 SOURCE_CSS = "footer{margin-top:12px;padding-top:10px;font:400 %dpx/20px var(--sans);color:var(--t-body)}.pg{padding-bottom:20px}" % SOURCE_PX
 UNANSWERED_CSS = ".unanswered{margin:12px 0 0;font:400 %dpx/22px var(--sans);color:var(--t-body)}" % (SOURCE_PX + 1)
 
@@ -480,10 +519,10 @@ def shell(c, spec, body, more=""):
     """The whole page around its sections: styles (`more` after the page's own), the end line, the unanswered lines and the
     footer with the sources."""
     un = unanswered(spec)  # a page with no unanswered line keeps its bytes as before
-    css = open(os.path.join(FX.D, "tokens.css")).read() + PAGE_ROOT + prod.CSS + CSS + SOURCE_CSS + (UNANSWERED_CSS if un else "") + more
+    css = open(os.path.join(FX.D, "tokens.css")).read() + PAGE_ROOT + prod.CSS + CSS + SOURCE_CSS + (UNANSWERED_CSS if un else "") + (FOCUS_CSS if 'data-tone="ink"' in body else "") + CLOSE_CSS + more
     return (f'<!doctype html><html lang="zh"><meta charset="utf-8"><title>{word("page.title")}</title><style>{css}</style><body><div class="pg">'
-            f'{body}{f"<p class=end>{c.t(spec["end"])}</p>" if spec.get("end") else ""}'
-            f'{un}{footer(spec)}</div></body></html>')
+            f'{body}{un}'
+            + (f'<div class=close><p class=end>{c.t(spec["end"])}</p>{footer(spec)}</div>' if spec.get("end") else f'<div class="close bare">{footer(spec)}</div>') + '</div></body></html>')
 
 def unanswered(spec):
     """One line for each quantity the question asks for that no offered table holds, from the program's record alone
@@ -502,6 +541,19 @@ def unanswered(spec):
         out.append(f'<p class="unanswered" data-asked="{prod.esc(a["id"])}">{word("page.note.unanswered_half", v=prod.esc(zh))}</p>')
     return "".join(out)
 
+def named_refs(src):
+    """The source line (html, its table ids marked data-ref) with a short name after each table id layer 1 printed bare (no title
+    mark after it before the next id: layer 1 leaves out a reviewed title that holds a digit, as the World Bank's population aged 65 and above, src/next_run.rs source_line): the
+    word table's reviewed short name of the measure the table is filed under (words.short_measure: the older population's word for that table), in the word
+    table's title marks; an id with no short name stays bare. The short name holds no digit (short_measure keeps none)."""
+    head = word("footer.table_name", v="")[:1]
+    def sub(m):
+        after = src[m.end():].split('<span data-ref="">', 1)[0]   # up to the next table id: a title mark there is this id's title
+        name = None if head in after else short_measure(m.group(1))
+        return m.group(0) + (prod.esc(word("footer.table_name", v=name)) if name else "")
+    return re.sub(r'<span data-ref="">([^<]*)</span>', sub, src)
+
+
 def footer(spec):
     """The sources (spec.source: a line, or a page over several tables' lines, joined with the list separator). With a ledger (a leaf's page) each table id of the source that spec.refs names is a data-ref mark, each
     event source the entry of the first record that names it, and the events file's path is not printed; a digit left
@@ -514,8 +566,13 @@ def footer(spec):
     if FX.LEDGER is None:
         evsrc = word("list.sep").join(sorted({r["source_name"] for r in prod.events({"events": spec["events"]})})) if spec.get("events") else ""
         return f'<footer>{word("footer.source", v=prod.esc(source))}{word("footer.events", v=prod.esc(evsrc), f=prod.esc(spec["events"])) if evsrc else ""}{note}</footer>'
-    src, refs = prod.esc(source), sorted(spec.get("refs") or [], key=len, reverse=True)
+    refs = spec.get("refs") or []
+    # a table id is a word: an empty one would match between any two separators and print empty marks, one with white space at
+    # its edge could never equal the mark's text, so the page check would refuse the page after the drawing
+    if not isinstance(refs, list) or not all(isinstance(r, str) and r and r == r.strip() for r in refs): raise FX.Refused(f"footer: spec.refs holds an id that is no table id: {refs!r}")
+    src, refs = prod.esc(source), sorted(refs, key=len, reverse=True)
     if refs: src = re.sub(r"(?<![\w.])(" + "|".join(map(re.escape, refs)) + r")(?![\w.])", r'<span data-ref="">\1</span>', src)
+    src = named_refs(src)
     if FX.digit(re.sub(r'<span data-ref="">[^<]*</span>', "", src)): raise FX.Refused("footer: the source holds a digit outside the table ids spec.refs names")
     if FX.digit(note): raise FX.Refused("footer: the note holds a digit")
     first = {}
@@ -526,25 +583,25 @@ def footer(spec):
 # The kicker takes the title's ink (over tokens.css's accent): a leaf page keeps its accent for the marks of its focus alone.
 CSS = """body{background:var(--bg)}
 .hh{display:grid;grid-template-columns:1fr 330px;gap:40px;max-width:none;align-items:end;margin-bottom:18px}.hh .kicker{color:var(--t-title)}
-.hh h1{font:900 58px/70px var(--serif);color:var(--t-title);margin:6px 0 12px;text-spacing-trim:trim-start}.hh h1 b.n{color:var(--accent)}.hh h1 .nb{white-space:nowrap}
+.hh h1{font:900 58px/70px var(--serif);color:var(--t-title);margin:6px 0 12px;text-spacing-trim:trim-start;text-wrap:pretty}.hh h1 b.n{color:var(--accent-text,var(--accent))}.hh h1 .nb{white-space:nowrap}
 .hh .dek{font:400 16px/27px var(--serif);color:var(--t-dek);max-width:720px;margin:0}
 .bns{display:grid;grid-template-columns:1fr 1fr;gap:18px 24px;border-left:1px solid var(--t-sec);padding-left:22px}
-.bv{font:300 46px/52px var(--serif);color:var(--t-title);white-space:nowrap}.bv small{font-size:18px;margin-left:4px}.bv b.n{font-weight:300;color:var(--accent)}
+.bv{font:300 46px/52px var(--serif);color:var(--t-title);white-space:nowrap}.bv small{font-size:18px;margin-left:4px}.bv b.n{font-weight:300;color:var(--t-title)}.bn[data-hot] .bv b.n{color:var(--accent-text,var(--accent))}
 .bl{font:400 12px/17px var(--sans);color:var(--t-sec)}.bl b.n{color:var(--t-sec);font-weight:400}.bns .bl span{color:var(--t-title)}
 .hh.lb{grid-template-columns:1fr auto}
 .hero{position:relative;width:1140px;margin:8px 0 30px}.hu{position:absolute;left:0;top:0;width:240px;z-index:2;font:400 12px/17px var(--sans);color:var(--t-sec);padding-bottom:10px}.hero .map{position:absolute;top:0}
 .leads{position:absolute;left:0;top:0;pointer-events:none}
 .co{position:absolute;font:400 12px/16px var(--sans);color:var(--t-body)}.co.R{text-align:left}.co.I{background:rgba(255,255,255,.88);padding:2px 4px}
-.ch{font:700 13px/19px var(--sans);color:var(--t-title)}.co b.n{color:var(--t-title);font-weight:700}.co.f b.n,.co.f .ch{color:var(--accent)}
+.ch{font:700 13px/19px var(--sans);color:var(--t-title)}.co b.n{color:var(--t-title);font-weight:700}.co.f b.n,.co.f .ch{color:var(--accent-text,var(--accent))}
 .cd{font:italic 400 12px/16px var(--sans);color:var(--t-sec)}.tl{margin:0 0 26px}.tl .sh,.band .sh{font-size:14px}.band{margin:0 0 30px}
 .hh.solo{grid-template-columns:1fr 520px;gap:48px}.hh.solo .dek{font-size:15px;line-height:25px}.hh.wide{grid-template-columns:1fr}
-.sh{font:600 16px/24px var(--sans);color:var(--t-title);margin-bottom:8px}.sh .no{color:var(--accent);margin-right:10px;font-weight:700}
+.sh{font:600 16px/24px var(--sans);color:var(--t-title);margin-bottom:8px}.sh .no{color:var(--accent-text,var(--accent));margin-right:10px;font-weight:700}
 .strip{margin-bottom:30px}.row{display:grid;grid-template-columns:repeat(12,1fr);gap:30px;align-items:start}
 .hero.ring .hu{width:280px;left:auto;right:0}.gapcol{position:absolute;width:430px;z-index:2}.gapcol.R{text-align:right}.gapcol .hh{display:block;margin:0 0 14px}.gapcol .hh h1{font-size:50px;line-height:58px}
 .gapcol .dek{font-size:14px;line-height:22px}.gapcol .hu{position:static;width:auto;max-width:220px;text-align:left}
 .gapcol .lgrow{display:flex;gap:16px;align-items:flex-start}.gapcol.R .lgrow{justify-content:flex-end}.rc{position:absolute;width:170px;font:400 12px/16px var(--sans);color:var(--t-body)}.rc.L{text-align:right}.rc .hd{border-left:2px solid var(--t-title);padding-left:6px;margin-bottom:3px}.rc.L .hd{border-left:0;border-right:2px solid var(--t-title);padding:0 6px 0 0}
 .rc .ct{color:var(--t-sec)}.rc b.n{color:var(--t-title)}.rc .cd{font-weight:600}
-.row .inote b.n{color:var(--accent)}.end{font:600 20px/34px var(--serif);color:var(--t-title);margin:30px 0 0;max-width:900px}"""
+.row .inote b.n{color:var(--accent-text,var(--accent))}.end{font:600 20px/34px var(--serif);color:var(--t-title);margin:30px 0 0;max-width:900px}"""
 
 class SquareFrame:
     """What the scmp page's layers share (knobs.py RECIPES scmp): the hero's map frame as hero() lays it out (the picture

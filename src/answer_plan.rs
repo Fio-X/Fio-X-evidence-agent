@@ -13,6 +13,12 @@ use crate::l5geo::{
     asked_zh, asked_zh_in_order, group_aggregate_zh, listed_aggregates, question_span,
     rank_asked_zh, Catalog, Place,
 };
+// the visual group's word tables for a question's number (vocabulary only, rule one): its numerals, the words that make
+// it an approximate, the characters that end its unit
+use crate::next_facts::{
+    QUESTION_NUMBER_VAGUE_AFTER, QUESTION_NUMBER_VAGUE_BEFORE, QUESTION_UNIT_STOPS,
+    QUESTION_ZH_NUMERALS,
+};
 
 /// The years a question names (l5geo question_span, the knowledge group's own reading): from a year to a year, or on to
 /// the latest (None); none named. The last n years (近十年, 过去 5 年) are read here as from n before the latest, written
@@ -242,6 +248,11 @@ const CHANGE_ZH: [&str; 16] = [
 ];
 const LOCATION_ZH: [&str; 3] = ["地图", "地理分布", "分布在哪"];
 const DISTRIBUTION_ZH: [&str; 2] = ["分布", "差异多大"];
+/// The second place at the top or at the bottom a question compares with (asks_second).
+const SECOND_HIGH_ZH: [&str; 5] = ["第二高", "第二多", "第二大", "第二快", "次高"];
+/// A second place named with no end: the end the question asks about (the bottom's when it asks for the lowest).
+const SECOND_ANY_ZH: [&str; 2] = ["第二名", "第二位"];
+const SECOND_LOW_ZH: [&str; 5] = ["倒数第二", "第二低", "第二少", "第二小", "次低"];
 const MAX_ZH: [&str; 10] = [
     "最高", "最多", "最大", "最快", "最长", "最贵", "最富", "领先", "居首", "第一",
 ];
@@ -271,41 +282,69 @@ fn plain(question: &str) -> String {
     q
 }
 
-/// The first count after 前 or 后 (前五, 前 3), as in a top or bottom n.
-fn count_after(q: &str, mark: char) -> Option<usize> {
-    let chars: Vec<char> = q.chars().collect();
+/// The count a question's characters spell from `at` on (3, the numeral twelve, the word for two): its digits or its Chinese numerals up to ninety-nine,
+/// with the number of characters it took; None when no count starts there.
+fn count_at(chars: &[char], at: usize) -> Option<(usize, usize)> {
     let digit = |c: char| {
         "零一二三四五六七八九"
             .find(c)
             .map(|i| i / 3)
             .or((c == '两').then_some(2))
     };
-    for (i, c) in chars.iter().enumerate() {
-        if *c != mark {
-            continue;
-        }
-        let rest: String = chars[i + 1..]
-            .iter()
-            .take_while(|c| c.is_ascii_digit() || "一二两三四五六七八九十".contains(**c))
-            .collect();
-        if rest.is_empty() {
-            continue;
-        }
-        if let Ok(n) = rest.parse::<usize>() {
-            return Some(n);
-        }
-        let r: Vec<char> = rest.chars().collect();
-        let n = match r.as_slice() {
-            ['十'] => Some(10),
-            [a] => digit(*a),
-            ['十', b] => digit(*b).map(|b| 10 + b),
-            _ => None,
-        };
-        if n.is_some() {
-            return n;
-        }
+    let rest: String = chars
+        .get(at..)?
+        .iter()
+        .take_while(|c| c.is_ascii_digit() || "一二两三四五六七八九十".contains(**c))
+        .collect();
+    let len = rest.chars().count();
+    if len == 0 {
+        return None;
     }
-    None
+    if let Ok(n) = rest.parse::<usize>() {
+        return Some((n, len));
+    }
+    let r: Vec<char> = rest.chars().collect();
+    match r.as_slice() {
+        ['十'] => Some(10),
+        [a] => digit(*a),
+        ['十', b] => digit(*b).map(|b| 10 + b),
+        [a, '十'] => digit(*a).map(|a| a * 10),
+        [a, '十', b] => digit(*a).zip(digit(*b)).map(|(a, b)| a * 10 + b),
+        _ => None,
+    }
+    .map(|n| (n, len))
+}
+
+/// The first count after the Chinese word for "top" or "bottom" (top five, top 3), as in a top or bottom n.
+fn count_after(q: &str, mark: char) -> Option<usize> {
+    let chars: Vec<char> = q.chars().collect();
+    chars
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| **c == mark)
+        .find_map(|(i, _)| count_at(&chars, i + 1).map(|(n, _)| n))
+}
+
+/// The count right after a highest or lowest word, with a counter after it (the highest three, the lowest five, the slowest 3,
+/// each with its counter word): the first n at one end, and whether it is the low end. A count without a counter (the
+/// highest in 2023, the number followed by the word for year) is not one.
+fn count_after_extreme(q: &str) -> Option<(usize, bool)> {
+    let chars: Vec<char> = q.chars().collect();
+    let ends = MAX_ZH
+        .iter()
+        .map(|w| (w, false))
+        .chain(MIN_ZH.iter().map(|w| (w, true)));
+    ends.filter_map(|(w, low)| {
+        q.find(w)
+            .map(|b| (q[..b].chars().count() + w.chars().count(), low))
+    })
+    .find_map(|(at, low)| {
+        let at = at + usize::from(chars.get(at) == Some(&'的'));
+        let (n, len) = count_at(&chars, at)?;
+        "个名位国家"
+            .contains(*chars.get(at + len)?)
+            .then_some((n, low))
+    })
 }
 
 /// The relation a question asks, by its words, in a fixed order: a line or catching up first, then a flow, the parts of a
@@ -337,6 +376,386 @@ pub fn relation(question: &str) -> Rel {
     }
 }
 
+/// The words that hold a member against a number the question gives, before the number, and the comparison each asks
+/// (next_facts THRESHOLD_OPS): more than, at least, less than, at most. A word that holds another is listed first (at-most word (not exceed)
+/// before exceed), and the first that stands right before a number (one space allowed) is the question's.
+const LEVEL_BEFORE_ZH: [(&str, &str); 14] = [
+    ("不超过", "le"),
+    ("不高于", "le"),
+    ("不多于", "le"),
+    ("不低于", "ge"),
+    ("不少于", "ge"),
+    ("至少", "ge"),
+    ("超过", "gt"),
+    ("高于", "gt"),
+    ("大于", "gt"),
+    ("多于", "gt"),
+    ("低于", "lt"),
+    ("少于", "lt"),
+    ("小于", "lt"),
+    ("不到", "lt"),
+];
+/// The words after a number (and its unit) that hold a member against it: at or above it, at or below it ("and above" word and "and below" word
+/// take the number in, as Chinese statutes read them).
+const LEVEL_AFTER_ZH: [(&str, &str); 2] = [("以上", "ge"), ("以下", "le")];
+/// The words that ask which members, or how many, are past the line.
+const LEVEL_WHICH_ZH: [&str; 7] = ["哪些", "哪几", "哪个", "几个", "多少个", "谁", "有几"];
+
+/// A level threshold a question asks its members against (members with a quantity above or below a number the question
+/// gives, at one year): the comparison (gt, ge, lt, le), where the number starts (`at`, a character index of the question
+/// as written) and the number exactly as the question writes it (`span`, next_facts question_number's rule: Arabic digits,
+/// commas between groups of three, one point, then wan (10^4) or yi (10^8), a space allowed before it; or Chinese numerals only, one-wan),
+/// standing alone (no approximate: approx-one-wan, one-wan-and-more), its value as plain digits the program computes from the span, and the
+/// question it is read from (the visual group holds the span to it).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct LevelLine {
+    pub op: &'static str,
+    pub at: usize,
+    pub span: String,
+    pub value: String,
+    pub question: String,
+}
+
+/// The value of a number as a question writes it, as plain digits (no comma, no word; at most one point, no trailing zero
+/// after it), by the rule the visual group checks a request constant by (next_facts question_number, its own reading, which
+/// the tests hold this one to): Arabic digits, all together or a comma between each group of three; at most one point with
+/// digits after it; then, a space allowed before it, at most one of wan (10^4) (10^4) or yi (10^8) (10^8). Or a whole number in Chinese
+/// numerals only (zh_number). None for anything else.
+fn written_number(span: &str) -> Option<String> {
+    if span
+        .chars()
+        .next()
+        .is_some_and(|c| QUESTION_ZH_NUMERALS.contains(c))
+    {
+        return zh_number(span).map(|v| v.to_string());
+    }
+    let (num, shift) = if let Some(h) = span.strip_suffix('万') {
+        (h.strip_suffix(' ').unwrap_or(h), 4)
+    } else if let Some(h) = span.strip_suffix('亿') {
+        (h.strip_suffix(' ').unwrap_or(h), 8)
+    } else {
+        (span, 0)
+    };
+    let (int, frac) = num.split_once('.').unwrap_or((num, ""));
+    if num.contains('.') && (frac.is_empty() || !frac.chars().all(|c| c.is_ascii_digit())) {
+        return None;
+    }
+    let groups: Vec<&str> = int.split(',').collect();
+    let digits_only = groups
+        .iter()
+        .all(|g| !g.is_empty() && g.chars().all(|c| c.is_ascii_digit()));
+    let grouped = groups.len() == 1
+        || ((1..=3).contains(&groups[0].len()) && groups[1..].iter().all(|g| g.len() == 3));
+    if !digits_only || !grouped {
+        return None;
+    }
+    let mut frac: Vec<char> = frac.chars().collect();
+    let mut int: String = groups.concat();
+    for _ in 0..shift {
+        int.push(if frac.is_empty() { '0' } else { frac.remove(0) });
+    }
+    let int = int.trim_start_matches('0');
+    let frac: String = frac.into_iter().collect();
+    let frac = frac.trim_end_matches('0');
+    match (int.is_empty(), frac.is_empty()) {
+        (true, true) => Some("0".into()),
+        (true, false) => Some(format!("0.{frac}")),
+        (false, true) => Some(int.to_string()),
+        (false, false) => Some(format!("{int}.{frac}")),
+    }
+}
+
+/// The Chinese digits yi (1) to jiu (9) (index + 1 their value), er (2) written as liang (2) too.
+const ZH_DIGITS: &str = "一二三四五六七八九";
+
+/// Whether a number in Chinese numerals may begin with the character: a digit (yi (1) to jiu (9), liang (2)) or shi (10) (ten-five, ten-wan).
+fn zh_starts(c: char) -> bool {
+    ZH_DIGITS.contains(c) || c == '两' || c == '十'
+}
+
+/// The value of a whole number in Chinese numerals, read the other way round from the visual group's reading (next_facts
+/// question_zh_number, whose grammar is the rule; the tests hold the two alike): liang (2) only before bai (100), qian (1000), wan (10^4) or yi (10^8) and read as
+/// er (2); at least one place or group word; the value summed loosely (zh_loose), then the span held to the ways that value is
+/// written (zh_written), or, its last digit right after bai (100), qian (1000), wan (10^4) or yi (10^8), the span with the place one lower added (one-wan-five is
+/// one-wan-five-thousand). None when neither holds.
+fn zh_number(span: &str) -> Option<u128> {
+    let c: Vec<char> = span.chars().collect();
+    if c.iter()
+        .enumerate()
+        .any(|(i, ch)| *ch == '两' && !matches!(c.get(i + 1), Some('百' | '千' | '万' | '亿')))
+    {
+        return None;
+    }
+    let norm: String = c
+        .iter()
+        .map(|ch| if *ch == '两' { '二' } else { *ch })
+        .collect();
+    if !norm.chars().any(|ch| "十百千万亿".contains(ch)) {
+        return None;
+    }
+    let held = |s: &str| zh_loose(s).filter(|v| zh_written(*v).iter().any(|w| w == s));
+    held(&norm).or_else(|| {
+        let [.., before, word, last] = c.as_slice() else {
+            return None;
+        };
+        // after wan (10^4) or yi (10^8) only when a digit stands right before it (one-wan-five, liang-wan-five; ten-wan-five and one-hundred-wan-five may read either way)
+        let ones = ZH_DIGITS.contains(*before) || *before == '两';
+        let lower = match *word {
+            '百' => "十",
+            '千' => "百",
+            '万' if ones => "千",
+            '亿' if ones => "千万",
+            _ => return None,
+        };
+        if !ZH_DIGITS.contains(*last) {
+            return None;
+        }
+        held(&format!("{norm}{lower}"))
+    })
+}
+
+/// A Chinese numeral's value summed with no rule on its order (zh_number holds it to its writing after): each digit times
+/// the place word after it, the terms before wan (10^4) times 10^4, everything before yi (10^8) times 10^8; ling (zero) skipped; two digits in a
+/// row, a place word with no digit (but shi (10) first), or a group word with nothing before it: none.
+fn zh_loose(s: &str) -> Option<u128> {
+    let (mut total, mut group, mut digit) = (0u128, 0u128, None::<u128>);
+    for (i, ch) in s.chars().enumerate() {
+        match ch {
+            '零' => {}
+            '十' | '百' | '千' => {
+                let unit = match ch {
+                    '十' => 10,
+                    '百' => 100,
+                    _ => 1000,
+                };
+                group += unit
+                    * match digit.take() {
+                        Some(d) => d,
+                        None if ch == '十' && i == 0 => 1,
+                        None => return None,
+                    };
+            }
+            '万' | '亿' => {
+                group += digit.take().unwrap_or(0);
+                if group == 0 {
+                    return None;
+                }
+                total = if ch == '亿' {
+                    (total + group) * 100_000_000
+                } else {
+                    total + group * 10_000
+                };
+                group = 0;
+            }
+            _ => {
+                if digit.is_some() {
+                    return None;
+                }
+                digit = Some(ZH_DIGITS.chars().position(|x| x == ch)? as u128 + 1);
+            }
+        }
+    }
+    Some(total + group + digit.unwrap_or(0))
+}
+
+/// The ways a whole number from 1 to under 10^12 is written in Chinese numerals (er (2) for 2): groups of four places under
+/// yi (10^8), wan (10^4) and the ones, each place's digit and word, ling (zero) once for each run of empty places between two written ones (across
+/// an empty group too), and a group that opens at its qian (1000) right after the group above written with or without ling (zero); one-ten first
+/// also as shi (10). Empty for any other number.
+fn zh_written(v: u128) -> Vec<String> {
+    let groups = [
+        (v / 100_000_000, "亿"),
+        (v / 10_000 % 10_000, "万"),
+        (v % 10_000, ""),
+    ];
+    if v == 0 || groups[0].0 >= 10_000 {
+        return Vec::new();
+    }
+    let digit = |d: u128| {
+        "零一二三四五六七八九"
+            .chars()
+            .nth(d as usize)
+            .unwrap_or('零')
+    };
+    let mut out = Vec::new();
+    for mask in 0..4u32 {
+        let mut s = String::new();
+        let (mut gap, mut boundary) = (false, 0);
+        for (g, word) in groups {
+            if g == 0 {
+                gap |= !s.is_empty();
+                continue;
+            }
+            if !s.is_empty() {
+                let opens_full = g >= 1000 && !gap;
+                if !opens_full || mask & (1 << boundary) != 0 {
+                    s.push('零');
+                }
+                boundary += 1;
+            }
+            let (mut started, mut skipped) = (false, false);
+            for (d, place) in [g / 1000, g / 100 % 10, g / 10 % 10, g % 10]
+                .into_iter()
+                .zip(["千", "百", "十", ""])
+            {
+                if d == 0 {
+                    skipped |= started;
+                    continue;
+                }
+                if skipped {
+                    s.push('零');
+                    skipped = false;
+                }
+                s.push(digit(d));
+                s.push_str(place);
+                started = true;
+            }
+            s.push_str(word);
+            gap = false;
+        }
+        if let Some(rest) = s.strip_prefix("一十") {
+            out.push(format!("十{rest}"));
+        }
+        out.push(s);
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Whether the number written at chars[from..stop] stands alone (the visual group's rule, next_facts
+/// question_number_alone, over the same word tables; the tests hold the two alike): no digit, Chinese numeral, dian (point), or comma
+/// or point beside a digit right before or after it, nor wan (10^4) or yi (10^8) one space after it; no approximate word right before it
+/// (one space skipped, QUESTION_NUMBER_VAGUE_BEFORE) or within its unit words (QUESTION_NUMBER_VAGUE_AFTER).
+fn stands_alone(chars: &[char], from: usize, stop: usize) -> bool {
+    let at = |i: Option<usize>| i.and_then(|i| chars.get(i)).copied();
+    let numeral = |c: char| c.is_ascii_digit() || c == '点' || QUESTION_ZH_NUMERALS.contains(c);
+    let digit = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+    let (b1, b2) = (at(from.checked_sub(1)), at(from.checked_sub(2)));
+    let (a1, a2) = (at(Some(stop)), at(Some(stop + 1)));
+    if stop <= from
+        || stop > chars.len()
+        || b1.is_some_and(numeral)
+        || a1.is_some_and(numeral)
+        || (matches!(b1, Some(',' | '.')) && digit(b2))
+        || (matches!(a1, Some(',' | '.')) && digit(a2))
+        || (a1 == Some(' ') && matches!(a2, Some('万' | '亿')))
+    {
+        return false;
+    }
+    let near = if b1 == Some(' ') { b2 } else { b1 };
+    if near.is_some_and(|c| QUESTION_NUMBER_VAGUE_BEFORE.contains(&c)) {
+        return false;
+    }
+    let tail = &chars[stop..];
+    let tail = tail.strip_prefix(&[' ']).unwrap_or(tail);
+    let unit: String = tail
+        .iter()
+        .take_while(|c| {
+            !c.is_ascii_digit() && !c.is_whitespace() && !QUESTION_UNIT_STOPS.contains(**c)
+        })
+        .take(8)
+        .collect();
+    !QUESTION_NUMBER_VAGUE_AFTER.iter().any(|w| unit.contains(w))
+}
+
+/// The level threshold a question asks (LevelLine), by its words: a comparison word right before a number the rule reads,
+/// or a number followed within its unit (at most eight characters) by "and above" word or "and below" word, in a question that asks which members
+/// or how many (LEVEL_WHICH_ZH). Not the year a place first passes a line (relation Threshold: "which year", "cross over", "first exceed": that is
+/// a change over time), not a number that is a year (followed by "year" word) or a count of places ("top five"). None when it asks none.
+pub fn level_line(question: &str) -> Option<LevelLine> {
+    if relation(question) == Rel::Threshold || !any(question, &LEVEL_WHICH_ZH) {
+        return None;
+    }
+    let chars: Vec<char> = question.chars().collect();
+    // the number the rule reads from `from` on, as written: (span, value), or none
+    let number_at = |from: usize| -> Option<(String, String)> {
+        let stop = if chars.get(from).is_some_and(|c| zh_starts(*c)) {
+            // a number in Chinese numerals: the whole run of them
+            from + chars[from..]
+                .iter()
+                .take_while(|c| QUESTION_ZH_NUMERALS.contains(**c))
+                .count()
+        } else {
+            let mut end = from;
+            while end < chars.len()
+                && (chars[end].is_ascii_digit() || chars[end] == ',' || chars[end] == '.')
+            {
+                end += 1;
+            }
+            // a comma or a point at the end is the sentence's, not the number's
+            while end > from && matches!(chars[end - 1], ',' | '.') {
+                end -= 1;
+            }
+            if end == from {
+                return None;
+            }
+            let mut stop = end;
+            let skip = usize::from(chars.get(end) == Some(&' '));
+            if matches!(chars.get(end + skip), Some('万' | '亿')) {
+                stop = end + skip + 1;
+            }
+            stop
+        };
+        // a year (2024 "year" word) or a count of the places (5 "count" word) is no threshold
+        let next = chars[stop..].iter().find(|c| **c != ' ');
+        if matches!(next, Some('年' | '个' | '名' | '位' | '国')) {
+            return None;
+        }
+        // part of a longer number, or an approximate (approx-one-wan, one-wan-and-more): no threshold
+        if !stands_alone(&chars, from, stop) {
+            return None;
+        }
+        let span: String = chars[from..stop].iter().collect();
+        written_number(&span).map(|v| (span, v))
+    };
+    for i in 0..chars.len() {
+        let head: String = chars[i..].iter().collect();
+        if let Some((w, op)) = LEVEL_BEFORE_ZH.iter().find(|(w, _)| head.starts_with(w)) {
+            let from = i + w.chars().count();
+            let from = from + usize::from(chars.get(from) == Some(&' '));
+            if let Some((span, value)) = number_at(from) {
+                return Some(LevelLine {
+                    op,
+                    at: from,
+                    span,
+                    value,
+                    question: question.to_string(),
+                });
+            }
+        }
+    }
+    for (i, c) in chars.iter().enumerate() {
+        let first = c.is_ascii_digit() || zh_starts(*c);
+        if !first
+            || (i > 0
+                && (chars[i - 1].is_ascii_digit()
+                    || matches!(chars[i - 1], ',' | '.')
+                    || QUESTION_ZH_NUMERALS.contains(chars[i - 1])))
+        {
+            continue;
+        }
+        let Some((span, value)) = number_at(i) else {
+            continue;
+        };
+        let tail: String = chars[i + span.chars().count()..].iter().take(10).collect();
+        if let Some((_, op)) = LEVEL_AFTER_ZH.iter().find(|(w, _)| {
+            tail.find(w).is_some_and(|b| {
+                tail[..b].chars().count() <= 8 && !tail[..b].contains(['的', '，', ','])
+            })
+        }) {
+            return Some(LevelLine {
+                op,
+                at: i,
+                span,
+                value,
+                question: question.to_string(),
+            });
+        }
+    }
+    None
+}
+
 /// Whether the question asks for the lowest of its places (the lowest one or the last n), by its words: the focus of its
 /// relation (relation, focus) is Min or Bottom. A question that asks both ends (MaxMin), a change, or anything else: false.
 pub fn asks_lowest(question: &str) -> bool {
@@ -346,9 +765,189 @@ pub fn asks_lowest(question: &str) -> bool {
     )
 }
 
+/// The first n at one end a question asks for (the first three, the highest five, the last three from the bottom, the lowest five), by its words: the focus of its
+/// relation is Top(n) or Bottom(n), with whether it is the low end. Anything else (the highest one, both ends, a change): None.
+pub fn asks_top(question: &str) -> Option<(usize, bool)> {
+    match focus(question, relation(question), None) {
+        Focus::Top(n) => Some((n, false)),
+        Focus::Bottom(n) => Some((n, true)),
+        _ => None,
+    }
+}
+
+/// Whether the question asks how its places fell (how much did each fall, which fell the most, how much did it decrease): a change asked (its relation Change) with a
+/// falling word (DOWN_ZH) and no rising word (UP_ZH), by its words. A change page leads with the largest fall then, not with a
+/// rise that ties or outnumbers the falls (dev e11, rounds 17-19: "how much did each fall" over two rises and two falls led with a rise).
+pub fn asks_fall(question: &str) -> bool {
+    let q = plain(question);
+    relation(question) == Rel::Change && any(&q, &DOWN_ZH) && !any(&q, &UP_ZH)
+}
+
+/// Whether the question asks where one place stands in its ranking (what rank, ranks at, position): the focus of its relation is Position.
+pub fn asks_position(question: &str) -> bool {
+    matches!(
+        focus(question, relation(question), None),
+        Focus::Position(_)
+    )
+}
+
 /// Whether the question asks for the total of its places (合计, 总共: the relation Magnitude, its focus Total), by its words.
 pub fn asks_total(question: &str) -> bool {
     relation(question) == Rel::Magnitude
+}
+
+/// The second place a question compares its end with, by its words (SECOND_HIGH_ZH: the top's; SECOND_LOW_ZH: the
+/// bottom's; SECOND_ANY_ZH: the end the question asks about, the bottom's when it asks for the lowest, asks_lowest):
+/// Some(false) at the top, Some(true) at the bottom. None when it names no second place, or when it asks for
+/// the first n at one end (asks_top: that page draws only those n and says its end against its neighbour).
+pub fn asks_second(question: &str) -> Option<bool> {
+    if asks_top(question).is_some() {
+        return None;
+    }
+    let q = plain(question);
+    if any(&q, &SECOND_LOW_ZH) {
+        Some(true)
+    } else if any(&q, &SECOND_HIGH_ZH) {
+        Some(false)
+    } else if any(&q, &SECOND_ANY_ZH) {
+        Some(asks_lowest(question))
+    } else {
+        None
+    }
+}
+
+/// Words that ask which of the places compared is the higher (a comparison of two or three, not an end of a ranking).
+const HIGHER_ZH: [&str; 10] = [
+    "更高",
+    "更大",
+    "更多",
+    "较高",
+    "较大",
+    "较多",
+    "谁高",
+    "高多少",
+    "高出",
+    "领先多少",
+];
+/// Words that ask which of the places compared is the lower.
+const LOWER_ZH: [&str; 10] = [
+    "更低",
+    "更小",
+    "更少",
+    "较低",
+    "较小",
+    "较少",
+    "谁低",
+    "低多少",
+    "低出",
+    "落后多少",
+];
+
+/// What a story page's findings read of the question as plain data (12-06 asks 1 and 5), read by rule from its words: the
+/// direction it asks its places in (`direction`: "max" the highest, "min" the lowest, "higher" or "lower" the higher or the
+/// lower of the places compared; None when it asks none, or both ends), the time it asks over (`period`: "single" one
+/// year, "span" a run of years; None when it names none) and the member groups it names as its scope (`groups`, the
+/// aggregate codes of scope_groups; empty when it names none, and the page's scope is then its table's default whole).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct AskedWays {
+    pub direction: Option<&'static str>,
+    pub period: Option<&'static str>,
+    pub groups: Vec<&'static str>,
+}
+
+/// The direction, the period and the scope groups a question asks (AskedWays).
+pub fn asked_ways(question: &str) -> AskedWays {
+    AskedWays {
+        direction: asked_direction(question),
+        period: asked_period(question),
+        groups: scope_groups(question),
+    }
+}
+
+/// The member groups a question may scope its places by, each word with the Eurostat aggregate whose member list (the
+/// knowledge group's eu-members.tsv) is the group's: the euro area (euro-area word, European Monetary Union word, euro area, eurozone) EA20 and the EU
+/// (EU word, European Union word) EU27_2020. A word with "non-" word before it ("non-EU countries") or "outside" word or "beyond" word after it names what is outside the group,
+/// no scope.
+const SCOPE_GROUPS_ZH: [(&str, &str); 6] = [
+    ("欧元区", "EA20"),
+    ("欧洲货币联盟", "EA20"),
+    ("euroarea", "EA20"),
+    ("eurozone", "EA20"),
+    ("欧盟", "EU27_2020"),
+    ("欧洲联盟", "EU27_2020"),
+];
+
+/// The aggregate codes of the member groups the question names as its scope (SCOPE_GROUPS_ZH), each once, in that list's
+/// order: a question about Germany and France names none (their scope is the table's default whole, never the euro area
+/// because both are in it); one that says euro-area word names EA20.
+pub fn scope_groups(question: &str) -> Vec<&'static str> {
+    let q: String = question
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect();
+    let mut codes: Vec<&'static str> = Vec::new();
+    for (word, code) in SCOPE_GROUPS_ZH {
+        let scoped = q.match_indices(word).any(|(at, _)| {
+            let after = &q[at + word.len()..];
+            !q[..at].ends_with('非') && !after.starts_with("以外") && !after.starts_with("之外")
+        });
+        if scoped && !codes.contains(&code) {
+            codes.push(code);
+        }
+    }
+    codes
+}
+
+/// The direction a question asks its places in, by its relation and its focus (relation, focus) and its words: a change asked
+/// by its rise or its fall (a rising or falling word, UP_ZH and DOWN_ZH, outside a measure's name) and a line, a whole's
+/// parts, a flow or a total ask none; else an end of a ranking (the highest or the first n: "max"; the lowest or the last n:
+/// "min"; both ends: none; a deviation of one place against the others asks no end), else a comparison (HIGHER_ZH: "higher";
+/// LOWER_ZH: "lower"; both: none).
+pub fn asked_direction(question: &str) -> Option<&'static str> {
+    let q = plain(question);
+    let rel = relation(question);
+    match rel {
+        Rel::Threshold | Rel::Composition | Rel::Flow | Rel::Magnitude => return None,
+        Rel::Change if any(&q, &UP_ZH) || any(&q, &DOWN_ZH) => return None,
+        _ => {}
+    }
+    let end = match rel {
+        Rel::Ranking | Rel::Distribution | Rel::Location => match focus(question, rel, None) {
+            Focus::Top(_) => Some(false),
+            Focus::Bottom(_) => Some(true),
+            _ => None,
+        },
+        _ => None,
+    };
+    let ends = rel != Rel::Deviation;
+    let max = ends && (any(&q, &MAX_ZH) || end == Some(false));
+    let min = ends && (any(&q, &MIN_ZH) || end == Some(true));
+    match (max, min) {
+        (true, false) => return Some("max"),
+        (false, true) => return Some("min"),
+        (true, true) => return None,
+        (false, false) => {}
+    }
+    match (any(&q, &HIGHER_ZH), any(&q, &LOWER_ZH)) {
+        (true, false) => Some("higher"),
+        (false, true) => Some("lower"),
+        _ => None,
+    }
+}
+
+/// The period a question asks, by the years it names (years_of): a run of years (from a year to a later one, from a year on
+/// to the latest, the last n years) is "span"; one year (a year from and to itself, or "latest year", the latest year) is "single";
+/// none named is None.
+pub fn asked_period(question: &str) -> Option<&'static str> {
+    let q: String = question.chars().filter(|c| !c.is_whitespace()).collect();
+    match years_of(question) {
+        Some((a, Some(b))) if a < b => Some("span"),
+        Some((_, Some(_))) => Some("single"),
+        Some((_, None)) => Some("span"),
+        None if last_years(&q) == Some(0) => Some("single"),
+        None => None,
+    }
 }
 
 /// What the sentence asserts, by the question's words, within the relation `rel`; `first_place` is the first place word,
@@ -386,6 +985,12 @@ pub fn focus(question: &str, rel: Rel, first_place: Option<&str>) -> Focus {
                 count_after(&q, '后').filter(|_| q.contains("排名后") || q.contains("倒数"))
             {
                 Focus::Bottom(n)
+            } else if let Some((n, low)) = count_after_extreme(&q) {
+                if low {
+                    Focus::Bottom(n)
+                } else {
+                    Focus::Top(n)
+                }
             } else if max && min || q.contains("高低") && !max && !min {
                 Focus::MaxMin
             } else if min {
@@ -829,6 +1434,46 @@ mod tests {
         }
     }
 
+    /// A question asks for the first n at one end by "the first n", "the last n from the bottom", or a highest or lowest word with a count and a counter
+    /// after it (sentences written for the test, in the bank's wordings): not for the highest or lowest one, both ends, a
+    /// year after the word, or a change.
+    #[test]
+    fn a_question_asks_for_the_first_n_at_one_end() {
+        for (q, want) in [
+            ("2024 年，经合组织国家里失业率最高的三个是谁？", (3, false)),
+            (
+                "二十国集团里，2023 年每百人移动电话签约数最高的五个是谁？",
+                (5, false),
+            ),
+            (
+                "东盟十国 2024 年的实际经济增长率，最慢的三个是谁？",
+                (3, true),
+            ),
+            (
+                "2023 年欧盟各国人均 GDP（按购买力标准）最低的五个是谁？",
+                (5, true),
+            ),
+            ("2024 年欧盟各国高等教育学历的比例，前五是谁？", (5, false)),
+            ("人均 GDP 排名倒数后五的国家是哪些？", (5, true)),
+            ("欧盟失业率最高的 12 个国家", (12, false)),
+            ("欧盟失业率最高的十二个国家", (12, false)),
+        ] {
+            assert_eq!(asks_top(q), Some(want), "{q}");
+        }
+        for q in [
+            "2024 年欧盟哪个国家的失业率最高？",
+            "欧盟各国失业率谁最高谁最低？",
+            "失业率最高的 2023 年是哪年？",
+            "2015 年到 2023 年，欧盟各国温室气体排放降幅最大的五个是谁？",
+            "东盟各国人均 GDP 排名",
+        ] {
+            assert_eq!(asks_top(q), None, "{q}");
+        }
+        assert!(asks_lowest(
+            "东盟十国 2024 年的实际经济增长率，最慢的三个是谁？"
+        ));
+    }
+
     /// A question asks for the total when its relation is Magnitude (合计, 总共; sentences written for the test): not when it
     /// asks a ranking, the lowest or a change.
     #[test]
@@ -845,6 +1490,148 @@ mod tests {
             "2015 年到 2024 年哪国失业率降得最多？",
         ] {
             assert!(!asks_total(q), "{q}");
+        }
+    }
+
+    /// A question that asks where one place stands in its ranking (what rank it is) is read as such; the highest, a first n, a
+    /// change, a total, or a ranking with no place asked is not.
+    #[test]
+    fn a_question_asking_where_a_place_stands_is_read_from_its_words() {
+        for q in [
+            "2024 年人口最多的十个国家里，某国排第几？",
+            "欧盟各国失业率，某国排第几？",
+            "东盟各国人均 GDP，某国排在第几位？",
+        ] {
+            assert!(asks_position(q), "{q}");
+        }
+        for q in [
+            "2024 年人口最多的十个国家是哪些？",
+            "欧盟各国失业率谁最高？",
+            "东盟各国人均 GDP 最高的三个是谁？",
+            "2015 年到 2024 年哪国失业率降得最多？",
+            "东盟各国人口合计多少？",
+        ] {
+            assert!(!asks_position(q), "{q}");
+        }
+    }
+
+    /// The direction a story's findings read as data (12-06 ask 1): an end of a ranking (the lowest, the highest, the first n)
+    /// or a comparison of the places asked (who is higher, how much lower), each read whatever the years; both ends, a change
+    /// asked by its rise or fall, a total, a change with no direction or a question with no direction word ask none. A rising
+    /// word inside a measure's name (the growth rate) is no change asked.
+    #[test]
+    fn a_question_s_direction_is_read_from_its_relation_and_its_words() {
+        for (q, want) in [
+            ("2024 年欧盟哪个国家的失业率最低？", Some("min")),
+            ("欧盟各国失业率谁最高？", Some("max")),
+            ("2024 年人口最多的十个国家是哪些？", Some("max")),
+            ("欧盟各国失业率排名后五的是哪些？", Some("min")),
+            ("人口增长率最高的国家是哪个？", Some("max")),
+            ("南非、巴西最近一年的通胀率谁高", Some("higher")),
+            ("2010 年以来德国和法国谁的失业率更低？", Some("lower")),
+            ("中国人均 GDP 比印度高多少？", Some("higher")),
+            ("印度人均 GDP 比中国低多少？", Some("lower")),
+            ("欧盟各国失业率最高和最低的是谁？", None),
+            ("2015 年到 2024 年哪国失业率降得最多？", None),
+            ("德国和法国谁的人口增加更多？", None),
+            ("近五年，波兰的GDP变化了多少？", None),
+            ("海合会六国 GDP 合计是多少？", None),
+            ("东盟各国人均 GDP", None),
+        ] {
+            assert_eq!(asked_direction(q), want, "{q}");
+        }
+    }
+
+    /// The period a story's findings read as data (12-06 ask 5): a run of years (from one year to another, the last n years,
+    /// from a year on) is a span, one year (a year alone, the latest year) is single, no year named is none.
+    #[test]
+    fn a_question_s_period_is_one_year_a_span_or_none() {
+        for (q, want) in [
+            ("2015 到 2024 年哪国失业率降得最多？", Some("span")),
+            ("近五年，波兰的GDP变化了多少？", Some("span")),
+            ("欧盟各国出生人数十年来的变化", Some("span")),
+            ("2010 年以来德国和法国谁的失业率更低？", Some("span")),
+            ("2015 年印尼的谷物单产", Some("single")),
+            ("南非、巴西最近一年的通胀率谁高", Some("single")),
+            ("各国人口", None),
+            ("欧盟各国失业率谁最高？", None),
+        ] {
+            assert_eq!(asked_period(q), want, "{q}");
+        }
+        assert_eq!(
+            asked_ways("南非、巴西最近一年的通胀率谁高"),
+            AskedWays {
+                direction: Some("higher"),
+                period: Some("single"),
+                groups: Vec::new()
+            }
+        );
+        assert_eq!(asked_ways("各国人口"), AskedWays::default());
+    }
+
+    /// (commander rule 12-07) The groups a question names as its scope: none for places asked alone (Germany and France share
+    /// the euro area, which the question does not say), the euro area or the EU where it says so, each once, and none for a
+    /// word that names what lies outside the group.
+    #[test]
+    fn the_scope_groups_are_only_the_groups_the_question_names() {
+        for (q, want) in [
+            ("德国和法国的GDP谁更高？", &[][..]),
+            ("欧元区：德国和法国的GDP谁更高？", &["EA20"][..]),
+            ("Euro area: 德国和法国的失业率", &["EA20"][..]),
+            ("欧盟中波兰的GDP变化了多少？", &["EU27_2020"][..]),
+            (
+                "欧盟和欧元区通胀率谁高？欧盟各国呢",
+                &["EA20", "EU27_2020"][..],
+            ),
+            ("非欧盟国家的移民人数", &[][..]),
+            ("欧元区以外的国家通胀率", &[][..]),
+        ] {
+            assert_eq!(scope_groups(q), want, "{q}");
+            assert_eq!(asked_ways(q).groups, want, "{q}");
+        }
+    }
+
+    /// A change asked with a falling word and no rising word asks how its places fell (dev e11 over rounds 17-19, n38, vc5);
+    /// a rise, both ways, a level, or a falling word inside a measure's name (precipitation, whose Chinese name holds the word for fall) is not.
+    #[test]
+    fn a_question_asking_how_places_fell_is_read_from_its_words() {
+        for q in [
+            "2010 年以来，中国、印度、印尼、泰国的 PM2.5 年均浓度各降了多少？",
+            "2000 年到 2023 年，撒哈拉以南非洲、南亚、中东和北非的总和生育率各降了多少？",
+            "2015 年到 2023 年，欧盟各国温室气体排放降幅最大的五个是谁？",
+            "2015 年到 2024 年哪国失业率降得最多？",
+        ] {
+            assert!(asks_fall(q), "{q}");
+        }
+        for q in [
+            "2010 年到 2020 年各国人口各增长了多少？",
+            "2010 年到 2024 年各国房价的涨跌",
+            "撒哈拉以南非洲、南亚、东亚，2000 年到 2023 年能用上电的人口比例各怎么变？",
+            "欧盟各国失业率最新排名",
+            "2024 年欧盟各国年降水量最多的是哪国？",
+        ] {
+            assert!(!asks_fall(q), "{q}");
+        }
+    }
+
+    /// A question that compares its end with the second place (sentences written for the test): the top's or the bottom's,
+    /// and none for a question naming no second place or asking for the first n.
+    #[test]
+    fn a_question_names_the_second_place_it_compares_with() {
+        for (q, low) in [
+            ("2023 年东盟谁的出口额最高？比第二高的多多少？", false),
+            ("北欧五国里人均 GDP 第二名是谁，和第一差多少？", false),
+            ("欧盟哪国失业率最低？比倒数第二的低多少？", true),
+            ("2024 年欧盟哪国失业率最低？第二名是谁？", true),
+        ] {
+            assert_eq!(asks_second(q), Some(low), "{q}");
+        }
+        for q in [
+            "2024 年欧盟哪个国家的失业率最低？",
+            "七国集团研发投入最高的三个国家",
+            "海合会六国 GDP 合计是多少？",
+        ] {
+            assert_eq!(asks_second(q), None, "{q}");
         }
     }
 
@@ -1273,6 +2060,262 @@ mod tests {
                     b.sentence,
                     if partial { "partial" } else { "" }
                 );
+            }
+        }
+    }
+
+    /// A level threshold is read from the question's words (level_line): the comparison word before the number, or "and above" word and
+    /// "and below" word after it and its unit; the number exactly as written (Arabic digits with their commas, wan (10^4) and yi (10^8) by the rule),
+    /// where it starts, and its plain value. Sentences written for the test.
+    #[test]
+    fn a_level_threshold_is_read_as_the_question_writes_it() {
+        for (q, op, span, value) in [
+            (
+                "2024 年东盟哪些国家的人均 GDP 超过 10,000 美元？",
+                "gt",
+                "10,000",
+                "10000",
+            ),
+            ("东盟哪些国家人均 GDP 超过1万美元？", "gt", "1万", "10000"),
+            ("欧盟哪些国家失业率低于 5% ？", "lt", "5", "5"),
+            ("欧盟有几个国家失业率不超过 6.5%？", "le", "6.5", "6.5"),
+            (
+                "人均 GDP 在 1.5 万美元以上的东盟国家有哪些？",
+                "ge",
+                "1.5 万",
+                "15000",
+            ),
+            (
+                "欧盟哪些国家人口不低于 2,000 万？",
+                "ge",
+                "2,000 万",
+                "20000000",
+            ),
+            // Chinese numerals (12-07): the real sm6 wording, and the run of numerals as written
+            (
+                "东盟国家中，哪些国家的人均GDP超过一万美元？",
+                "gt",
+                "一万",
+                "10000",
+            ),
+            (
+                "人均 GDP 超过一万美元的东盟国家有哪些？",
+                "gt",
+                "一万",
+                "10000",
+            ),
+            (
+                "人均GDP在一万美元以上的东盟国家有哪些？",
+                "ge",
+                "一万",
+                "10000",
+            ),
+            (
+                "人均GDP在两万五千美元以下的东盟国家有哪些？",
+                "le",
+                "两万五千",
+                "25000",
+            ),
+            ("欧盟哪些国家人口不到三千万？", "lt", "三千万", "30000000"),
+            ("欧盟哪些国家人口超过十万？", "gt", "十万", "100000"),
+            ("欧盟哪些国家人口超过 1.5亿？", "gt", "1.5亿", "150000000"),
+            (
+                "欧盟哪些国家人均GDP超过一万五美元？",
+                "gt",
+                "一万五",
+                "15000",
+            ),
+        ] {
+            let line = level_line(q).unwrap_or_else(|| panic!("{q}: no threshold read"));
+            assert_eq!(
+                (line.op, line.span.as_str(), line.value.as_str()),
+                (op, span, value),
+                "{q}"
+            );
+            let at: String = q.chars().skip(line.at).take(span.chars().count()).collect();
+            assert_eq!(at, span, "{q}: the span starts at {}", line.at);
+        }
+    }
+
+    /// A question that holds no member against a number of its own is no level threshold, and its plan is as before: the
+    /// year a place first passes a line (a change over time), a year or a count after a comparison word, a highest, a change,
+    /// a number with no question of which members; and (12-07) a number the question writes only roughly or as a part of
+    /// another (approx-one-wan, one-wan-and-more, "upwards of wan", "several wan", "nearly wan", "wan and more", "a few wan", one-wan-or-so, "fifty percent"), malformed (wan-wan, liang-ten), or a lone digit word
+    /// ("generally" word, "half" word, "unify" word).
+    #[test]
+    fn a_question_with_no_level_threshold_is_unchanged() {
+        for q in [
+            "欧盟各国哪年跨过 20%？",
+            "欧盟哪年可再生能源占比首次超过 20%？",
+            "2024 年欧盟哪个国家的失业率最高？",
+            "2015 年到 2024 年哪国失业率降得最多？",
+            "哪些国家的人口超过 2020 年？",
+            "东盟人均 GDP 超过 10,000 美元。",
+            "人均GDP超过一万多美元的东盟国家有哪些？",
+            "人均GDP一万多美元以上的东盟国家有哪些？",
+            "人均GDP超过上万美元的东盟国家有哪些？",
+            "人均GDP上万美元以上的东盟国家有哪些？",
+            "人均GDP超过数万美元的东盟国家有哪些？",
+            "人口数十万以上的欧盟国家有哪些？",
+            "人均GDP接近一万美元以上的东盟国家有哪些？",
+            "人均GDP近万美元以上的东盟国家有哪些？",
+            "人均GDP超过万余美元的东盟国家有哪些？",
+            "人均GDP万余美元以上的东盟国家有哪些？",
+            "人均GDP超过几万美元的东盟国家有哪些？",
+            "人均GDP约一万美元以上的东盟国家有哪些？",
+            "人均GDP大约一万美元以上的东盟国家有哪些？",
+            "人均GDP超过约一万美元的东盟国家有哪些？",
+            "人均GDP一万左右以上的东盟国家有哪些？",
+            "人均GDP超过一万美元左右的东盟国家有哪些？",
+            "人均GDP超过 1万多美元的东盟国家有哪些？",
+            "人均GDP约 1 万美元以上的东盟国家有哪些？",
+            "可再生能源占比在百分之五十以上的欧盟国家有哪些？",
+            "可再生能源占比超过十分之一的欧盟国家有哪些？",
+            "人均GDP超过万万美元的东盟国家有哪些？",
+            "人均GDP超过两十万美元的东盟国家有哪些？",
+            "人均GDP超过1万五千美元的东盟国家有哪些？",
+            "失业率高于一般水平的欧盟国家有哪些？",
+            "哪些国家失业率超过一半？",
+            "哪些国家税率统一在平均以上？",
+        ] {
+            assert_eq!(level_line(q), None, "{q}");
+        }
+        assert_eq!(relation("2024 年欧盟哪个国家的失业率最高？"), Rel::Ranking);
+        assert_eq!(
+            focus("2024 年欧盟哪个国家的失业率最高？", Rel::Ranking, None),
+            Focus::Max
+        );
+        assert_eq!(relation("欧盟各国哪年跨过 20%？"), Rel::Threshold);
+    }
+
+    /// The knowledge group's reading of a question's number (written_number) is the visual group's rule
+    /// (next_facts question_number), span for span, so the value the flow declares is the one the check recomputes.
+    #[test]
+    fn the_question_number_is_read_alike_on_both_sides() {
+        for span in [
+            "10,000",
+            "10000",
+            "1万",
+            "1 万",
+            "1.5万",
+            "2.345万",
+            "3亿",
+            "0.25",
+            "12,345.60",
+            "007",
+            "1,0",
+            "10,0000",
+            ",100",
+            "1.",
+            "一万",
+            "1万万",
+            "",
+            "1.2.3",
+            "1.5亿",
+            "1万五千",
+            "两万五千",
+            "三十万零五千",
+            "一亿零三千",
+            "一千零五百",
+            "十万五",
+            "一百万五",
+            "一万五千五",
+            "十五万五",
+            "一亿五",
+            "九千九百九十九亿九千九百九十九万九千九百九十九",
+        ] {
+            assert_eq!(
+                written_number(span),
+                crate::next_facts::question_number(span),
+                "{span:?}"
+            );
+        }
+    }
+
+    /// The two readings of a number in Chinese numerals (zh_number here, next_facts question_zh_number) agree on every
+    /// string of up to four numeral characters, well formed or not, and on each way every number to 30,000 (and a spread
+    /// of larger ones) is written, with its shortened form where it has one.
+    #[test]
+    fn a_number_in_chinese_numerals_is_read_alike_on_both_sides() {
+        let alphabet: Vec<char> = QUESTION_ZH_NUMERALS.chars().collect();
+        let mut spans: Vec<String> = vec![String::new()];
+        let mut level = vec![String::new()];
+        for _ in 0..4 {
+            level = level
+                .iter()
+                .flat_map(|s| alphabet.iter().map(move |c| format!("{s}{c}")))
+                .collect();
+            spans.extend(level.iter().cloned());
+        }
+        let mut read = 0;
+        for s in &spans {
+            let theirs = crate::next_facts::question_zh_number(s);
+            assert_eq!(zh_number(s), theirs, "{s:?}");
+            read += usize::from(theirs.is_some());
+        }
+        assert!(read > 100, "{read} of {} read", spans.len());
+        let values = (1..=30_000u128).chain([
+            100_005,
+            305_000,
+            1_050_000,
+            10_055_000,
+            100_003_000,
+            150_000_000,
+            100_050_000,
+            999_999_999_999,
+            120_000_000_000,
+            100_000_000_001,
+        ]);
+        for v in values {
+            for w in zh_written(v) {
+                // a lone digit (yi (1) to jiu (9)) is no number: it is also a word
+                let want = (v >= 10).then_some(v);
+                assert_eq!(crate::next_facts::question_zh_number(&w), want, "{w:?}");
+                assert_eq!(zh_number(&w), want, "{w:?}");
+                let two = w.replace('二', "两");
+                assert_eq!(
+                    zh_number(&two),
+                    crate::next_facts::question_zh_number(&two),
+                    "{two:?}"
+                );
+                // the shortened form: the last place word dropped where the term before it sits one place above
+                for cut in ["十", "百", "千", "千万"] {
+                    if let Some(short) = w.strip_suffix(cut) {
+                        assert_eq!(
+                            zh_number(short),
+                            crate::next_facts::question_zh_number(short),
+                            "{short:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Whether a number stands alone in its question (stands_alone here, next_facts question_number_alone there) is read
+    /// alike for every place and length of span in a list of questions with rough, partial and plain numbers.
+    #[test]
+    fn a_number_standing_alone_is_read_alike_on_both_sides() {
+        for q in [
+            "东盟国家中，哪些国家的人均GDP超过一万美元？",
+            "人均GDP一万多美元以上的东盟国家有哪些？",
+            "人均GDP约 1 万美元以上的东盟国家有哪些？",
+            "人均 GDP 在 1.5 万美元以上的东盟国家有哪些？",
+            "2024 年东盟哪些国家的人均 GDP 超过 10,000 美元？",
+            "可再生能源占比在百分之五十以上、十分之一以下的欧盟国家有哪些？",
+            "人均GDP超过一万五千美元左右，近万，数十万，万余，几万，一点五万，1万五千",
+            "12345",
+            "约一万",
+        ] {
+            let chars: Vec<char> = q.chars().collect();
+            for from in 0..chars.len() {
+                for stop in from..=(from + 8).min(chars.len()) {
+                    assert_eq!(
+                        stands_alone(&chars, from, stop),
+                        crate::next_facts::question_number_alone(&chars, from, stop - from),
+                        "{q} {from}..{stop}"
+                    );
+                }
             }
         }
     }

@@ -2,10 +2,17 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+# A newer run of the same ref replaces an older one still in progress. Runs on main are never cancelled: each push to
+# main seals its own exact candidate, and cancelling one would leave that commit without its seal.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   rust-and-newsroom:
@@ -24,14 +31,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+          cache: pip # no requirements file: the pins live in this workflow, so its hash is the cache key
+          cache-dependency-path: .github/workflows/ci.yml
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: '1.98.1'
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-1.57.0-chromium # the version of the playwright pip pin below
       - name: Python test dependencies
+        env:
+          PLAYWRIGHT_BROWSERS_CACHED: ${{ steps.playwright-cache.outputs.cache-hit }}
         run: |
           python3 -m pip install --disable-pip-version-check jsonschema==4.26.0 duckdb-cli==1.5.5 CairoSVG==2.8.2 networkx==3.6.1 scipy==1.18.1 basemap==2.0.0 matplotlib==3.10.8 playwright==1.57.0
-          python3 -m playwright install --with-deps chromium
+          if [ "$PLAYWRIGHT_BROWSERS_CACHED" = "true" ]; then
+            # the browser files came from the cache; the system libraries it needs are not cached
+            python3 -m playwright install-deps chromium
+          else
+            python3 -m playwright install --with-deps chromium
+          fi
       - name: Expose the Playwright Chromium on PATH for browser QA
         shell: bash
         run: |
@@ -120,6 +143,7 @@ jobs:
           python3 scripts/test_fact_editorial_contracts.py
           python3 scripts/test_speed_off_prompt_sha.py
           python3 scripts/test_standin_relay.py
+          python3 -I -B scripts/test_doc_quote_cut.py
           python3 -I scripts/measure/test_measure_lib.py
           python3 -I -W ignore scripts/measure/test_recheck.py
           python3 -I -W ignore scripts/measure/test_measure_arm.py
@@ -438,7 +462,7 @@ jobs:
         env:
           NEWSROOM_REQUIRE_NO_SKIP: "1"
           NEWS_BIN: target/debug/news
-        run: python3 scripts/run_all_script_tests.py
+        run: python3 scripts/run_all_script_tests.py --jobs 4 # ubuntu-24.04 has 4 vCPUs
       # Known-red files run and report here; a failure does not fail the job, so each shows its
       # real result on CI and leaves ci/test-exclusions.txt as soon as it is green.
       - name: Known-red script tests (reported, not blocking)
@@ -446,7 +470,7 @@ jobs:
         env:
           NEWSROOM_REQUIRE_NO_SKIP: "1"
           NEWS_BIN: target/debug/news
-        run: python3 scripts/run_all_script_tests.py --known-red
+        run: python3 scripts/run_all_script_tests.py --known-red --jobs 4
       # Only when the job fails: the SVGs and hash table test_small_multiples_outlier.mjs keeps for a case
       # that does not match its pin, so a Linux-only render difference can be diffed against macOS.
       - name: Upload small-multiples render mismatch
@@ -470,9 +494,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/workflows/ci.yml
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: '1.98.1'
+      - uses: Swatinem/rust-cache@v2
       - name: Build CLI for the record-only tests (they need target/debug/news)
         run: cargo build --bin news
       - name: Install the pinned DuckDB CLI

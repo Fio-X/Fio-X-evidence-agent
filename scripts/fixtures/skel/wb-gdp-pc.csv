@@ -1,0 +1,2489 @@
+country,country_name,region,date,value
+ABW,Aruba,Latin America & Caribbean,2014,26129.8390617693
+ABW,Aruba,Latin America & Caribbean,2015,27458.2201537506
+ABW,Aruba,Latin America & Caribbean,2016,27441.5502144601
+ABW,Aruba,Latin America & Caribbean,2017,28440.0416881491
+ABW,Aruba,Latin America & Caribbean,2018,30082.1584226798
+ABW,Aruba,Latin America & Caribbean,2019,30654.4851235397
+ABW,Aruba,Latin America & Caribbean,2020,22664.3709949437
+ABW,Aruba,Latin America & Caribbean,2021,26827.3447869986
+ABW,Aruba,Latin America & Caribbean,2022,31000.5713798732
+ABW,Aruba,Latin America & Caribbean,2023,34897.6183932009
+ABW,Aruba,Latin America & Caribbean,2024,38590.5650288641
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2014,625.054941813938
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2015,565.569730408751
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2016,522.082215583898
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2017,525.469770891619
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2018,491.337221382603
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2019,496.6025042585
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2020,510.787063366811
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2021,356.496214115892
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2022,357.261152798144
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2023,413.757894705303
+AFG,Afghanistan,"Middle East, North Africa, Afghanistan & Pakistan",2024,416.871146273728
+AGO,Angola,Sub-Saharan Africa,2014,5649.68762467535
+AGO,Angola,Sub-Saharan Africa,2015,3641.72893920253
+AGO,Angola,Sub-Saharan Africa,2016,2082.37343594705
+AGO,Angola,Sub-Saharan Africa,2017,2832.14997950512
+AGO,Angola,Sub-Saharan Africa,2018,2891.83032378747
+AGO,Angola,Sub-Saharan Africa,2019,2507.86807213642
+AGO,Angola,Sub-Saharan Africa,2020,1749.1794838482
+AGO,Angola,Sub-Saharan Africa,2021,2266.96834861584
+AGO,Angola,Sub-Saharan Africa,2022,3598.53669077341
+AGO,Angola,Sub-Saharan Africa,2023,2885.51349130806
+AGO,Angola,Sub-Saharan Africa,2024,2720.81900669715
+AGO,Angola,Sub-Saharan Africa,2025,3129.47662331063
+ALB,Albania,Europe & Central Asia,2014,4793.59751131525
+ALB,Albania,Europe & Central Asia,2015,4199.53912925398
+ALB,Albania,Europe & Central Asia,2016,4457.63412207495
+ALB,Albania,Europe & Central Asia,2017,5006.36012951959
+ALB,Albania,Europe & Central Asia,2018,5897.65452588774
+ALB,Albania,Europe & Central Asia,2019,6069.43903131027
+ALB,Albania,Europe & Central Asia,2020,6027.91350716348
+ALB,Albania,Europe & Central Asia,2021,7242.45513146613
+ALB,Albania,Europe & Central Asia,2022,7756.96188744253
+ALB,Albania,Europe & Central Asia,2023,9740.7023414631
+ALB,Albania,Europe & Central Asia,2024,11374.0085781236
+ALB,Albania,Europe & Central Asia,2025,12998.147869552
+AND,Andorra,Europe & Central Asia,2014,44369.6596894579
+AND,Andorra,Europe & Central Asia,2015,38654.9347217207
+AND,Andorra,Europe & Central Asia,2016,40129.8192026671
+AND,Andorra,Europe & Central Asia,2017,40672.9943362327
+AND,Andorra,Europe & Central Asia,2018,42819.774579353
+AND,Andorra,Europe & Central Asia,2019,41257.8045861543
+AND,Andorra,Europe & Central Asia,2020,37361.090067211
+AND,Andorra,Europe & Central Asia,2021,42425.6996761083
+AND,Andorra,Europe & Central Asia,2022,42414.0590111349
+AND,Andorra,Europe & Central Asia,2023,46812.448450114
+AND,Andorra,Europe & Central Asia,2024,49357.437070178
+AND,Andorra,Europe & Central Asia,2025,54291.5026031052
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2014,52725.2307981936
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2015,44910.3458860776
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2016,42721.1136110991
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2017,43733.6242018215
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2018,47135.3478795605
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2019,45938.6084572227
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2020,37991.738387966
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2021,44118.4936214315
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2022,50759.7590190204
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2023,49850.6945082084
+ARE,United Arab Emirates,"Middle East, North Africa, Afghanistan & Pakistan",2024,50273.5126243239
+ARG,Argentina,Latin America & Caribbean,2014,12233.1444119186
+ARG,Argentina,Latin America & Caribbean,2015,13679.6264980954
+ARG,Argentina,Latin America & Caribbean,2016,12699.9623137756
+ARG,Argentina,Latin America & Caribbean,2017,14532.5009308511
+ARG,Argentina,Latin America & Caribbean,2018,11752.7998922979
+ARG,Argentina,Latin America & Caribbean,2019,9955.97478680428
+ARG,Argentina,Latin America & Caribbean,2020,8535.59938004389
+ARG,Argentina,Latin America & Caribbean,2021,10738.0179223384
+ARG,Argentina,Latin America & Caribbean,2022,13962.1894087223
+ARG,Argentina,Latin America & Caribbean,2023,14261.8465667948
+ARG,Argentina,Latin America & Caribbean,2024,13969.7836603737
+ARG,Argentina,Latin America & Caribbean,2025,14898.0885943842
+ARM,Armenia,Europe & Central Asia,2014,3852.11800610384
+ARM,Armenia,Europe & Central Asia,2015,3512.39350276709
+ARM,Armenia,Europe & Central Asia,2016,3524.42476874707
+ARM,Armenia,Europe & Central Asia,2017,3869.05373867752
+ARM,Armenia,Europe & Central Asia,2018,4196.00562301769
+ARM,Armenia,Europe & Central Asia,2019,4597.22887399548
+ARM,Armenia,Europe & Central Asia,2020,4268.68093304583
+ARM,Armenia,Europe & Central Asia,2021,4685.17997128509
+ARM,Armenia,Europe & Central Asia,2022,6571.97445545099
+ARM,Armenia,Europe & Central Asia,2023,8159.08720967996
+ARM,Armenia,Europe & Central Asia,2024,8556.21406956719
+ARM,Armenia,Europe & Central Asia,2025,9474.01849300368
+ASM,American Samoa,East Asia & Pacific,2014,12026.3344929488
+ASM,American Samoa,East Asia & Pacific,2015,12727.4102651386
+ASM,American Samoa,East Asia & Pacific,2016,12843.3342903627
+ASM,American Samoa,East Asia & Pacific,2017,11863.6839452565
+ASM,American Samoa,East Asia & Pacific,2018,12552.0546868861
+ASM,American Samoa,East Asia & Pacific,2019,12886.1359517218
+ASM,American Samoa,East Asia & Pacific,2020,14489.2586563775
+ASM,American Samoa,East Asia & Pacific,2021,15236.1604875571
+ASM,American Samoa,East Asia & Pacific,2022,18017.4589383973
+ATG,Antigua and Barbuda,Latin America & Caribbean,2014,15532.1062063584
+ATG,Antigua and Barbuda,Latin America & Caribbean,2015,16077.6340769406
+ATG,Antigua and Barbuda,Latin America & Caribbean,2016,16556.8551801588
+ATG,Antigua and Barbuda,Latin America & Caribbean,2017,16965.7288273816
+ATG,Antigua and Barbuda,Latin America & Caribbean,2018,18273.4270684912
+ATG,Antigua and Barbuda,Latin America & Caribbean,2019,18896.3721832248
+ATG,Antigua and Barbuda,Latin America & Caribbean,2020,15369.6082250401
+ATG,Antigua and Barbuda,Latin America & Caribbean,2021,17348.6006987182
+ATG,Antigua and Barbuda,Latin America & Caribbean,2022,20003.3909394099
+ATG,Antigua and Barbuda,Latin America & Caribbean,2023,22012.2625947994
+ATG,Antigua and Barbuda,Latin America & Caribbean,2024,23059.8330702839
+ATG,Antigua and Barbuda,Latin America & Caribbean,2025,24819.2454680158
+AUS,Australia,East Asia & Pacific,2014,62817.2061751737
+AUS,Australia,East Asia & Pacific,2015,56970.3613028094
+AUS,Australia,East Asia & Pacific,2016,50084.4440606385
+AUS,Australia,East Asia & Pacific,2017,54117.547718609
+AUS,Australia,East Asia & Pacific,2018,57410.1737346009
+AUS,Australia,East Asia & Pacific,2019,55194.7585097428
+AUS,Australia,East Asia & Pacific,2020,51983.4523666382
+AUS,Australia,East Asia & Pacific,2021,60758.9044397144
+AUS,Australia,East Asia & Pacific,2022,65169.5191118657
+AUS,Australia,East Asia & Pacific,2023,65058.3773146674
+AUS,Australia,East Asia & Pacific,2024,64609.9865116088
+AUS,Australia,East Asia & Pacific,2025,65129.7227990563
+AUT,Austria,Europe & Central Asia,2014,51314.9722616322
+AUT,Austria,Europe & Central Asia,2015,43915.228020857
+AUT,Austria,Europe & Central Asia,2016,45061.4993920192
+AUT,Austria,Europe & Central Asia,2017,47163.7425775142
+AUT,Austria,Europe & Central Asia,2018,51194.0749841299
+AUT,Austria,Europe & Central Asia,2019,49885.9947355204
+AUT,Austria,Europe & Central Asia,2020,48716.4098900349
+AUT,Austria,Europe & Central Asia,2021,53648.6437976214
+AUT,Austria,Europe & Central Asia,2022,52336.7725223758
+AUT,Austria,Europe & Central Asia,2023,56579.504175468
+AUT,Austria,Europe & Central Asia,2024,58268.8787651601
+AUT,Austria,Europe & Central Asia,2025,62930.0351324599
+AZE,Azerbaijan,Europe & Central Asia,2014,7890.84028062087
+AZE,Azerbaijan,Europe & Central Asia,2015,5500.50364628486
+AZE,Azerbaijan,Europe & Central Asia,2016,3880.6852276838
+AZE,Azerbaijan,Europe & Central Asia,2017,4147.1981423222
+AZE,Azerbaijan,Europe & Central Asia,2018,4739.7943123408
+AZE,Azerbaijan,Europe & Central Asia,2019,4805.75371765917
+AZE,Azerbaijan,Europe & Central Asia,2020,4229.91064904503
+AZE,Azerbaijan,Europe & Central Asia,2021,5408.04535175023
+AZE,Azerbaijan,Europe & Central Asia,2022,7770.594223351
+AZE,Azerbaijan,Europe & Central Asia,2023,7133.02838048328
+AZE,Azerbaijan,Europe & Central Asia,2024,7294.64276088105
+AZE,Azerbaijan,Europe & Central Asia,2025,7410.72281660142
+BDI,Burundi,Sub-Saharan Africa,2014,250.544492155185
+BDI,Burundi,Sub-Saharan Africa,2015,254.402585226788
+BDI,Burundi,Sub-Saharan Africa,2016,232.937812100153
+BDI,Burundi,Sub-Saharan Africa,2017,246.060725714184
+BDI,Burundi,Sub-Saharan Africa,2018,245.661678332009
+BDI,Burundi,Sub-Saharan Africa,2019,234.31061590725
+BDI,Burundi,Sub-Saharan Africa,2020,252.702452750006
+BDI,Burundi,Sub-Saharan Africa,2021,264.172844085398
+BDI,Burundi,Sub-Saharan Africa,2022,301.832255755105
+BDI,Burundi,Sub-Saharan Africa,2023,249.795164039029
+BDI,Burundi,Sub-Saharan Africa,2024,216.231928531758
+BDI,Burundi,Sub-Saharan Africa,2025,233.823013385395
+BEL,Belgium,Europe & Central Asia,2014,47995.7786961339
+BEL,Belgium,Europe & Central Asia,2015,40893.804537772
+BEL,Belgium,Europe & Central Asia,2016,41854.5498296444
+BEL,Belgium,Europe & Central Asia,2017,44035.3239358548
+BEL,Belgium,Europe & Central Asia,2018,47487.2100392561
+BEL,Belgium,Europe & Central Asia,2019,46716.6227467964
+BEL,Belgium,Europe & Central Asia,2020,45906.2875805246
+BEL,Belgium,Europe & Central Asia,2021,51658.238294958
+BEL,Belgium,Europe & Central Asia,2022,50639.0264882739
+BEL,Belgium,Europe & Central Asia,2023,55244.68145811
+BEL,Belgium,Europe & Central Asia,2024,56581.9375642531
+BEL,Belgium,Europe & Central Asia,2025,60750.2735864647
+BEN,Benin,Sub-Saharan Africa,2014,1204.39918670094
+BEN,Benin,Sub-Saharan Africa,2015,1002.41886879614
+BEN,Benin,Sub-Saharan Africa,2016,1010.5338961993
+BEN,Benin,Sub-Saharan Africa,2017,1054.97408066814
+BEN,Benin,Sub-Saharan Africa,2018,1151.7409703472
+BEN,Benin,Sub-Saharan Africa,2019,1130.82135339795
+BEN,Benin,Sub-Saharan Africa,2020,1200.19426557789
+BEN,Benin,Sub-Saharan Africa,2021,1318.65158075198
+BEN,Benin,Sub-Saharan Africa,2022,1266.42711031904
+BEN,Benin,Sub-Saharan Africa,2023,1394.17784721831
+BEN,Benin,Sub-Saharan Africa,2024,1485.38018885134
+BEN,Benin,Sub-Saharan Africa,2025,1658.27312662991
+BFA,Burkina Faso,Sub-Saharan Africa,2014,764.861675106225
+BFA,Burkina Faso,Sub-Saharan Africa,2015,630.124750752312
+BFA,Burkina Faso,Sub-Saharan Africa,2016,663.742364842886
+BFA,Burkina Faso,Sub-Saharan Africa,2017,709.091535894695
+BFA,Burkina Faso,Sub-Saharan Africa,2018,777.465618514048
+BFA,Burkina Faso,Sub-Saharan Africa,2019,764.853077774946
+BFA,Burkina Faso,Sub-Saharan Africa,2020,825.237038782475
+BFA,Burkina Faso,Sub-Saharan Africa,2021,895.535288442991
+BFA,Burkina Faso,Sub-Saharan Africa,2022,827.330843486661
+BFA,Burkina Faso,Sub-Saharan Africa,2023,873.198061670247
+BFA,Burkina Faso,Sub-Saharan Africa,2024,982.493100418428
+BFA,Burkina Faso,Sub-Saharan Africa,2025,1147.57131635601
+BGD,Bangladesh,South Asia,2014,1094.46199702838
+BGD,Bangladesh,South Asia,2015,1224.38647668165
+BGD,Bangladesh,South Asia,2016,1649.28380858601
+BGD,Bangladesh,South Asia,2017,1811.08221668646
+BGD,Bangladesh,South Asia,2018,1965.24372731467
+BGD,Bangladesh,South Asia,2019,2129.79896954606
+BGD,Bangladesh,South Asia,2020,2248.85078828233
+BGD,Bangladesh,South Asia,2021,2482.84917843357
+BGD,Bangladesh,South Asia,2022,2716.48592780431
+BGD,Bangladesh,South Asia,2023,2551.01773827307
+BGD,Bangladesh,South Asia,2024,2593.41611680774
+BGD,Bangladesh,South Asia,2025,2597.34352335275
+BGR,Bulgaria,Europe & Central Asia,2014,8070.01289303544
+BGR,Bulgaria,Europe & Central Asia,2015,7269.02586513711
+BGR,Bulgaria,Europe & Central Asia,2016,7822.89886431732
+BGR,Bulgaria,Europe & Central Asia,2017,8697.13373333715
+BGR,Bulgaria,Europe & Central Asia,2018,9849.88769989118
+BGR,Bulgaria,Europe & Central Asia,2019,10354.2500414088
+BGR,Bulgaria,Europe & Central Asia,2020,10760.7616180234
+BGR,Bulgaria,Europe & Central Asia,2021,12966.8085197381
+BGR,Bulgaria,Europe & Central Asia,2022,13999.9113358453
+BGR,Bulgaria,Europe & Central Asia,2023,15854.0192893772
+BGR,Bulgaria,Europe & Central Asia,2024,17596.9167621233
+BGR,Bulgaria,Europe & Central Asia,2025,20328.1667065538
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2014,26451.7965647453
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2015,23734.0551143019
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2016,23800.001440631
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2017,24784.7693514607
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2018,26324.4066549559
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2019,27259.7438599327
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2020,24342.8444554718
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2021,27147.8083882286
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2022,30470.5219276023
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2023,29290.1284215098
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2024,29717.1424605273
+BHR,Bahrain,"Middle East, North Africa, Afghanistan & Pakistan",2025,30596.5794898885
+BHS,"Bahamas, The",Latin America & Caribbean,2014,29137.2175632622
+BHS,"Bahamas, The",Latin America & Caribbean,2015,30719.405417469
+BHS,"Bahamas, The",Latin America & Caribbean,2016,30616.5363157284
+BHS,"Bahamas, The",Latin America & Caribbean,2017,31875.4881749619
+BHS,"Bahamas, The",Latin America & Caribbean,2018,32642.3353203452
+BHS,"Bahamas, The",Latin America & Caribbean,2019,33640.3369861278
+BHS,"Bahamas, The",Latin America & Caribbean,2020,26178.7537607708
+BHS,"Bahamas, The",Latin America & Caribbean,2021,30367.8605757708
+BHS,"Bahamas, The",Latin America & Caribbean,2022,34957.1613279737
+BHS,"Bahamas, The",Latin America & Caribbean,2023,38231.774484278
+BHS,"Bahamas, The",Latin America & Caribbean,2024,39455.4466548546
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2014,5206.06573475132
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2015,4662.25869219448
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2016,4928.5665903114
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2017,5345.01978766473
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2018,6047.84707207392
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2019,6122.37541352353
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2020,6130.31187968266
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2021,7295.34378682258
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2022,7655.59421024383
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2023,8663.02326458629
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2024,9397.90942855997
+BIH,Bosnia and Herzegovina,Europe & Central Asia,2025,10381.8460703874
+BLR,Belarus,Europe & Central Asia,2014,8341.31809294883
+BLR,Belarus,Europe & Central Asia,2015,5967.05595058777
+BLR,Belarus,Europe & Central Asia,2016,5039.77560949445
+BLR,Belarus,Europe & Central Asia,2017,5785.54491935194
+BLR,Belarus,Europe & Central Asia,2018,6360.037502312
+BLR,Belarus,Europe & Central Asia,2019,6837.77339645635
+BLR,Belarus,Europe & Central Asia,2020,6542.85579976768
+BLR,Belarus,Europe & Central Asia,2021,7489.71894713888
+BLR,Belarus,Europe & Central Asia,2022,7994.64806074889
+BLR,Belarus,Europe & Central Asia,2023,7896.75388295584
+BLR,Belarus,Europe & Central Asia,2024,8605.60954569694
+BLR,Belarus,Europe & Central Asia,2025,10279.2547190723
+BLZ,Belize,Latin America & Caribbean,2014,6128.12053089077
+BLZ,Belize,Latin America & Caribbean,2015,6154.62264230369
+BLZ,Belize,Latin America & Caribbean,2016,6140.86713919469
+BLZ,Belize,Latin America & Caribbean,2017,6071.85451846453
+BLZ,Belize,Latin America & Caribbean,2018,6011.99036888587
+BLZ,Belize,Latin America & Caribbean,2019,6171.61449761423
+BLZ,Belize,Latin America & Caribbean,2020,5238.54078175696
+BLZ,Belize,Latin America & Caribbean,2021,6142.98930557031
+BLZ,Belize,Latin America & Caribbean,2022,7068.21728043145
+BLZ,Belize,Latin America & Caribbean,2023,7424.75821321022
+BLZ,Belize,Latin America & Caribbean,2024,7681.24400583113
+BLZ,Belize,Latin America & Caribbean,2025,7865.47937690933
+BMU,Bermuda,North America,2014,100961.576602811
+BMU,Bermuda,North America,2015,104855.366822135
+BMU,Bermuda,North America,2016,108747.356144305
+BMU,Bermuda,North America,2017,112339.425587467
+BMU,Bermuda,North America,2018,113204.82210838
+BMU,Bermuda,North America,2019,115798.040775578
+BMU,Bermuda,North America,2020,106976.546239632
+BMU,Bermuda,North America,2021,112765.08167306
+BMU,Bermuda,North America,2022,119969.173269085
+BMU,Bermuda,North America,2023,132961.760796315
+BMU,Bermuda,North America,2024,142250.433195123
+BOL,Bolivia,Latin America & Caribbean,2014,3041.43503162408
+BOL,Bolivia,Latin America & Caribbean,2015,2996.01289811344
+BOL,Bolivia,Latin America & Caribbean,2016,3035.87347732132
+BOL,Bolivia,Latin America & Caribbean,2017,4048.40119739839
+BOL,Bolivia,Latin America & Caribbean,2018,4206.8552936661
+BOL,Bolivia,Latin America & Caribbean,2019,4203.15492855788
+BOL,Bolivia,Latin America & Caribbean,2020,3580.96761778303
+BOL,Bolivia,Latin America & Caribbean,2021,4010.76053686204
+BOL,Bolivia,Latin America & Caribbean,2022,4219.46113742445
+BOL,Bolivia,Latin America & Caribbean,2023,4274.70820547613
+BOL,Bolivia,Latin America & Caribbean,2024,4421.16609889999
+BOL,Bolivia,Latin America & Caribbean,2025,5147.81081955367
+BRA,Brazil,Latin America & Caribbean,2014,12274.9939689363
+BRA,Brazil,Latin America & Caribbean,2015,8936.19661712113
+BRA,Brazil,Latin America & Caribbean,2016,8836.28652735657
+BRA,Brazil,Latin America & Caribbean,2017,10080.5092819305
+BRA,Brazil,Latin America & Caribbean,2018,9300.66164923219
+BRA,Brazil,Latin America & Caribbean,2019,9029.83326681073
+BRA,Brazil,Latin America & Caribbean,2020,7074.19378337644
+BRA,Brazil,Latin America & Caribbean,2021,7972.5366498646
+BRA,Brazil,Latin America & Caribbean,2022,9281.33334441234
+BRA,Brazil,Latin America & Caribbean,2023,10377.5892792557
+BRA,Brazil,Latin America & Caribbean,2024,10310.5486973693
+BRA,Brazil,Latin America & Caribbean,2025,10713.2856869511
+BRB,Barbados,Latin America & Caribbean,2014,20423.7177921163
+BRB,Barbados,Latin America & Caribbean,2015,20429.4747123553
+BRB,Barbados,Latin America & Caribbean,2016,20311.4094163764
+BRB,Barbados,Latin America & Caribbean,2017,20870.7596432179
+BRB,Barbados,Latin America & Caribbean,2018,21378.2201267496
+BRB,Barbados,Latin America & Caribbean,2019,21929.435611489
+BRB,Barbados,Latin America & Caribbean,2020,19180.9915228365
+BRB,Barbados,Latin America & Caribbean,2021,21084.4013935998
+BRB,Barbados,Latin America & Caribbean,2022,24393.2193483944
+BRB,Barbados,Latin America & Caribbean,2023,25583.8722302505
+BRB,Barbados,Latin America & Caribbean,2024,26897.2002039176
+BRB,Barbados,Latin America & Caribbean,2025,28364.8181499736
+BRN,Brunei Darussalam,East Asia & Pacific,2014,41026.5084247957
+BRN,Brunei Darussalam,East Asia & Pacific,2015,30625.1287744656
+BRN,Brunei Darussalam,East Asia & Pacific,2016,26663.2972950602
+BRN,Brunei Darussalam,East Asia & Pacific,2017,28024.3824580252
+BRN,Brunei Darussalam,East Asia & Pacific,2018,30988.1190267227
+BRN,Brunei Darussalam,East Asia & Pacific,2019,30426.5730656528
+BRN,Brunei Darussalam,East Asia & Pacific,2020,26834.3592233943
+BRN,Brunei Darussalam,East Asia & Pacific,2021,31006.9636289785
+BRN,Brunei Darussalam,East Asia & Pacific,2022,36632.9280952155
+BRN,Brunei Darussalam,East Asia & Pacific,2023,32890.5491812019
+BRN,Brunei Darussalam,East Asia & Pacific,2024,33153.4738913513
+BRN,Brunei Darussalam,East Asia & Pacific,2025,32234.6428368582
+BTN,Bhutan,South Asia,2014,2849.49998647303
+BTN,Bhutan,South Asia,2015,2954.04081911097
+BTN,Bhutan,South Asia,2016,3152.30905106786
+BTN,Bhutan,South Asia,2017,3435.28804735662
+BTN,Bhutan,South Asia,2018,3400.20417245342
+BTN,Bhutan,South Asia,2019,3576.87987100503
+BTN,Bhutan,South Asia,2020,3191.66906999331
+BTN,Bhutan,South Asia,2021,3570.61257980872
+BTN,Bhutan,South Asia,2022,3711.32767981591
+BTN,Bhutan,South Asia,2023,3831.32535564326
+BTN,Bhutan,South Asia,2024,4228.05102403654
+BTN,Bhutan,South Asia,2025,4492.78400306618
+BWA,Botswana,Sub-Saharan Africa,2014,7122.36423421503
+BWA,Botswana,Sub-Saharan Africa,2015,6141.20394726616
+BWA,Botswana,Sub-Saharan Africa,2016,6749.05994339013
+BWA,Botswana,Sub-Saharan Africa,2017,7104.96401088027
+BWA,Botswana,Sub-Saharan Africa,2018,7407.95940141786
+BWA,Botswana,Sub-Saharan Africa,2019,7172.08956480028
+BWA,Botswana,Sub-Saharan Africa,2020,6323.2974967659
+BWA,Botswana,Sub-Saharan Africa,2021,7807.88794570471
+BWA,Botswana,Sub-Saharan Africa,2022,8328.7090572666
+BWA,Botswana,Sub-Saharan Africa,2023,7827.30027960734
+BWA,Botswana,Sub-Saharan Africa,2024,7649.81663744354
+BWA,Botswana,Sub-Saharan Africa,2025,7778.1151090571
+CAF,Central African Republic,Sub-Saharan Africa,2014,409.8504859647
+CAF,Central African Republic,Sub-Saharan Africa,2015,366.322853938121
+CAF,Central African Republic,Sub-Saharan Africa,2016,387.176203444318
+CAF,Central African Republic,Sub-Saharan Africa,2017,432.324025684263
+CAF,Central African Republic,Sub-Saharan Africa,2018,455.243962859534
+CAF,Central African Republic,Sub-Saharan Africa,2019,449.228467602439
+CAF,Central African Republic,Sub-Saharan Africa,2020,462.879071294011
+CAF,Central African Republic,Sub-Saharan Africa,2021,492.263142830507
+CAF,Central African Republic,Sub-Saharan Africa,2022,467.359825026238
+CAF,Central African Republic,Sub-Saharan Africa,2023,495.978897288721
+CAF,Central African Republic,Sub-Saharan Africa,2024,516.160999996036
+CAF,Central African Republic,Sub-Saharan Africa,2025,556.131398031455
+CAN,Canada,North America,2014,50960.8942086685
+CAN,Canada,North America,2015,43594.2379080706
+CAN,Canada,North America,2016,42314.1033623905
+CAN,Canada,North America,2017,45129.7335281051
+CAN,Canada,North America,2018,46539.2177903178
+CAN,Canada,North America,2019,46352.9695208927
+CAN,Canada,North America,2020,43537.8981198851
+CAN,Canada,North America,2021,52886.6407813788
+CAN,Canada,North America,2022,56496.9275340663
+CAN,Canada,North America,2023,54847.5370112652
+CAN,Canada,North America,2024,55015.7066917734
+CAN,Canada,North America,2025,55697.6639660837
+CHE,Switzerland,Europe & Central Asia,2014,90511.6484558843
+CHE,Switzerland,Europe & Central Asia,2015,85265.06205193
+CHE,Switzerland,Europe & Central Asia,2016,83432.4111596314
+CHE,Switzerland,Europe & Central Asia,2017,83610.248611484
+CHE,Switzerland,Europe & Central Asia,2018,87002.3382293532
+CHE,Switzerland,Europe & Central Asia,2019,85872.9702303454
+CHE,Switzerland,Europe & Central Asia,2020,87529.7016394892
+CHE,Switzerland,Europe & Central Asia,2021,96582.8687080693
+CHE,Switzerland,Europe & Central Asia,2022,97809.095567203
+CHE,Switzerland,Europe & Central Asia,2023,104449.75451772
+CHE,Switzerland,Europe & Central Asia,2024,107702.065940312
+CHE,Switzerland,Europe & Central Asia,2025,114769.012314293
+CHI,Channel Islands,Europe & Central Asia,2014,64697.5485024325
+CHI,Channel Islands,Europe & Central Asia,2015,61847.8212238857
+CHI,Channel Islands,Europe & Central Asia,2016,55947.579811974
+CHI,Channel Islands,Europe & Central Asia,2017,55806.3554257428
+CHI,Channel Islands,Europe & Central Asia,2018,60784.8125397162
+CHI,Channel Islands,Europe & Central Asia,2019,60564.6293993681
+CHI,Channel Islands,Europe & Central Asia,2020,56785.9402005039
+CHI,Channel Islands,Europe & Central Asia,2021,66915.3963925722
+CHI,Channel Islands,Europe & Central Asia,2022,67627.1417347907
+CHI,Channel Islands,Europe & Central Asia,2023,74585.5224096294
+CHL,Chile,Latin America & Caribbean,2014,14529.6767206336
+CHL,Chile,Latin America & Caribbean,2015,13433.9202987032
+CHL,Chile,Latin America & Caribbean,2016,13649.8520452803
+CHL,Chile,Latin America & Caribbean,2017,14879.9086227187
+CHL,Chile,Latin America & Caribbean,2018,15659.4808675628
+CHL,Chile,Latin America & Caribbean,2019,14496.9345640362
+CHL,Chile,Latin America & Caribbean,2020,13117.9930230086
+CHL,Chile,Latin America & Caribbean,2021,16216.1840860289
+CHL,Chile,Latin America & Caribbean,2022,15399.1044717559
+CHL,Chile,Latin America & Caribbean,2023,17081.5180740049
+CHL,Chile,Latin America & Caribbean,2024,16658.9652720351
+CHL,Chile,Latin America & Caribbean,2025,17994.5911957485
+CHN,China,East Asia & Pacific,2014,7781.06597484974
+CHN,China,East Asia & Pacific,2015,8175.33285077393
+CHN,China,East Asia & Pacific,2016,8254.86859320357
+CHN,China,East Asia & Pacific,2017,8979.67652709856
+CHN,China,East Asia & Pacific,2018,10085.6638148819
+CHN,China,East Asia & Pacific,2019,10342.9009524335
+CHN,China,East Asia & Pacific,2020,10627.4637989619
+CHN,China,East Asia & Pacific,2021,12887.4357242941
+CHN,China,East Asia & Pacific,2022,12970.6056414327
+CHN,China,East Asia & Pacific,2023,12951.1782397043
+CHN,China,East Asia & Pacific,2024,13293.1162269366
+CHN,China,East Asia & Pacific,2025,13861.970224368
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2014,1991.36539423404
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2015,1814.71855088017
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2016,1862.59597081287
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2017,1964.29930338343
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2018,2130.86619381144
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2019,2141.76836170115
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2020,2179.72934832935
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2021,2455.98127641148
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2022,2333.37128301259
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2023,2591.9659048119
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2024,2727.8935220697
+CIV,Cote d'Ivoire,Sub-Saharan Africa,2025,3050.10202257321
+CMR,Cameroon,Sub-Saharan Africa,2014,1649.4433905949
+CMR,Cameroon,Sub-Saharan Africa,2015,1415.00009710569
+CMR,Cameroon,Sub-Saharan Africa,2016,1441.7201725688
+CMR,Cameroon,Sub-Saharan Africa,2017,1496.08951771242
+CMR,Cameroon,Sub-Saharan Africa,2018,1610.69641591017
+CMR,Cameroon,Sub-Saharan Africa,2019,1555.22660476477
+CMR,Cameroon,Sub-Saharan Africa,2020,1555.60370660749
+CMR,Cameroon,Sub-Saharan Africa,2021,1672.32657340872
+CMR,Cameroon,Sub-Saharan Africa,2022,1604.87726954895
+CMR,Cameroon,Sub-Saharan Africa,2023,1720.47510154506
+CMR,Cameroon,Sub-Saharan Africa,2024,1830.00833684727
+CMR,Cameroon,Sub-Saharan Africa,2025,1972.3815800786
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2014,489.175952097319
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2015,495.826633014883
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2016,459.765036590388
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2017,431.052559128788
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2018,518.169626875371
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2019,504.00419142286
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2020,486.425572682256
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2021,595.743074403567
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2022,687.738587554685
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2023,660.21205238997
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2024,692.887665085098
+COD,"Congo, Dem. Rep.",Sub-Saharan Africa,2025,806.776000708534
+COG,"Congo, Rep.",Sub-Saharan Africa,2014,3601.2365808718
+COG,"Congo, Rep.",Sub-Saharan Africa,2015,2439.35189403696
+COG,"Congo, Rep.",Sub-Saharan Africa,2016,2093.10728558843
+COG,"Congo, Rep.",Sub-Saharan Africa,2017,2211.63309874797
+COG,"Congo, Rep.",Sub-Saharan Africa,2018,2694.43413191427
+COG,"Congo, Rep.",Sub-Saharan Africa,2019,2488.42466724916
+COG,"Congo, Rep.",Sub-Saharan Africa,2020,1993.586671931
+COG,"Congo, Rep.",Sub-Saharan Africa,2021,2516.16255145432
+COG,"Congo, Rep.",Sub-Saharan Africa,2022,2620.83804267402
+COG,"Congo, Rep.",Sub-Saharan Africa,2023,2477.97845544866
+COG,"Congo, Rep.",Sub-Saharan Africa,2024,2482.2489948456
+COG,"Congo, Rep.",Sub-Saharan Africa,2025,2514.73393584747
+COL,Colombia,Latin America & Caribbean,2014,8187.20824890084
+COL,Colombia,Latin America & Caribbean,2015,6248.51490534512
+COL,Colombia,Latin America & Caribbean,2016,5959.84250367574
+COL,Colombia,Latin America & Caribbean,2017,6479.53231292429
+COL,Colombia,Latin America & Caribbean,2018,6816.96818309544
+COL,Colombia,Latin America & Caribbean,2019,6472.54544924705
+COL,Colombia,Latin America & Caribbean,2020,5339.68711357943
+COL,Colombia,Latin America & Caribbean,2021,6222.62164397614
+COL,Colombia,Latin America & Caribbean,2022,6680.44506854481
+COL,Colombia,Latin America & Caribbean,2023,7012.49169137756
+COL,Colombia,Latin America & Caribbean,2024,7951.08624019412
+COL,Colombia,Latin America & Caribbean,2025,8561.62091854449
+COM,Comoros,Sub-Saharan Africa,2014,1615.71709756316
+COM,Comoros,Sub-Saharan Africa,2015,1329.37048235986
+COM,Comoros,Sub-Saharan Africa,2016,1365.48403444497
+COM,Comoros,Sub-Saharan Africa,2017,1423.9248027797
+COM,Comoros,Sub-Saharan Africa,2018,1540.71132257526
+COM,Comoros,Sub-Saharan Africa,2019,1519.26386436068
+COM,Comoros,Sub-Saharan Africa,2020,1527.16991011916
+COM,Comoros,Sub-Saharan Africa,2021,1587.72988658008
+COM,Comoros,Sub-Saharan Africa,2022,1533.87755393614
+COM,Comoros,Sub-Saharan Africa,2023,1723.89474946474
+COM,Comoros,Sub-Saharan Africa,2024,1857.87060684189
+COM,Comoros,Sub-Saharan Africa,2025,2055.75921566281
+CPV,Cabo Verde,Sub-Saharan Africa,2014,3985.60706548134
+CPV,Cabo Verde,Sub-Saharan Africa,2015,3415.06266730931
+CPV,Cabo Verde,Sub-Saharan Africa,2016,3608.96605234906
+CPV,Cabo Verde,Sub-Saharan Africa,2017,3893.09571382506
+CPV,Cabo Verde,Sub-Saharan Africa,2018,4294.96510035729
+CPV,Cabo Verde,Sub-Saharan Africa,2019,4380.78117331128
+CPV,Cabo Verde,Sub-Saharan Africa,2020,3539.22661248299
+CPV,Cabo Verde,Sub-Saharan Africa,2021,3971.44409203423
+CPV,Cabo Verde,Sub-Saharan Africa,2022,4323.31362032709
+CPV,Cabo Verde,Sub-Saharan Africa,2023,4794.90119772843
+CPV,Cabo Verde,Sub-Saharan Africa,2024,5170.20531932535
+CPV,Cabo Verde,Sub-Saharan Africa,2025,5796.47207860911
+CRI,Costa Rica,Latin America & Caribbean,2014,10911.4978703456
+CRI,Costa Rica,Latin America & Caribbean,2015,11714.7106121672
+CRI,Costa Rica,Latin America & Caribbean,2016,12091.0301560892
+CRI,Costa Rica,Latin America & Caribbean,2017,12317.0902779911
+CRI,Costa Rica,Latin America & Caribbean,2018,12620.0207321581
+CRI,Costa Rica,Latin America & Caribbean,2019,12951.8588421841
+CRI,Costa Rica,Latin America & Caribbean,2020,12475.6852076814
+CRI,Costa Rica,Latin America & Caribbean,2021,12962.2716075659
+CRI,Costa Rica,Latin America & Caribbean,2022,13971.7649991294
+CRI,Costa Rica,Latin America & Caribbean,2023,17140.771430122
+CRI,Costa Rica,Latin America & Caribbean,2024,18853.2828705886
+CRI,Costa Rica,Latin America & Caribbean,2025,19970.0989059622
+CUB,Cuba,Latin America & Caribbean,2014,7146.70459051328
+CUB,Cuba,Latin America & Caribbean,2015,7727.91997207998
+CUB,Cuba,Latin America & Caribbean,2016,8110.55874283616
+CUB,Cuba,Latin America & Caribbean,2017,8610.60829605429
+CUB,Cuba,Latin America & Caribbean,2018,8911.46205998726
+CUB,Cuba,Latin America & Caribbean,2019,9232.26115935183
+CUB,Cuba,Latin America & Caribbean,2020,9605.27914559614
+CUW,Curacao,Latin America & Caribbean,2014,19623.029993395
+CUW,Curacao,Latin America & Caribbean,2015,19361.8130008678
+CUW,Curacao,Latin America & Caribbean,2016,18944.0961493998
+CUW,Curacao,Latin America & Caribbean,2017,18938.2440469703
+CUW,Curacao,Latin America & Caribbean,2018,19119.1243941688
+CUW,Curacao,Latin America & Caribbean,2019,19220.6866958303
+CUW,Curacao,Latin America & Caribbean,2020,16299.8134688605
+CUW,Curacao,Latin America & Caribbean,2021,17795.5826483092
+CUW,Curacao,Latin America & Caribbean,2022,20057.1404960105
+CUW,Curacao,Latin America & Caribbean,2023,21217.8109173312
+CUW,Curacao,Latin America & Caribbean,2024,22832.895498987
+CYM,Cayman Islands,Latin America & Caribbean,2014,75845.3060407986
+CYM,Cayman Islands,Latin America & Caribbean,2015,76379.2095108681
+CYM,Cayman Islands,Latin America & Caribbean,2016,77802.2541567187
+CYM,Cayman Islands,Latin America & Caribbean,2017,80053.9444506891
+CYM,Cayman Islands,Latin America & Caribbean,2018,83865.5531568184
+CYM,Cayman Islands,Latin America & Caribbean,2019,88254.2903677044
+CYM,Cayman Islands,Latin America & Caribbean,2020,82338.7977439023
+CYM,Cayman Islands,Latin America & Caribbean,2021,86449.6749037302
+CYM,Cayman Islands,Latin America & Caribbean,2022,92937.8838323153
+CYM,Cayman Islands,Latin America & Caribbean,2023,100065.233841107
+CYM,Cayman Islands,Latin America & Caribbean,2024,104292.900672109
+CYP,Cyprus,Europe & Central Asia,2014,26993.095703125
+CYP,Cyprus,Europe & Central Asia,2015,23088.4296875
+CYP,Cyprus,Europe & Central Asia,2016,24280.044921875
+CYP,Cyprus,Europe & Central Asia,2017,26247.46484375
+CYP,Cyprus,Europe & Central Asia,2018,29120.38671875
+CYP,Cyprus,Europe & Central Asia,2019,29227.16796875
+CYP,Cyprus,Europe & Central Asia,2020,28130.330078125
+CYP,Cyprus,Europe & Central Asia,2021,32937.8359375
+CYP,Cyprus,Europe & Central Asia,2022,33231.05078125
+CYP,Cyprus,Europe & Central Asia,2023,36623.70703125
+CYP,Cyprus,Europe & Central Asia,2024,38674.3125
+CYP,Cyprus,Europe & Central Asia,2025,41783.08984375
+CZE,Czechia,Europe & Central Asia,2014,20038.4163180257
+CZE,Czechia,Europe & Central Asia,2015,17931.5987670768
+CZE,Czechia,Europe & Central Asia,2016,18753.9686718096
+CZE,Czechia,Europe & Central Asia,2017,20913.197632212
+CZE,Czechia,Europe & Central Asia,2018,23705.9329811299
+CZE,Czechia,Europe & Central Asia,2019,24062.7190013343
+CZE,Czechia,Europe & Central Asia,2020,23472.8915454417
+CZE,Czechia,Europe & Central Asia,2021,27696.4619527544
+CZE,Czechia,Europe & Central Asia,2022,28282.2236715857
+CZE,Czechia,Europe & Central Asia,2023,31761.5944102491
+CZE,Czechia,Europe & Central Asia,2024,31827.7552539413
+CZE,Czechia,Europe & Central Asia,2025,35917.2724081665
+DEU,Germany,Europe & Central Asia,2014,48959.5991203133
+DEU,Germany,Europe & Central Asia,2015,41929.7549110722
+DEU,Germany,Europe & Central Asia,2016,42948.9381932694
+DEU,Germany,Europe & Central Asia,2017,45553.9341495339
+DEU,Germany,Europe & Central Asia,2018,48916.1686612154
+DEU,Germany,Europe & Central Asia,2019,47656.199739747
+DEU,Germany,Europe & Central Asia,2020,47394.8734504469
+DEU,Germany,Europe & Central Asia,2021,52349.2459994422
+DEU,Germany,Europe & Central Asia,2022,50506.5179638543
+DEU,Germany,Europe & Central Asia,2023,54776.7668235491
+DEU,Germany,Europe & Central Asia,2024,56103.7323182554
+DEU,Germany,Europe & Central Asia,2025,60496.4350820414
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2014,2214.62084142432
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2015,2376.12554719873
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2016,2510.4300076241
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2017,2618.95521147369
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2018,2718.08338799203
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2019,2837.16902340932
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2020,2844.88810647853
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2021,3025.91126413549
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2022,3133.25779772463
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2023,3381.29779710722
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2024,3552.72335079222
+DJI,Djibouti,"Middle East, North Africa, Afghanistan & Pakistan",2025,3905.604954681
+DMA,Dominica,Latin America & Caribbean,2014,8131.74876096735
+DMA,Dominica,Latin America & Caribbean,2015,8282.59874702141
+DMA,Dominica,Latin America & Caribbean,2016,8802.56172041363
+DMA,Dominica,Latin America & Caribbean,2017,8224.64896571414
+DMA,Dominica,Latin America & Caribbean,2018,9215.3085405645
+DMA,Dominica,Latin America & Caribbean,2019,9491.14995962374
+DMA,Dominica,Latin America & Caribbean,2020,7827.74842680426
+DMA,Dominica,Latin America & Caribbean,2021,8376.40414141113
+DMA,Dominica,Latin America & Caribbean,2022,9323.66089490562
+DMA,Dominica,Latin America & Caribbean,2023,9912.96212766668
+DMA,Dominica,Latin America & Caribbean,2024,10405.2787777582
+DMA,Dominica,Latin America & Caribbean,2025,10989.0431185083
+DNK,Denmark,Europe & Central Asia,2014,62520.4509747011
+DNK,Denmark,Europe & Central Asia,2015,53094.0133607574
+DNK,Denmark,Europe & Central Asia,2016,54500.9260410217
+DNK,Denmark,Europe & Central Asia,2017,57521.5514992225
+DNK,Denmark,Europe & Central Asia,2018,61324.7665045565
+DNK,Denmark,Europe & Central Asia,2019,59404.2663247723
+DNK,Denmark,Europe & Central Asia,2020,60985.4885601514
+DNK,Denmark,Europe & Central Asia,2021,69340.7334922138
+DNK,Denmark,Europe & Central Asia,2022,67781.0940939514
+DNK,Denmark,Europe & Central Asia,2023,68043.5466971243
+DNK,Denmark,Europe & Central Asia,2024,71026.4832271897
+DNK,Denmark,Europe & Central Asia,2025,76970.1535217919
+DOM,Dominican Republic,Latin America & Caribbean,2014,6496.45166971142
+DOM,Dominican Republic,Latin America & Caribbean,2015,6800.95309395474
+DOM,Dominican Republic,Latin America & Caribbean,2016,7160.44200982307
+DOM,Dominican Republic,Latin America & Caribbean,2017,7412.71571571512
+DOM,Dominican Republic,Latin America & Caribbean,2018,7882.98221584944
+DOM,Dominican Republic,Latin America & Caribbean,2019,8183.01623600375
+DOM,Dominican Republic,Latin America & Caribbean,2020,7135.22273255899
+DOM,Dominican Republic,Latin America & Caribbean,2021,8527.0754858205
+DOM,Dominican Republic,Latin America & Caribbean,2022,10104.2464008585
+DOM,Dominican Republic,Latin America & Caribbean,2023,10630.431743829
+DOM,Dominican Republic,Latin America & Caribbean,2024,10875.6618443092
+DOM,Dominican Republic,Latin America & Caribbean,2025,11059.2081531834
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2014,6094.69392314956
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2015,4685.05902729002
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2016,4424.98529027556
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2017,4554.66753957828
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2018,4577.21029180491
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2019,4468.45341883656
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2020,3743.5419522929
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2021,4160.55926736925
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2022,4960.30334332888
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2023,5370.477235078
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2024,5752.99076651465
+DZA,Algeria,"Middle East, North Africa, Afghanistan & Pakistan",2025,6051.00322704182
+ECU,Ecuador,Latin America & Caribbean,2014,6405.79979300441
+ECU,Ecuador,Latin America & Caribbean,2015,5976.1596805651
+ECU,Ecuador,Latin America & Caribbean,2016,5917.63771271481
+ECU,Ecuador,Latin America & Caribbean,2017,6233.32244797718
+ECU,Ecuador,Latin America & Caribbean,2018,6303.91886658338
+ECU,Ecuador,Latin America & Caribbean,2019,6205.05765246766
+ECU,Ecuador,Latin America & Caribbean,2020,5463.64515348598
+ECU,Ecuador,Latin America & Caribbean,2021,6061.32350181711
+ECU,Ecuador,Latin America & Caribbean,2022,6515.58528418336
+ECU,Ecuador,Latin America & Caribbean,2023,6718.1447938811
+ECU,Ecuador,Latin America & Caribbean,2024,6826.5294137822
+ECU,Ecuador,Latin America & Caribbean,2025,7125.27618527738
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2014,3133.39102265541
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2015,3306.98159414141
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2016,3270.6287768197
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2017,2395.10333299491
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2018,2484.70315630508
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2019,2962.98892023003
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2020,3511.11381026379
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2021,3827.35415374308
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2022,4233.30783744856
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2023,3456.78965212363
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2024,3338.47371043679
+EGY,"Egypt, Arab Rep.","Middle East, North Africa, Afghanistan & Pakistan",2025,3085.80712036204
+ESP,Spain,Europe & Central Asia,2014,29707.765509467
+ESP,Spain,Europe & Central Asia,2015,25982.4416197775
+ESP,Spain,Europe & Central Asia,2016,26755.6061149398
+ESP,Spain,Europe & Central Asia,2017,28381.3425596906
+ESP,Spain,Europe & Central Asia,2018,30602.4212881113
+ESP,Spain,Europe & Central Asia,2019,29786.5245689007
+ESP,Spain,Europe & Central Asia,2020,27233.9426461608
+ESP,Spain,Europe & Central Asia,2021,30799.4775937775
+ESP,Spain,Europe & Central Asia,2022,30319.4987196616
+ESP,Spain,Europe & Central Asia,2023,33493.2225409111
+ESP,Spain,Europe & Central Asia,2024,35326.7683069278
+ESP,Spain,Europe & Central Asia,2025,38627.2472148623
+EST,Estonia,Europe & Central Asia,2014,20581.7898991695
+EST,Estonia,Europe & Central Asia,2015,17722.1557669523
+EST,Estonia,Europe & Central Asia,2016,18666.3736521706
+EST,Estonia,Europe & Central Asia,2017,20851.5223496861
+EST,Estonia,Europe & Central Asia,2018,23618.1361254581
+EST,Estonia,Europe & Central Asia,2019,24021.2501413306
+EST,Estonia,Europe & Central Asia,2020,23933.9939421065
+EST,Estonia,Europe & Central Asia,2021,27951.1659277744
+EST,Estonia,Europe & Central Asia,2022,28340.3826549406
+EST,Estonia,Europe & Central Asia,2023,30264.0064885057
+EST,Estonia,Europe & Central Asia,2024,31428.3547816104
+EST,Estonia,Europe & Central Asia,2025,34417.6320815138
+ETH,Ethiopia,Sub-Saharan Africa,2014,549.986577082588
+ETH,Ethiopia,Sub-Saharan Africa,2015,597.912113218663
+ETH,Ethiopia,Sub-Saharan Africa,2016,641.651523286233
+ETH,Ethiopia,Sub-Saharan Africa,2017,696.348429076216
+ETH,Ethiopia,Sub-Saharan Africa,2018,739.702022272086
+ETH,Ethiopia,Sub-Saharan Africa,2019,793.473247218996
+ETH,Ethiopia,Sub-Saharan Africa,2020,829.790982552951
+ETH,Ethiopia,Sub-Saharan Africa,2021,893.009835441784
+ETH,Ethiopia,Sub-Saharan Africa,2022,982.103161502198
+ETH,Ethiopia,Sub-Saharan Africa,2023,1055.81091593061
+ETH,Ethiopia,Sub-Saharan Africa,2024,1133.88279681256
+ETH,Ethiopia,Sub-Saharan Africa,2025,932.729352775179
+FIN,Finland,Europe & Central Asia,2014,50073.7760815871
+FIN,Finland,Europe & Central Asia,2015,42560.3456767103
+FIN,Finland,Europe & Central Asia,2016,43451.2562442158
+FIN,Finland,Europe & Central Asia,2017,46085.0174739036
+FIN,Finland,Europe & Central Asia,2018,49654.2497035329
+FIN,Finland,Europe & Central Asia,2019,48358.1807773701
+FIN,Finland,Europe & Central Asia,2020,48828.6846862799
+FIN,Finland,Europe & Central Asia,2021,53099.1351400148
+FIN,Finland,Europe & Central Asia,2022,50440.560224974
+FIN,Finland,Europe & Central Asia,2023,52864.6931581216
+FIN,Finland,Europe & Central Asia,2024,53155.5451165897
+FIN,Finland,Europe & Central Asia,2025,56148.580949046
+FJI,Fiji,East Asia & Pacific,2014,5293.35676680464
+FJI,Fiji,East Asia & Pacific,2015,5097.53106864695
+FJI,Fiji,East Asia & Pacific,2016,5363.79026679243
+FJI,Fiji,East Asia & Pacific,2017,5826.84814459328
+FJI,Fiji,East Asia & Pacific,2018,6085.41979485376
+FJI,Fiji,East Asia & Pacific,2019,5842.07344577597
+FJI,Fiji,East Asia & Pacific,2020,4620.6457238014
+FJI,Fiji,East Asia & Pacific,2021,4536.73312110335
+FJI,Fiji,East Asia & Pacific,2022,5414.12092119088
+FJI,Fiji,East Asia & Pacific,2023,5926.20586394763
+FJI,Fiji,East Asia & Pacific,2024,6425.74151715712
+FJI,Fiji,East Asia & Pacific,2025,6642.00449450523
+FRA,France,Europe & Central Asia,2014,43148.0459288416
+FRA,France,Europe & Central Asia,2015,36702.4323733379
+FRA,France,Europe & Central Asia,2016,37024.2157133669
+FRA,France,Europe & Central Asia,2017,38687.1626407164
+FRA,France,Europe & Central Asia,2018,41418.1766484844
+FRA,France,Europe & Central Asia,2019,40408.2848574751
+FRA,France,Europe & Central Asia,2020,39169.8606000707
+FRA,France,Europe & Central Asia,2021,43725.0999521245
+FRA,France,Europe & Central Asia,2022,40988.6396406579
+FRA,France,Europe & Central Asia,2023,44700.1384177544
+FRA,France,Europe & Central Asia,2024,46103.0840855884
+FRA,France,Europe & Central Asia,2025,48985.7307807924
+FRO,Faroe Islands,Europe & Central Asia,2014,60173.3057854661
+FRO,Faroe Islands,Europe & Central Asia,2015,52638.2668218454
+FRO,Faroe Islands,Europe & Central Asia,2016,56876.4302363804
+FRO,Faroe Islands,Europe & Central Asia,2017,59388.5365965776
+FRO,Faroe Islands,Europe & Central Asia,2018,62525.2647698273
+FRO,Faroe Islands,Europe & Central Asia,2019,63070.7228080361
+FRO,Faroe Islands,Europe & Central Asia,2020,62247.9273907098
+FRO,Faroe Islands,Europe & Central Asia,2021,69421.6981686515
+FRO,Faroe Islands,Europe & Central Asia,2022,67069.3987440509
+FRO,Faroe Islands,Europe & Central Asia,2023,72486.6910957957
+FRO,Faroe Islands,Europe & Central Asia,2024,74175.2776311377
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2014,2915.23672460238
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2015,2869.86276169101
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2016,2997.93719917488
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2017,3297.37580036719
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2018,3584.78377566896
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2019,3581.72684572278
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2020,3362.02802120524
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2021,3508.22314197664
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2022,3703.66680343222
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2023,3933.01607031874
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2024,4251.69052668788
+FSM,"Micronesia, Fed. Sts.",East Asia & Pacific,2025,4414.00737137479
+GAB,Gabon,Sub-Saharan Africa,2014,9201.36276648105
+GAB,Gabon,Sub-Saharan Africa,2015,7047.12654634355
+GAB,Gabon,Sub-Saharan Africa,2016,6677.07003901644
+GAB,Gabon,Sub-Saharan Africa,2017,6921.73373135624
+GAB,Gabon,Sub-Saharan Africa,2018,7624.2775233771
+GAB,Gabon,Sub-Saharan Africa,2019,7441.1786472281
+GAB,Gabon,Sub-Saharan Africa,2020,6605.80346077904
+GAB,Gabon,Sub-Saharan Africa,2021,8181.40914134398
+GAB,Gabon,Sub-Saharan Africa,2022,8409.20741452279
+GAB,Gabon,Sub-Saharan Africa,2023,7802.82433276138
+GAB,Gabon,Sub-Saharan Africa,2024,8230.04311451151
+GAB,Gabon,Sub-Saharan Africa,2025,8263.03321595
+GBR,United Kingdom,Europe & Central Asia,2014,47746.9810645521
+GBR,United Kingdom,Europe & Central Asia,2015,45256.040227057
+GBR,United Kingdom,Europe & Central Asia,2016,41258.5374285695
+GBR,United Kingdom,Europe & Central Asia,2017,40918.0520870944
+GBR,United Kingdom,Europe & Central Asia,2018,43704.3162296687
+GBR,United Kingdom,Europe & Central Asia,2019,43160.6843971799
+GBR,United Kingdom,Europe & Central Asia,2020,40815.1255364787
+GBR,United Kingdom,Europe & Central Asia,2021,47695.6491523474
+GBR,United Kingdom,Europe & Central Asia,2022,47034.7795621476
+GBR,United Kingdom,Europe & Central Asia,2023,49919.6896621586
+GBR,United Kingdom,Europe & Central Asia,2024,53341.3131094262
+GBR,United Kingdom,Europe & Central Asia,2025,57601.9621201954
+GEO,Georgia,Europe & Central Asia,2014,4830.33486170249
+GEO,Georgia,Europe & Central Asia,2015,4086.6223465965
+GEO,Georgia,Europe & Central Asia,2016,4143.40125686315
+GEO,Georgia,Europe & Central Asia,2017,4418.75206546679
+GEO,Georgia,Europe & Central Asia,2018,4804.0546040444
+GEO,Georgia,Europe & Central Asia,2019,4741.2832715876
+GEO,Georgia,Europe & Central Asia,2020,4300.85701291207
+GEO,Georgia,Europe & Central Asia,2021,5083.60695484577
+GEO,Georgia,Europe & Central Asia,2022,6729.84659930283
+GEO,Georgia,Europe & Central Asia,2023,8283.66960652261
+GEO,Georgia,Europe & Central Asia,2024,8967.67525638987
+GEO,Georgia,Europe & Central Asia,2025,9691.53472415196
+GHA,Ghana,Sub-Saharan Africa,2014,1949.90832923846
+GHA,Ghana,Sub-Saharan Africa,2015,1722.77282833606
+GHA,Ghana,Sub-Saharan Africa,2016,1912.47991339951
+GHA,Ghana,Sub-Saharan Africa,2017,2012.28662641265
+GHA,Ghana,Sub-Saharan Africa,2018,2195.32166016377
+GHA,Ghana,Sub-Saharan Africa,2019,2186.65822682613
+GHA,Ghana,Sub-Saharan Africa,2020,2195.45481659987
+GHA,Ghana,Sub-Saharan Africa,2021,2445.18662529344
+GHA,Ghana,Sub-Saharan Africa,2022,2229.89122654479
+GHA,Ghana,Sub-Saharan Africa,2023,2383.90410476221
+GHA,Ghana,Sub-Saharan Africa,2024,2419.2518672482
+GHA,Ghana,Sub-Saharan Africa,2025,3257.1588903576
+GIN,Guinea,Sub-Saharan Africa,2014,765.146999389279
+GIN,Guinea,Sub-Saharan Africa,2015,747.356966759448
+GIN,Guinea,Sub-Saharan Africa,2016,711.996509782316
+GIN,Guinea,Sub-Saharan Africa,2017,833.598621691121
+GIN,Guinea,Sub-Saharan Africa,2018,933.273615633705
+GIN,Guinea,Sub-Saharan Africa,2019,1031.34146480732
+GIN,Guinea,Sub-Saharan Africa,2020,1053.66097696415
+GIN,Guinea,Sub-Saharan Africa,2021,1244.96550477914
+GIN,Guinea,Sub-Saharan Africa,2022,1416.59612011764
+GIN,Guinea,Sub-Saharan Africa,2023,1555.49375806861
+GIN,Guinea,Sub-Saharan Africa,2024,1694.95375862185
+GIN,Guinea,Sub-Saharan Africa,2025,1877.2541220972
+GMB,"Gambia, The",Sub-Saharan Africa,2014,568.00453558864
+GMB,"Gambia, The",Sub-Saharan Africa,2015,619.536364296461
+GMB,"Gambia, The",Sub-Saharan Africa,2016,650.056501323611
+GMB,"Gambia, The",Sub-Saharan Africa,2017,642.522641296331
+GMB,"Gambia, The",Sub-Saharan Africa,2018,696.219806960615
+GMB,"Gambia, The",Sub-Saharan Africa,2019,738.186751987483
+GMB,"Gambia, The",Sub-Saharan Africa,2020,720.335143352133
+GMB,"Gambia, The",Sub-Saharan Africa,2021,781.890925169531
+GMB,"Gambia, The",Sub-Saharan Africa,2022,836.244875868476
+GMB,"Gambia, The",Sub-Saharan Africa,2023,883.024111978927
+GMB,"Gambia, The",Sub-Saharan Africa,2024,871.340287547821
+GMB,"Gambia, The",Sub-Saharan Africa,2025,919.060423427951
+GNB,Guinea-Bissau,Sub-Saharan Africa,2014,652.022501029449
+GNB,Guinea-Bissau,Sub-Saharan Africa,2015,645.066837207039
+GNB,Guinea-Bissau,Sub-Saharan Africa,2016,679.665386626818
+GNB,Guinea-Bissau,Sub-Saharan Africa,2017,783.123186602022
+GNB,Guinea-Bissau,Sub-Saharan Africa,2018,808.531613218504
+GNB,Guinea-Bissau,Sub-Saharan Africa,2019,811.210004050041
+GNB,Guinea-Bissau,Sub-Saharan Africa,2020,846.918134967613
+GNB,Guinea-Bissau,Sub-Saharan Africa,2021,926.54619187706
+GNB,Guinea-Bissau,Sub-Saharan Africa,2022,881.602654162231
+GNB,Guinea-Bissau,Sub-Saharan Africa,2023,964.431832665395
+GNB,Guinea-Bissau,Sub-Saharan Africa,2024,998.376093392688
+GNB,Guinea-Bissau,Sub-Saharan Africa,2025,1123.76679992349
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2014,15548.6624656619
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2015,9068.91003238645
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2016,7453.19797948517
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2017,7809.10465655488
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2018,8102.47084834031
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2019,6804.14923073888
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2020,5764.05502912947
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2021,6945.63069794539
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2022,7589.29964909381
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2023,6788.35271638376
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2024,7003.58055684906
+GNQ,Equatorial Guinea,Sub-Saharan Africa,2025,6615.25245207167
+GRC,Greece,Europe & Central Asia,2014,21474.7257123892
+GRC,Greece,Europe & Central Asia,2015,17980.7298238137
+GRC,Greece,Europe & Central Asia,2016,17919.2426377048
+GRC,Greece,Europe & Central Asia,2017,18631.9930129293
+GRC,Greece,Europe & Central Asia,2018,19873.4015238771
+GRC,Greece,Europe & Central Asia,2019,19335.3602002969
+GRC,Greece,Europe & Central Asia,2020,17886.733165236
+GRC,Greece,Europe & Central Asia,2021,20652.89659591
+GRC,Greece,Europe & Central Asia,2022,20884.6773436263
+GRC,Greece,Europe & Central Asia,2023,23343.7103964562
+GRC,Greece,Europe & Central Asia,2024,24626.1481858973
+GRC,Greece,Europe & Central Asia,2025,26948.0070432791
+GRD,Grenada,Latin America & Caribbean,2014,7986.33421210788
+GRD,Grenada,Latin America & Caribbean,2015,8694.12438005692
+GRD,Grenada,Latin America & Caribbean,2016,9221.23461079424
+GRD,Grenada,Latin America & Caribbean,2017,9751.42661155932
+GRD,Grenada,Latin America & Caribbean,2018,10083.021279225
+GRD,Grenada,Latin America & Caribbean,2019,10462.7929159533
+GRD,Grenada,Latin America & Caribbean,2020,8968.55890108484
+GRD,Grenada,Latin America & Caribbean,2021,9617.28902905373
+GRD,Grenada,Latin America & Caribbean,2022,10469.3867012856
+GRD,Grenada,Latin America & Caribbean,2023,11414.4781691181
+GRD,Grenada,Latin America & Caribbean,2024,11528.9220811928
+GRD,Grenada,Latin America & Caribbean,2025,12106.8790105068
+GRL,Greenland,Europe & Central Asia,2014,50485.2244135291
+GRL,Greenland,Europe & Central Asia,2015,44536.3549705377
+GRL,Greenland,Europe & Central Asia,2016,48181.7453541266
+GRL,Greenland,Europe & Central Asia,2017,50765.7494665372
+GRL,Greenland,Europe & Central Asia,2018,54545.135857765
+GRL,Greenland,Europe & Central Asia,2019,53309.2035905065
+GRL,Greenland,Europe & Central Asia,2020,54812.6661771023
+GRL,Greenland,Europe & Central Asia,2021,58135.9939910203
+GRL,Greenland,Europe & Central Asia,2022,55635.0006491223
+GRL,Greenland,Europe & Central Asia,2023,58498.9707973609
+GTM,Guatemala,Latin America & Caribbean,2014,3689.14510410202
+GTM,Guatemala,Latin America & Caribbean,2015,3893.50533299068
+GTM,Guatemala,Latin America & Caribbean,2016,4060.13784737643
+GTM,Guatemala,Latin America & Caribbean,2017,4324.99768915601
+GTM,Guatemala,Latin America & Caribbean,2018,4352.94593289707
+GTM,Guatemala,Latin America & Caribbean,2019,4511.99839552697
+GTM,Guatemala,Latin America & Caribbean,2020,4477.61785000665
+GTM,Guatemala,Latin America & Caribbean,2021,4912.62240414681
+GTM,Guatemala,Latin America & Caribbean,2022,5356.92435887895
+GTM,Guatemala,Latin America & Caribbean,2023,5754.42833909847
+GTM,Guatemala,Latin America & Caribbean,2024,6150.89465281457
+GTM,Guatemala,Latin America & Caribbean,2025,6598.18032988711
+GUM,Guam,East Asia & Pacific,2014,33900.1486530583
+GUM,Guam,East Asia & Pacific,2015,35165.7014644795
+GUM,Guam,East Asia & Pacific,2016,35930.6594898711
+GUM,Guam,East Asia & Pacific,2017,36779.0078903909
+GUM,Guam,East Asia & Pacific,2018,37195.9503070464
+GUM,Guam,East Asia & Pacific,2019,39274.9431424899
+GUM,Guam,East Asia & Pacific,2020,36482.9363953675
+GUM,Guam,East Asia & Pacific,2021,38074.8793745801
+GUM,Guam,East Asia & Pacific,2022,41833.1517132825
+GUY,Guyana,Latin America & Caribbean,2014,5472.68820452237
+GUY,Guyana,Latin America & Caribbean,2015,5640.41560569466
+GUY,Guyana,Latin America & Caribbean,2016,5870.87823759835
+GUY,Guyana,Latin America & Caribbean,2017,6178.6650437298
+GUY,Guyana,Latin America & Caribbean,2018,6048.38697180418
+GUY,Guyana,Latin America & Caribbean,2019,6405.82443444562
+GUY,Guyana,Latin America & Caribbean,2020,6775.70939096303
+GUY,Guyana,Latin America & Caribbean,2021,9860.87014834386
+GUY,Guyana,Latin America & Caribbean,2022,17913.4928066879
+GUY,Guyana,Latin America & Caribbean,2023,20473.7002190617
+GUY,Guyana,Latin America & Caribbean,2024,29675.2501582835
+GUY,Guyana,Latin America & Caribbean,2025,32413.7930757518
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2014,40315.3739510191
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2015,42432.1619740441
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2016,43734.1980702999
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2017,46160.429791493
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2018,48537.5668888343
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2019,48359.0011950597
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2020,46109.2299946609
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2021,49770.5642374739
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2022,48825.0272275805
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2023,50525.1119312663
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2024,54274.7547767073
+HKG,"Hong Kong SAR, China",East Asia & Pacific,2025,56983.0663059906
+HND,Honduras,Latin America & Caribbean,2014,2179.88171977271
+HND,Honduras,Latin America & Caribbean,2015,2271.20265980349
+HND,Honduras,Latin America & Caribbean,2016,2307.34468351082
+HND,Honduras,Latin America & Caribbean,2017,2413.0076562942
+HND,Honduras,Latin America & Caribbean,2018,2464.64241531918
+HND,Honduras,Latin America & Caribbean,2019,2502.32744328073
+HND,Honduras,Latin America & Caribbean,2020,2307.61494319511
+HND,Honduras,Latin America & Caribbean,2021,2735.14751503977
+HND,Honduras,Latin America & Caribbean,2022,3003.28996826399
+HND,Honduras,Latin America & Caribbean,2023,3227.45762509776
+HND,Honduras,Latin America & Caribbean,2024,3415.96027916712
+HND,Honduras,Latin America & Caribbean,2025,3598.21450440452
+HRV,Croatia,Europe & Central Asia,2014,14186.7712230471
+HRV,Croatia,Europe & Central Asia,2015,12283.8750299177
+HRV,Croatia,Europe & Central Asia,2016,12820.1872746645
+HRV,Croatia,Europe & Central Asia,2017,13901.6498657787
+HRV,Croatia,Europe & Central Asia,2018,15460.4560798984
+HRV,Croatia,Europe & Central Asia,2019,15563.7354996625
+HRV,Croatia,Europe & Central Asia,2020,14807.5559227544
+HRV,Croatia,Europe & Central Asia,2021,17788.7601163765
+HRV,Croatia,Europe & Central Asia,2022,18465.531473659
+HRV,Croatia,Europe & Central Asia,2023,22183.4982258492
+HRV,Croatia,Europe & Central Asia,2024,24049.9441746337
+HRV,Croatia,Europe & Central Asia,2025,27103.9116109268
+HTI,Haiti,Latin America & Caribbean,2014,1460.18898613914
+HTI,Haiti,Latin America & Caribbean,2015,1411.12684746796
+HTI,Haiti,Latin America & Caribbean,2016,1318.40268167953
+HTI,Haiti,Latin America & Caribbean,2017,1395.23945184461
+HTI,Haiti,Latin America & Caribbean,2018,1496.38048970156
+HTI,Haiti,Latin America & Caribbean,2019,1352.17204191532
+HTI,Haiti,Latin America & Caribbean,2020,1290.32538667383
+HTI,Haiti,Latin America & Caribbean,2021,1824.6798742577
+HTI,Haiti,Latin America & Caribbean,2022,1748.40890116803
+HTI,Haiti,Latin America & Caribbean,2023,1681.84407667059
+HTI,Haiti,Latin America & Caribbean,2024,2060.35591768638
+HTI,Haiti,Latin America & Caribbean,2025,2694.18969101404
+HUN,Hungary,Europe & Central Asia,2014,14352.501883174
+HUN,Hungary,Europe & Central Asia,2015,12782.9412577973
+HUN,Hungary,Europe & Central Asia,2016,13215.8605277789
+HUN,Hungary,Europe & Central Asia,2017,14736.1668157258
+HUN,Hungary,Europe & Central Asia,2018,16605.0570511887
+HUN,Hungary,Europe & Central Asia,2019,17012.8598553199
+HUN,Hungary,Europe & Central Asia,2020,16386.9308821258
+HUN,Hungary,Europe & Central Asia,2021,19030.628130329
+HUN,Hungary,Europe & Central Asia,2022,18428.028825614
+HUN,Hungary,Europe & Central Asia,2023,22208.6509820466
+HUN,Hungary,Europe & Central Asia,2024,23305.4482514359
+HUN,Hungary,Europe & Central Asia,2025,25907.4743259406
+IDN,Indonesia,East Asia & Pacific,2014,3441.06808464008
+IDN,Indonesia,East Asia & Pacific,2015,3288.22269725538
+IDN,Indonesia,East Asia & Pacific,2016,3521.46943457574
+IDN,Indonesia,East Asia & Pacific,2017,3798.88326174526
+IDN,Indonesia,East Asia & Pacific,2018,3860.95353090726
+IDN,Indonesia,East Asia & Pacific,2019,4106.94856160358
+IDN,Indonesia,East Asia & Pacific,2020,3853.70288774146
+IDN,Indonesia,East Asia & Pacific,2021,4287.17313995098
+IDN,Indonesia,East Asia & Pacific,2022,4730.83484836107
+IDN,Indonesia,East Asia & Pacific,2023,4876.2992959843
+IDN,Indonesia,East Asia & Pacific,2024,4925.43644992666
+IDN,Indonesia,East Asia & Pacific,2025,5059.62596411213
+IMN,Isle of Man,Europe & Central Asia,2014,91885.4528718026
+IMN,Isle of Man,Europe & Central Asia,2015,84753.5187422732
+IMN,Isle of Man,Europe & Central Asia,2016,82025.9454509241
+IMN,Isle of Man,Europe & Central Asia,2017,83481.3038489014
+IMN,Isle of Man,Europe & Central Asia,2018,89393.8244248812
+IMN,Isle of Man,Europe & Central Asia,2019,87127.5517977404
+IMN,Isle of Man,Europe & Central Asia,2020,79513.5330346598
+IMN,Isle of Man,Europe & Central Asia,2021,94299.969348965
+IMN,Isle of Man,Europe & Central Asia,2022,88328.548125887
+IMN,Isle of Man,Europe & Central Asia,2023,90015.2074234398
+IND,India,South Asia,2014,1553.88396075118
+IND,India,South Asia,2015,1583.99815907985
+IND,India,South Asia,2016,1707.50892912243
+IND,India,South Asia,2017,1950.10468280866
+IND,India,South Asia,2018,1966.25455171679
+IND,India,South Asia,2019,2041.42863698585
+IND,India,South Asia,2020,1907.04251637669
+IND,India,South Asia,2021,2239.61384367482
+IND,India,South Asia,2022,2279.98145719369
+IND,India,South Asia,2023,2434.44826340989
+IND,India,South Asia,2024,2591.9916607122
+IND,India,South Asia,2025,2702.47987141553
+IRL,Ireland,Europe & Central Asia,2014,57214.5379785709
+IRL,Ireland,Europe & Central Asia,2015,64250.1385181257
+IRL,Ireland,Europe & Central Asia,2016,64129.5571542383
+IRL,Ireland,Europe & Central Asia,2017,72161.4047531385
+IRL,Ireland,Europe & Central Asia,2018,80804.1123164826
+IRL,Ireland,Europe & Central Asia,2019,81827.6688873996
+IRL,Ireland,Europe & Central Asia,2020,86514.0706108754
+IRL,Ireland,Europe & Central Asia,2021,103783.446284479
+IRL,Ireland,Europe & Central Asia,2022,105190.685952731
+IRL,Ireland,Europe & Central Asia,2023,106818.917130804
+IRL,Ireland,Europe & Central Asia,2024,112894.953240805
+IRL,Ireland,Europe & Central Asia,2025,131592.462547877
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2014,5672.06372896319
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2015,4952.73355532178
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2016,5710.59947089104
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2017,6000.93346404409
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2018,4783.01067340237
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2019,3997.4935449585
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2020,3202.50003502169
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2021,4605.14881318992
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2022,4721.20437099984
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2023,5049.29931642754
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2024,5190.16959024821
+IRN,"Iran, Islamic Rep.","Middle East, North Africa, Afghanistan & Pakistan",2025,3924.38017821898
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2014,6249.39226978969
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2015,4440.14189252367
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2016,4334.42096404188
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2017,4759.2846435467
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2018,5646.68932074742
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2019,5671.8568632942
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2020,4295.18945121228
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2021,4868.49431080783
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2022,6520.73154560584
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2023,5965.31835077761
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2024,6073.61032342708
+IRQ,Iraq,"Middle East, North Africa, Afghanistan & Pakistan",2025,5409.67899716967
+ISL,Iceland,Europe & Central Asia,2014,55140.364935793
+ISL,Iceland,Europe & Central Asia,2015,53505.6964079339
+ISL,Iceland,Europe & Central Asia,2016,62854.0906407932
+ISL,Iceland,Europe & Central Asia,2017,72976.3729990975
+ISL,Iceland,Europe & Central Asia,2018,75633.8651351915
+ISL,Iceland,Europe & Central Asia,2019,69296.3144361601
+ISL,Iceland,Europe & Central Asia,2020,60127.9393575616
+ISL,Iceland,Europe & Central Asia,2021,70425.4064277273
+ISL,Iceland,Europe & Central Asia,2022,76376.9599334915
+ISL,Iceland,Europe & Central Asia,2023,82201.2908518078
+ISL,Iceland,Europe & Central Asia,2024,85863.1479330343
+ISL,Iceland,Europe & Central Asia,2025,98323.4849517418
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2014,38265.3651949373
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2015,36138.13561386
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2016,37571.2561196275
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2017,41013.2575323519
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2018,42269.3770257585
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2019,44091.8678022544
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2020,44590.8237253282
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2021,52258.4693499398
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2022,54947.2091250715
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2023,52126.4489280033
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2024,54216.5218142787
+ISR,Israel,"Middle East, North Africa, Afghanistan & Pakistan",2025,60336.8477964194
+ITA,Italy,Europe & Central Asia,2014,36028.3494022349
+ITA,Italy,Europe & Central Asia,2015,30639.8829751432
+ITA,Italy,Europe & Central Asia,2016,31391.5692898108
+ITA,Italy,Europe & Central Asia,2017,32844.115660604
+ITA,Italy,Europe & Central Asia,2018,35062.3364176949
+ITA,Italy,Europe & Central Asia,2019,33812.788724868
+ITA,Italy,Europe & Central Asia,2020,32091.4866621366
+ITA,Italy,Europe & Central Asia,2021,36852.5425414951
+ITA,Italy,Europe & Central Asia,2022,35653.9042103495
+ITA,Italy,Europe & Central Asia,2023,39279.699782164
+ITA,Italy,Europe & Central Asia,2024,40429.6224047352
+ITA,Italy,Europe & Central Asia,2025,43308.6403060733
+JAM,Jamaica,Latin America & Caribbean,2014,4975.11325459872
+JAM,Jamaica,Latin America & Caribbean,2015,5339.30718256806
+JAM,Jamaica,Latin America & Caribbean,2016,5302.29553353854
+JAM,Jamaica,Latin America & Caribbean,2017,5605.43541173019
+JAM,Jamaica,Latin America & Caribbean,2018,5976.90362644337
+JAM,Jamaica,Latin America & Caribbean,2019,6030.68896415921
+JAM,Jamaica,Latin America & Caribbean,2020,5299.04530804283
+JAM,Jamaica,Latin America & Caribbean,2021,5625.67806271236
+JAM,Jamaica,Latin America & Caribbean,2022,6626.47502388538
+JAM,Jamaica,Latin America & Caribbean,2023,7542.39855849054
+JAM,Jamaica,Latin America & Caribbean,2024,7753.8119527678
+JAM,Jamaica,Latin America & Caribbean,2025,8002.92104076242
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2014,4610.60460269382
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2015,4441.61896013754
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2016,4366.06999647268
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2017,4449.34618076611
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2018,4533.97658437205
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2019,4557.79334729121
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2020,4411.48321838396
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2021,4581.71967230365
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2022,4754.41362207378
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2023,4906.23543006639
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2024,5073.92103605892
+JOR,Jordan,"Middle East, North Africa, Afghanistan & Pakistan",2025,5347.77731384797
+JPN,Japan,East Asia & Pacific,2014,39172.8471161948
+JPN,Japan,East Asia & Pacific,2015,35664.6446110613
+JPN,Japan,East Asia & Pacific,2016,40214.9688631562
+JPN,Japan,East Asia & Pacific,2017,39679.8635262948
+JPN,Japan,East Asia & Pacific,2018,40645.478086519
+JPN,Japan,East Asia & Pacific,2019,41424.8655601543
+JPN,Japan,East Asia & Pacific,2020,41098.9739004553
+JPN,Japan,East Asia & Pacific,2021,41580.739040705
+JPN,Japan,East Asia & Pacific,2022,35548.2645222433
+JPN,Japan,East Asia & Pacific,2023,35215.003535366
+JPN,Japan,East Asia & Pacific,2024,33797.1014287876
+JPN,Japan,East Asia & Pacific,2025,35951.0449549304
+KAZ,Kazakhstan,Europe & Central Asia,2014,12427.7094576939
+KAZ,Kazakhstan,Europe & Central Asia,2015,10196.1226255982
+KAZ,Kazakhstan,Europe & Central Asia,2016,7475.56688689424
+KAZ,Kazakhstan,Europe & Central Asia,2017,8943.08416791984
+KAZ,Kazakhstan,Europe & Central Asia,2018,9472.48527327758
+KAZ,Kazakhstan,Europe & Central Asia,2019,9457.12614657136
+KAZ,Kazakhstan,Europe & Central Asia,2020,8781.50797787648
+KAZ,Kazakhstan,Europe & Central Asia,2021,9983.60103576902
+KAZ,Kazakhstan,Europe & Central Asia,2022,11255.3396437881
+KAZ,Kazakhstan,Europe & Central Asia,2023,12879.4275257974
+KAZ,Kazakhstan,Europe & Central Asia,2024,14154.6324958076
+KAZ,Kazakhstan,Europe & Central Asia,2025,14692.1331757237
+KEN,Kenya,Sub-Saharan Africa,2014,1482.81566253497
+KEN,Kenya,Sub-Saharan Africa,2015,1489.11959777284
+KEN,Kenya,Sub-Saharan Africa,2016,1554.12610314423
+KEN,Kenya,Sub-Saharan Africa,2017,1667.48447230835
+KEN,Kenya,Sub-Saharan Africa,2018,1836.45275528993
+KEN,Kenya,Sub-Saharan Africa,2019,1960.40808854893
+KEN,Kenya,Sub-Saharan Africa,2020,1927.66459027849
+KEN,Kenya,Sub-Saharan Africa,2021,2061.35622089594
+KEN,Kenya,Sub-Saharan Africa,2022,2109.56288513137
+KEN,Kenya,Sub-Saharan Africa,2023,1942.58802756191
+KEN,Kenya,Sub-Saharan Africa,2024,2133.46193404026
+KEN,Kenya,Sub-Saharan Africa,2025,2362.86091198611
+KGZ,Kyrgyz Republic,Europe & Central Asia,2014,1264.52668823891
+KGZ,Kyrgyz Republic,Europe & Central Asia,2015,1105.65193844261
+KGZ,Kyrgyz Republic,Europe & Central Asia,2016,1103.27489428412
+KGZ,Kyrgyz Republic,Europe & Central Asia,2017,1221.39046807082
+KGZ,Kyrgyz Republic,Europe & Central Asia,2018,1283.5203037417
+KGZ,Kyrgyz Republic,Europe & Central Asia,2019,1421.99927504102
+KGZ,Kyrgyz Republic,Europe & Central Asia,2020,1229.51766602907
+KGZ,Kyrgyz Republic,Europe & Central Asia,2021,1349.99730650542
+KGZ,Kyrgyz Republic,Europe & Central Asia,2022,1739.72018344174
+KGZ,Kyrgyz Republic,Europe & Central Asia,2023,2138.22210211478
+KGZ,Kyrgyz Republic,Europe & Central Asia,2024,2514.81066933171
+KGZ,Kyrgyz Republic,Europe & Central Asia,2025,3080.96893823359
+KHM,Cambodia,East Asia & Pacific,2014,1431.56396469993
+KHM,Cambodia,East Asia & Pacific,2015,1547.32010444393
+KHM,Cambodia,East Asia & Pacific,2016,1675.19555711109
+KHM,Cambodia,East Asia & Pacific,2017,1826.35391688754
+KHM,Cambodia,East Asia & Pacific,2018,2036.67377566578
+KHM,Cambodia,East Asia & Pacific,2019,2225.87705485686
+KHM,Cambodia,East Asia & Pacific,2020,2081.73914242939
+KHM,Cambodia,East Asia & Pacific,2021,2167.40324198499
+KHM,Cambodia,East Asia & Pacific,2022,2325.03050040841
+KHM,Cambodia,East Asia & Pacific,2023,2429.74853452838
+KHM,Cambodia,East Asia & Pacific,2024,2627.87969756224
+KHM,Cambodia,East Asia & Pacific,2025,2872.42926639909
+KIR,Kiribati,East Asia & Pacific,2014,1736.70535682101
+KIR,Kiribati,East Asia & Pacific,2015,1639.85274740652
+KIR,Kiribati,East Asia & Pacific,2016,1742.66799324117
+KIR,Kiribati,East Asia & Pacific,2017,1854.3326920967
+KIR,Kiribati,East Asia & Pacific,2018,1915.56002581991
+KIR,Kiribati,East Asia & Pacific,2019,1750.24040333237
+KIR,Kiribati,East Asia & Pacific,2020,1751.87199542272
+KIR,Kiribati,East Asia & Pacific,2021,2223.54147866465
+KIR,Kiribati,East Asia & Pacific,2022,2078.7648751855
+KIR,Kiribati,East Asia & Pacific,2023,2200.68918614289
+KIR,Kiribati,East Asia & Pacific,2024,2550.98377226188
+KIR,Kiribati,East Asia & Pacific,2025,2558.66636011102
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2014,20219.3954237956
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2015,20328.8003530109
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2016,21387.5415511103
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2017,22464.9899633959
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2018,22901.3816403197
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2019,23595.4923231291
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2020,18859.0190361046
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2021,18361.1449697886
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2022,21011.5744209816
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2023,22576.9248439166
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2024,23960.6534357084
+KNA,St. Kitts and Nevis,Latin America & Caribbean,2025,25223.0257622185
+KOR,"Korea, Rep.",East Asia & Pacific,2014,30667.0912467447
+KOR,"Korea, Rep.",East Asia & Pacific,2015,30171.7906545222
+KOR,"Korea, Rep.",East Asia & Pacific,2016,30832.0628072516
+KOR,"Korea, Rep.",East Asia & Pacific,2017,33296.9845439195
+KOR,"Korea, Rep.",East Asia & Pacific,2018,35363.9508228687
+KOR,"Korea, Rep.",East Asia & Pacific,2019,33826.9443301597
+KOR,"Korea, Rep.",East Asia & Pacific,2020,33645.7719545073
+KOR,"Korea, Rep.",East Asia & Pacific,2021,37518.4635305697
+KOR,"Korea, Rep.",East Asia & Pacific,2022,34822.4048404971
+KOR,"Korea, Rep.",East Asia & Pacific,2023,35674.095995632
+KOR,"Korea, Rep.",East Asia & Pacific,2024,36238.639908315
+KOR,"Korea, Rep.",East Asia & Pacific,2025,36226.9663637512
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2014,44368.7813457751
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2015,29882.2126495698
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2016,27323.6890735517
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2017,29047.6536135703
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2018,32067.9623756889
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2019,31707.8737443551
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2020,25236.0755848941
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2021,34018.6342592913
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2022,39981.7691035833
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2023,34091.9714813002
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2024,32855.7209688827
+KWT,Kuwait,"Middle East, North Africa, Afghanistan & Pakistan",2025,32312.3119953634
+LAO,Lao PDR,East Asia & Pacific,2014,1981.03910900473
+LAO,Lao PDR,East Asia & Pacific,2015,2121.01339097363
+LAO,Lao PDR,East Asia & Pacific,2016,2303.22156035363
+LAO,Lao PDR,East Asia & Pacific,2017,2432.43059478511
+LAO,Lao PDR,East Asia & Pacific,2018,2545.1075420815
+LAO,Lao PDR,East Asia & Pacific,2019,2589.32081035237
+LAO,Lao PDR,East Asia & Pacific,2020,2583.77730696131
+LAO,Lao PDR,East Asia & Pacific,2021,2526.05105018529
+LAO,Lao PDR,East Asia & Pacific,2022,2046.40440255621
+LAO,Lao PDR,East Asia & Pacific,2023,2066.94979776957
+LAO,Lao PDR,East Asia & Pacific,2024,2123.97909415109
+LAO,Lao PDR,East Asia & Pacific,2025,2324.76353098791
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2014,7577.6413302369
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2015,7714.1099998804
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2016,8089.012088155
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2017,8608.21084982387
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2018,9174.53666204759
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2019,8905.88005497437
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2020,5561.19166950397
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2021,4045.37391066234
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2022,3654.35845534878
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2023,3477.72489842684
+LBN,Lebanon,"Middle East, North Africa, Afghanistan & Pakistan",2024,4473.27134441128
+LBR,Liberia,Sub-Saharan Africa,2014,706.714490064507
+LBR,Liberia,Sub-Saharan Africa,2015,692.590082351257
+LBR,Liberia,Sub-Saharan Africa,2016,714.613063145659
+LBR,Liberia,Sub-Saharan Africa,2017,699.269095727404
+LBR,Liberia,Sub-Saharan Africa,2018,692.203127129794
+LBR,Liberia,Sub-Saharan Africa,2019,658.164180770507
+LBR,Liberia,Sub-Saharan Africa,2020,616.787867006715
+LBR,Liberia,Sub-Saharan Africa,2021,667.96610514319
+LBR,Liberia,Sub-Saharan Africa,2022,744.617175237387
+LBR,Liberia,Sub-Saharan Africa,2023,799.194470229642
+LBR,Liberia,Sub-Saharan Africa,2024,851.497723870206
+LBR,Liberia,Sub-Saharan Africa,2025,915.328972645548
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2014,8926.42074591474
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2015,7458.48917756374
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2016,7525.80299308216
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2017,9965.83236729757
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2018,11196.5854810844
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2019,9963.19489084483
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2020,6650.33810585348
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2021,4935.82787349801
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2022,5986.63694851258
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2023,6026.51518708812
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2024,6569.16408678648
+LBY,Libya,"Middle East, North Africa, Afghanistan & Pakistan",2025,6448.82415074121
+LCA,St. Lucia,Latin America & Caribbean,2014,10044.8218377677
+LCA,St. Lucia,Latin America & Caribbean,2015,10334.9860823918
+LCA,St. Lucia,Latin America & Caribbean,2016,10638.1269396653
+LCA,St. Lucia,Latin America & Caribbean,2017,11333.1123822102
+LCA,St. Lucia,Latin America & Caribbean,2018,11642.6984727769
+LCA,St. Lucia,Latin America & Caribbean,2019,11764.3944032403
+LCA,St. Lucia,Latin America & Caribbean,2020,8537.11495506727
+LCA,St. Lucia,Latin America & Caribbean,2021,10481.1233971786
+LCA,St. Lucia,Latin America & Caribbean,2022,12976.1489693474
+LCA,St. Lucia,Latin America & Caribbean,2023,13616.6397593734
+LCA,St. Lucia,Latin America & Caribbean,2024,14493.658470648
+LCA,St. Lucia,Latin America & Caribbean,2025,14745.8184305461
+LIE,Liechtenstein,Europe & Central Asia,2014,178735.153020908
+LIE,Liechtenstein,Europe & Central Asia,2015,167187.15730982
+LIE,Liechtenstein,Europe & Central Asia,2016,165375.491396259
+LIE,Liechtenstein,Europe & Central Asia,2017,170547.092298954
+LIE,Liechtenstein,Europe & Central Asia,2018,174988.775083446
+LIE,Liechtenstein,Europe & Central Asia,2019,166907.839305016
+LIE,Liechtenstein,Europe & Central Asia,2020,164671.093553454
+LIE,Liechtenstein,Europe & Central Asia,2021,201944.830335076
+LIE,Liechtenstein,Europe & Central Asia,2022,188055.003235348
+LIE,Liechtenstein,Europe & Central Asia,2023,206780.590353385
+LIE,Liechtenstein,Europe & Central Asia,2024,220167.225473557
+LKA,Sri Lanka,South Asia,2014,3972.04377042271
+LKA,Sri Lanka,South Asia,2015,4057.71582716521
+LKA,Sri Lanka,South Asia,2016,4149.19189391879
+LKA,Sri Lanka,South Asia,2017,4398.88828786059
+LKA,Sri Lanka,South Asia,2018,4358.56095905888
+LKA,Sri Lanka,South Asia,2019,4081.94772178134
+LKA,Sri Lanka,South Asia,2020,3847.60136741182
+LKA,Sri Lanka,South Asia,2021,3996.96240531688
+LKA,Sri Lanka,South Asia,2022,3342.63650438046
+LKA,Sri Lanka,South Asia,2023,3815.41531767474
+LKA,Sri Lanka,South Asia,2024,4545.36006870612
+LKA,Sri Lanka,South Asia,2025,5002.07904353724
+LSO,Lesotho,Sub-Saharan Africa,2014,1173.5377928819
+LSO,Lesotho,Sub-Saharan Africa,2015,1121.19851342518
+LSO,Lesotho,Sub-Saharan Africa,2016,992.491840678465
+LSO,Lesotho,Sub-Saharan Africa,2017,1069.36673247542
+LSO,Lesotho,Sub-Saharan Africa,2018,1170.65569702819
+LSO,Lesotho,Sub-Saharan Africa,2019,1082.05706777516
+LSO,Lesotho,Sub-Saharan Africa,2020,918.582574704447
+LSO,Lesotho,Sub-Saharan Africa,2021,1066.58645143823
+LSO,Lesotho,Sub-Saharan Africa,2022,1030.12582947757
+LSO,Lesotho,Sub-Saharan Africa,2023,921.435141557056
+LSO,Lesotho,Sub-Saharan Africa,2024,1023.04227681523
+LSO,Lesotho,Sub-Saharan Africa,2025,1088.96276223185
+LTU,Lithuania,Europe & Central Asia,2014,16446.1647181663
+LTU,Lithuania,Europe & Central Asia,2015,14269.8039878287
+LTU,Lithuania,Europe & Central Asia,2016,14934.2702840428
+LTU,Lithuania,Europe & Central Asia,2017,16800.1510246099
+LTU,Lithuania,Europe & Central Asia,2018,19247.2315367967
+LTU,Lithuania,Europe & Central Asia,2019,19608.7943945553
+LTU,Lithuania,Europe & Central Asia,2020,20428.6478157394
+LTU,Lithuania,Europe & Central Asia,2021,23882.8668916753
+LTU,Lithuania,Europe & Central Asia,2022,24946.5724005188
+LTU,Lithuania,Europe & Central Asia,2023,27983.3658256887
+LTU,Lithuania,Europe & Central Asia,2024,29603.7772588256
+LTU,Lithuania,Europe & Central Asia,2025,32958.6706396386
+LUX,Luxembourg,Europe & Central Asia,2014,123678.706919314
+LUX,Luxembourg,Europe & Central Asia,2015,105462.012584423
+LUX,Luxembourg,Europe & Central Asia,2016,106899.293549552
+LUX,Luxembourg,Europe & Central Asia,2017,110193.213797228
+LUX,Luxembourg,Europe & Central Asia,2018,116926.759593905
+LUX,Luxembourg,Europe & Central Asia,2019,112696.649059674
+LUX,Luxembourg,Europe & Central Asia,2020,116860.02817236
+LUX,Luxembourg,Europe & Central Asia,2021,134965.815442152
+LUX,Luxembourg,Europe & Central Asia,2022,123719.658915996
+LUX,Luxembourg,Europe & Central Asia,2023,133230.619178899
+LUX,Luxembourg,Europe & Central Asia,2024,137781.681659123
+LUX,Luxembourg,Europe & Central Asia,2025,147252.179121515
+LVA,Latvia,Europe & Central Asia,2014,15185.814581236
+LVA,Latvia,Europe & Central Asia,2015,13321.9753140616
+LVA,Latvia,Europe & Central Asia,2016,13838.5266823272
+LVA,Latvia,Europe & Central Asia,2017,15132.4958333982
+LVA,Latvia,Europe & Central Asia,2018,17252.1710428626
+LVA,Latvia,Europe & Central Asia,2019,17294.9751600969
+LVA,Latvia,Europe & Central Asia,2020,17564.2321549354
+LVA,Latvia,Europe & Central Asia,2021,20261.8887788916
+LVA,Latvia,Europe & Central Asia,2022,20221.103686109
+LVA,Latvia,Europe & Central Asia,2023,22710.2637544197
+LVA,Latvia,Europe & Central Asia,2024,23578.9663562625
+LVA,Latvia,Europe & Central Asia,2025,26311.9730706362
+MAC,"Macao SAR, China",East Asia & Pacific,2014,88355.3181764446
+MAC,"Macao SAR, China",East Asia & Pacific,2015,69902.9605741233
+MAC,"Macao SAR, China",East Asia & Pacific,2016,68911.6755919628
+MAC,"Macao SAR, China",East Asia & Pacific,2017,77570.9876166977
+MAC,"Macao SAR, China",East Asia & Pacific,2018,83588.2875009014
+MAC,"Macao SAR, China",East Asia & Pacific,2019,81882.6964523869
+MAC,"Macao SAR, China",East Asia & Pacific,2020,36883.6652578543
+MAC,"Macao SAR, China",East Asia & Pacific,2021,44884.8961602393
+MAC,"Macao SAR, China",East Asia & Pacific,2022,36806.891255461
+MAC,"Macao SAR, China",East Asia & Pacific,2023,67216.3631112124
+MAC,"Macao SAR, China",East Asia & Pacific,2024,72004.7437020733
+MAC,"Macao SAR, China",East Asia & Pacific,2025,75901.7461294198
+MAF,St. Martin (French part),Latin America & Caribbean,2014,20638.7705882379
+MAF,St. Martin (French part),Latin America & Caribbean,2019,19033.0649634889
+MAF,St. Martin (French part),Latin America & Caribbean,2021,21668.3776525323
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2014,3435.40698242188
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2015,3146.24780273438
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2016,3140.85546875
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2017,3296.52661132813
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2018,3501.69799804688
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2019,3508.09765625
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2020,3268.0302734375
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2021,3785.93627929688
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2022,3463.1376953125
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2023,3813.72607421875
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2024,4153.1943359375
+MAR,Morocco,"Middle East, North Africa, Afghanistan & Pakistan",2025,4672.46826171875
+MCO,Monaco,Europe & Central Asia,2014,195693.519540544
+MCO,Monaco,Europe & Central Asia,2015,170437.021128628
+MCO,Monaco,Europe & Central Asia,2016,173604.669723126
+MCO,Monaco,Europe & Central Asia,2017,170663.470051177
+MCO,Monaco,Europe & Central Asia,2018,188298.389694191
+MCO,Monaco,Europe & Central Asia,2019,193746.729890885
+MCO,Monaco,Europe & Central Asia,2020,176891.806328966
+MCO,Monaco,Europe & Central Asia,2021,223823.327192464
+MCO,Monaco,Europe & Central Asia,2022,226052.060664649
+MCO,Monaco,Europe & Central Asia,2023,256799.911212051
+MCO,Monaco,Europe & Central Asia,2024,288001.574856495
+MDA,Moldova,Europe & Central Asia,2014,3289.95758568777
+MDA,Moldova,Europe & Central Asia,2015,2749.55137054338
+MDA,Moldova,Europe & Central Asia,2016,2847.08794770479
+MDA,Moldova,Europe & Central Asia,2017,3453.26727720294
+MDA,Moldova,Europe & Central Asia,2018,4156.44981956646
+MDA,Moldova,Europe & Central Asia,2019,4405.33418162155
+MDA,Moldova,Europe & Central Asia,2020,4375.7788930524
+MDA,Moldova,Europe & Central Asia,2021,5274.60582195352
+MDA,Moldova,Europe & Central Asia,2022,5744.29618434435
+MDA,Moldova,Europe & Central Asia,2023,6799.58594644576
+MDA,Moldova,Europe & Central Asia,2024,7578.90216348853
+MDA,Moldova,Europe & Central Asia,2025,8621.71721623786
+MDG,Madagascar,Sub-Saharan Africa,2014,505.684922503435
+MDG,Madagascar,Sub-Saharan Africa,2015,445.320069480568
+MDG,Madagascar,Sub-Saharan Africa,2016,453.970714522463
+MDG,Madagascar,Sub-Saharan Africa,2017,491.866848718929
+MDG,Madagascar,Sub-Saharan Africa,2018,500.45718552916
+MDG,Madagascar,Sub-Saharan Africa,2019,499.818837622534
+MDG,Madagascar,Sub-Saharan Africa,2020,450.771615205157
+MDG,Madagascar,Sub-Saharan Africa,2021,483.469463351195
+MDG,Madagascar,Sub-Saharan Africa,2022,504.059106969168
+MDG,Madagascar,Sub-Saharan Africa,2023,514.064076551927
+MDG,Madagascar,Sub-Saharan Africa,2024,550.37875528856
+MDG,Madagascar,Sub-Saharan Africa,2025,599.265294255357
+MDV,Maldives,South Asia,2014,8939.07416571472
+MDV,Maldives,South Asia,2015,9644.90655028145
+MDV,Maldives,South Asia,2016,9947.80744731739
+MDV,Maldives,South Asia,2017,10509.628805812
+MDV,Maldives,South Asia,2018,11423.2838427029
+MDV,Maldives,South Asia,2019,11740.2724029785
+MDV,Maldives,South Asia,2020,7393.8886543933
+MDV,Maldives,South Asia,2021,10176.143882547
+MDV,Maldives,South Asia,2022,11786.0191492983
+MDV,Maldives,South Asia,2023,12587.6126038651
+MDV,Maldives,South Asia,2024,13379.3513577224
+MDV,Maldives,South Asia,2025,14614.7208116541
+MEX,Mexico,Latin America & Caribbean,2014,11391.3773503964
+MEX,Mexico,Latin America & Caribbean,2015,10021.2386113616
+MEX,Mexico,Latin America & Caribbean,2016,9097.92397674769
+MEX,Mexico,Latin America & Caribbean,2017,9649.27816729586
+MEX,Mexico,Latin America & Caribbean,2018,10084.7937570364
+MEX,Mexico,Latin America & Caribbean,2019,10369.5553593527
+MEX,Mexico,Latin America & Caribbean,2020,8841.27074929751
+MEX,Mexico,Latin America & Caribbean,2021,10314.0506733708
+MEX,Mexico,Latin America & Caribbean,2022,11405.7940469896
+MEX,Mexico,Latin America & Caribbean,2023,13830.843848864
+MEX,Mexico,Latin America & Caribbean,2024,13988.0423745241
+MEX,Mexico,Latin America & Caribbean,2025,13889.2339628708
+MHL,Marshall Islands,East Asia & Pacific,2014,3735.23977829545
+MHL,Marshall Islands,East Asia & Pacific,2015,3764.34426229508
+MHL,Marshall Islands,East Asia & Pacific,2016,4229.80988911945
+MHL,Marshall Islands,East Asia & Pacific,2017,4592.83457628576
+MHL,Marshall Islands,East Asia & Pacific,2018,4858.12079054875
+MHL,Marshall Islands,East Asia & Pacific,2019,5292.33985502306
+MHL,Marshall Islands,East Asia & Pacific,2020,5661.96787336674
+MHL,Marshall Islands,East Asia & Pacific,2021,6315.31172190393
+MHL,Marshall Islands,East Asia & Pacific,2022,6455.6603538189
+MHL,Marshall Islands,East Asia & Pacific,2023,6799.39217554794
+MHL,Marshall Islands,East Asia & Pacific,2024,7590.28443592202
+MHL,Marshall Islands,East Asia & Pacific,2025,8489.05793506422
+MKD,North Macedonia,Europe & Central Asia,2014,5925.38592218015
+MKD,North Macedonia,Europe & Central Asia,2015,5262.68671928674
+MKD,North Macedonia,Europe & Central Asia,2016,5598.48622617967
+MKD,North Macedonia,Europe & Central Asia,2017,5955.2973863451
+MKD,North Macedonia,Europe & Central Asia,2018,6713.98925398989
+MKD,North Macedonia,Europe & Central Asia,2019,6718.85826635458
+MKD,North Macedonia,Europe & Central Asia,2020,6659.59651070776
+MKD,North Macedonia,Europe & Central Asia,2021,7620.80296977508
+MKD,North Macedonia,Europe & Central Asia,2022,7606.2375253797
+MKD,North Macedonia,Europe & Central Asia,2023,8674.35846327485
+MKD,North Macedonia,Europe & Central Asia,2024,9291.8566035502
+MKD,North Macedonia,Europe & Central Asia,2025,10489.9255355525
+MLI,Mali,Sub-Saharan Africa,2014,947.915033293219
+MLI,Mali,Sub-Saharan Africa,2015,838.11986940103
+MLI,Mali,Sub-Saharan Africa,2016,872.468587171653
+MLI,Mali,Sub-Saharan Africa,2017,924.057531692284
+MLI,Mali,Sub-Saharan Africa,2018,996.379292136901
+MLI,Mali,Sub-Saharan Africa,2019,971.949318638092
+MLI,Mali,Sub-Saharan Africa,2020,953.242943290974
+MLI,Mali,Sub-Saharan Africa,2021,1027.27345365357
+MLI,Mali,Sub-Saharan Africa,2022,976.914116406452
+MLI,Mali,Sub-Saharan Africa,2023,1042.44223444837
+MLI,Mali,Sub-Saharan Africa,2024,1093.2523323649
+MLI,Mali,Sub-Saharan Africa,2025,1193.27601004701
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2014,27424.5693619702
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2015,25529.6693210673
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2016,26459.0644285369
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2017,30317.2611769875
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2018,33382.280781103
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2019,32421.9087471186
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2020,31823.422001724
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2021,38078.0064279067
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2022,35658.8318250199
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2023,40932.5238774461
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2024,44023.6341078148
+MLT,Malta,"Middle East, North Africa, Afghanistan & Pakistan",2025,47906.9000057635
+MMR,Myanmar,East Asia & Pacific,2014,1293.00042298688
+MMR,Myanmar,East Asia & Pacific,2015,1166.73305546337
+MMR,Myanmar,East Asia & Pacific,2016,1229.19713515893
+MMR,Myanmar,East Asia & Pacific,2017,1272.82241830603
+MMR,Myanmar,East Asia & Pacific,2018,1298.21310320785
+MMR,Myanmar,East Asia & Pacific,2019,1425.98954211903
+MMR,Myanmar,East Asia & Pacific,2020,1490.21683548367
+MMR,Myanmar,East Asia & Pacific,2021,1242.72134419599
+MMR,Myanmar,East Asia & Pacific,2022,1158.05005034332
+MMR,Myanmar,East Asia & Pacific,2023,1233.19666209269
+MMR,Myanmar,East Asia & Pacific,2024,1359.05001560107
+MMR,Myanmar,East Asia & Pacific,2025,1488.87527836542
+MNE,Montenegro,Europe & Central Asia,2014,7342.17147363741
+MNE,Montenegro,Europe & Central Asia,2015,6421.00005731419
+MNE,Montenegro,Europe & Central Asia,2016,6968.01202883651
+MNE,Montenegro,Europe & Central Asia,2017,7674.2856571219
+MNE,Montenegro,Europe & Central Asia,2018,8673.59469069858
+MNE,Montenegro,Europe & Central Asia,2019,8749.25629734676
+MNE,Montenegro,Europe & Central Asia,2020,7555.48699036321
+MNE,Montenegro,Europe & Central Asia,2021,9315.86435643142
+MNE,Montenegro,Europe & Central Asia,2022,10038.1849482517
+MNE,Montenegro,Europe & Central Asia,2023,12258.1600477339
+MNE,Montenegro,Europe & Central Asia,2024,13270.1824401005
+MNE,Montenegro,Europe & Central Asia,2025,14816.8380299947
+MNG,Mongolia,East Asia & Pacific,2014,4126.23975800524
+MNG,Mongolia,East Asia & Pacific,2015,3838.92126989984
+MNG,Mongolia,East Asia & Pacific,2016,3619.90026383792
+MNG,Mongolia,East Asia & Pacific,2017,3645.96708669551
+MNG,Mongolia,East Asia & Pacific,2018,4107.64288528468
+MNG,Mongolia,East Asia & Pacific,2019,4347.54610314873
+MNG,Mongolia,East Asia & Pacific,2020,4001.25193077703
+MNG,Mongolia,East Asia & Pacific,2021,4517.61578018785
+MNG,Mongolia,East Asia & Pacific,2022,4993.51487463495
+MNG,Mongolia,East Asia & Pacific,2023,5838.63108083902
+MNG,Mongolia,East Asia & Pacific,2024,6750.6301157724
+MNG,Mongolia,East Asia & Pacific,2025,7108.22743246244
+MNP,Northern Mariana Islands,East Asia & Pacific,2014,15945.417608954
+MNP,Northern Mariana Islands,East Asia & Pacific,2015,17665.1007493109
+MNP,Northern Mariana Islands,East Asia & Pacific,2016,24225.474169342
+MNP,Northern Mariana Islands,East Asia & Pacific,2017,31225.6049960968
+MNP,Northern Mariana Islands,East Asia & Pacific,2018,26509.3628379893
+MNP,Northern Mariana Islands,East Asia & Pacific,2019,24496.6652122421
+MNP,Northern Mariana Islands,East Asia & Pacific,2020,18220.8382427201
+MNP,Northern Mariana Islands,East Asia & Pacific,2021,19455.50139424
+MNP,Northern Mariana Islands,East Asia & Pacific,2022,23785.754590043
+MOZ,Mozambique,Sub-Saharan Africa,2014,697.142680444123
+MOZ,Mozambique,Sub-Saharan Africa,2015,610.563774706589
+MOZ,Mozambique,Sub-Saharan Africa,2016,441.489734819071
+MOZ,Mozambique,Sub-Saharan Africa,2017,470.93856305196
+MOZ,Mozambique,Sub-Saharan Africa,2018,517.507260258101
+MOZ,Mozambique,Sub-Saharan Africa,2019,519.09255091362
+MOZ,Mozambique,Sub-Saharan Africa,2020,462.433876479921
+MOZ,Mozambique,Sub-Saharan Africa,2021,509.907829475551
+MOZ,Mozambique,Sub-Saharan Africa,2022,578.273222184503
+MOZ,Mozambique,Sub-Saharan Africa,2023,622.191133245967
+MOZ,Mozambique,Sub-Saharan Africa,2024,656.976148587772
+MOZ,Mozambique,Sub-Saharan Africa,2025,626.914419215727
+MRT,Mauritania,Sub-Saharan Africa,2014,1718.97089374709
+MRT,Mauritania,Sub-Saharan Africa,2015,1558.84205473416
+MRT,Mauritania,Sub-Saharan Africa,2016,1568.00551190332
+MRT,Mauritania,Sub-Saharan Africa,2017,1617.93401542267
+MRT,Mauritania,Sub-Saharan Africa,2018,1723.37809442655
+MRT,Mauritania,Sub-Saharan Africa,2019,1767.072710621
+MRT,Mauritania,Sub-Saharan Africa,2020,1795.72437324423
+MRT,Mauritania,Sub-Saharan Africa,2021,1947.47413907209
+MRT,Mauritania,Sub-Saharan Africa,2022,1961.28166648869
+MRT,Mauritania,Sub-Saharan Africa,2023,2127.9576285973
+MRT,Mauritania,Sub-Saharan Africa,2024,2104.54260769051
+MRT,Mauritania,Sub-Saharan Africa,2025,2197.51046251309
+MUS,Mauritius,Sub-Saharan Africa,2014,10490.3315563853
+MUS,Mauritius,Sub-Saharan Africa,2015,9630.5437837507
+MUS,Mauritius,Sub-Saharan Africa,2016,10095.1225574156
+MUS,Mauritius,Sub-Saharan Africa,2017,10986.7034093005
+MUS,Mauritius,Sub-Saharan Africa,2018,11818.7480619272
+MUS,Mauritius,Sub-Saharan Africa,2019,11568.2533399824
+MUS,Mauritius,Sub-Saharan Africa,2020,9135.84773751062
+MUS,Mauritius,Sub-Saharan Africa,2021,9177.71195973013
+MUS,Mauritius,Sub-Saharan Africa,2022,10246.5017455553
+MUS,Mauritius,Sub-Saharan Africa,2023,11269.9684462139
+MUS,Mauritius,Sub-Saharan Africa,2024,11990.9355434317
+MUS,Mauritius,Sub-Saharan Africa,2025,12991.2935987166
+MWI,Malawi,Sub-Saharan Africa,2014,529.5133440206
+MWI,Malawi,Sub-Saharan Africa,2015,539.605363240686
+MWI,Malawi,Sub-Saharan Africa,2016,450.506105510719
+MWI,Malawi,Sub-Saharan Africa,2017,495.769683367165
+MWI,Malawi,Sub-Saharan Africa,2018,533.202567189331
+MWI,Malawi,Sub-Saharan Africa,2019,580.889139762475
+MWI,Malawi,Sub-Saharan Africa,2020,602.507478176106
+MWI,Malawi,Sub-Saharan Africa,2021,617.446994451007
+MWI,Malawi,Sub-Saharan Africa,2022,604.269740360317
+MWI,Malawi,Sub-Saharan Africa,2023,633.214767978695
+MWI,Malawi,Sub-Saharan Africa,2024,522.365366146003
+MWI,Malawi,Sub-Saharan Africa,2025,671.506847203876
+MYS,Malaysia,East Asia & Pacific,2014,11013.3107334403
+MYS,Malaysia,East Asia & Pacific,2015,9648.6797937523
+MYS,Malaysia,East Asia & Pacific,2016,9476.53409809923
+MYS,Malaysia,East Asia & Pacific,2017,9862.54806612235
+MYS,Malaysia,East Asia & Pacific,2018,10901.8019954421
+MYS,Malaysia,East Asia & Pacific,2019,10920.191763972
+MYS,Malaysia,East Asia & Pacific,2020,9957.52626697613
+MYS,Malaysia,East Asia & Pacific,2021,10903.1037480772
+MYS,Malaysia,East Asia & Pacific,2022,11754.5678336248
+MYS,Malaysia,East Asia & Pacific,2023,11386.0395636528
+MYS,Malaysia,East Asia & Pacific,2024,11874.4273684245
+MYS,Malaysia,East Asia & Pacific,2025,13124.5554178269
+NAM,Namibia,Sub-Saharan Africa,2014,5378.32326241205
+NAM,Namibia,Sub-Saharan Africa,2015,4774.10650865775
+NAM,Namibia,Sub-Saharan Africa,2016,4395.68776162376
+NAM,Namibia,Sub-Saharan Africa,2017,5143.96072323076
+NAM,Namibia,Sub-Saharan Africa,2018,5308.60813408705
+NAM,Namibia,Sub-Saharan Africa,2019,4731.9210318831
+NAM,Namibia,Sub-Saharan Africa,2020,3878.58982993966
+NAM,Namibia,Sub-Saharan Africa,2021,4412.8355693052
+NAM,Namibia,Sub-Saharan Africa,2022,4349.79908493314
+NAM,Namibia,Sub-Saharan Africa,2023,4225.99102418102
+NAM,Namibia,Sub-Saharan Africa,2024,4501.84849548225
+NAM,Namibia,Sub-Saharan Africa,2025,4875.92558158247
+NCL,New Caledonia,East Asia & Pacific,2014,37816.9558599295
+NCL,New Caledonia,East Asia & Pacific,2015,30858.7237060533
+NCL,New Caledonia,East Asia & Pacific,2016,30782.8544433514
+NCL,New Caledonia,East Asia & Pacific,2017,32354.7102832901
+NCL,New Caledonia,East Asia & Pacific,2018,34902.8968780031
+NCL,New Caledonia,East Asia & Pacific,2019,33411.3358835672
+NCL,New Caledonia,East Asia & Pacific,2020,33270.330597637
+NCL,New Caledonia,East Asia & Pacific,2021,35311.5543551452
+NCL,New Caledonia,East Asia & Pacific,2022,33516.363085906
+NCL,New Caledonia,East Asia & Pacific,2023,33701.8923322781
+NCL,New Caledonia,East Asia & Pacific,2024,29213.1923192946
+NER,Niger,Sub-Saharan Africa,2014,565.30989731175
+NER,Niger,Sub-Saharan Africa,2015,485.662574175279
+NER,Niger,Sub-Saharan Africa,2016,499.910520068193
+NER,Niger,Sub-Saharan Africa,2017,529.929418934868
+NER,Niger,Sub-Saharan Africa,2018,576.927536415462
+NER,Niger,Sub-Saharan Africa,2019,541.265819870273
+NER,Niger,Sub-Saharan Africa,2020,575.451340306915
+NER,Niger,Sub-Saharan Africa,2021,609.585703670137
+NER,Niger,Sub-Saharan Africa,2022,613.614736429298
+NER,Niger,Sub-Saharan Africa,2023,647.930108509567
+NER,Niger,Sub-Saharan Africa,2024,729.856664168989
+NER,Niger,Sub-Saharan Africa,2025,775.353622143879
+NGA,Nigeria,Sub-Saharan Africa,2014,3088.72131316169
+NGA,Nigeria,Sub-Saharan Africa,2015,2585.73360671797
+NGA,Nigeria,Sub-Saharan Africa,2016,2070.4127339595
+NGA,Nigeria,Sub-Saharan Africa,2017,1876.34027111773
+NGA,Nigeria,Sub-Saharan Africa,2018,2057.87944554011
+NGA,Nigeria,Sub-Saharan Africa,2019,3189.81286496183
+NGA,Nigeria,Sub-Saharan Africa,2020,2797.184580679
+NGA,Nigeria,Sub-Saharan Africa,2021,2787.48779220991
+NGA,Nigeria,Sub-Saharan Africa,2022,2899.16047469267
+NGA,Nigeria,Sub-Saharan Africa,2023,2138.76383718757
+NGA,Nigeria,Sub-Saharan Africa,2024,1084.16041805058
+NGA,Nigeria,Sub-Saharan Africa,2025,1224.25410237743
+NIC,Nicaragua,Latin America & Caribbean,2014,1958.37047579547
+NIC,Nicaragua,Latin America & Caribbean,2015,2074.45620634731
+NIC,Nicaragua,Latin America & Caribbean,2016,2131.68704828322
+NIC,Nicaragua,Latin America & Caribbean,2017,2182.61380995674
+NIC,Nicaragua,Latin America & Caribbean,2018,2035.16549390507
+NIC,Nicaragua,Latin America & Caribbean,2019,1958.62051528095
+NIC,Nicaragua,Latin America & Caribbean,2020,1938.44704754382
+NIC,Nicaragua,Latin America & Caribbean,2021,2138.38573878237
+NIC,Nicaragua,Latin America & Caribbean,2022,2322.89069619459
+NIC,Nicaragua,Latin America & Caribbean,2023,2609.44491147975
+NIC,Nicaragua,Latin America & Caribbean,2024,2847.87639497305
+NIC,Nicaragua,Latin America & Caribbean,2025,3173.33724815085
+NLD,Netherlands,Europe & Central Asia,2014,53457.2234864322
+NLD,Netherlands,Europe & Central Asia,2015,45793.8135434697
+NLD,Netherlands,Europe & Central Asia,2016,46808.5291492503
+NLD,Netherlands,Europe & Central Asia,2017,49513.6817346384
+NLD,Netherlands,Europe & Central Asia,2018,53955.0770024266
+NLD,Netherlands,Europe & Central Asia,2019,53554.9007491475
+NLD,Netherlands,Europe & Central Asia,2020,53467.9277413737
+NLD,Netherlands,Europe & Central Asia,2021,60141.9880911492
+NLD,Netherlands,Europe & Central Asia,2022,59123.318556487
+NLD,Netherlands,Europe & Central Asia,2023,63515.6030780019
+NLD,Netherlands,Europe & Central Asia,2024,67465.3208126875
+NLD,Netherlands,Europe & Central Asia,2025,73683.917132794
+NOR,Norway,Europe & Central Asia,2014,100410.020200979
+NOR,Norway,Europe & Central Asia,2015,77220.9524311414
+NOR,Norway,Europe & Central Asia,2016,73222.4006864905
+NOR,Norway,Europe & Central Asia,2017,78771.2151264554
+NOR,Norway,Europe & Central Asia,2018,85579.0776455494
+NOR,Norway,Europe & Central Asia,2019,79329.3075190012
+NOR,Norway,Europe & Central Asia,2020,71057.5879471399
+NOR,Norway,Europe & Central Asia,2021,96442.5552173002
+NOR,Norway,Europe & Central Asia,2022,113122.130765691
+NOR,Norway,Europe & Central Asia,2023,90984.4087141111
+NOR,Norway,Europe & Central Asia,2024,89888.9535204758
+NOR,Norway,Europe & Central Asia,2025,94594.1929573987
+NPL,Nepal,South Asia,2014,821.455224911731
+NPL,Nepal,South Asia,2015,875.543635474862
+NPL,Nepal,South Asia,2016,877.256454696737
+NPL,Nepal,South Asia,2017,1034.28374906846
+NPL,Nepal,South Asia,2018,1179.19843190389
+NPL,Nepal,South Asia,2019,1203.14294706401
+NPL,Nepal,South Asia,2020,1154.21517578318
+NPL,Nepal,South Asia,2021,1252.75076731986
+NPL,Nepal,South Asia,2022,1385.91066002922
+NPL,Nepal,South Asia,2023,1382.38300895424
+NPL,Nepal,South Asia,2024,1460.28237984149
+NPL,Nepal,South Asia,2025,1535.87781246307
+NRU,Naoero,East Asia & Pacific,2014,9230.05440328927
+NRU,Naoero,East Asia & Pacific,2015,7747.25584993607
+NRU,Naoero,East Asia & Pacific,2016,8748.15632605428
+NRU,Naoero,East Asia & Pacific,2017,9656.97976571484
+NRU,Naoero,East Asia & Pacific,2018,11413.7463016389
+NRU,Naoero,East Asia & Pacific,2019,10801.7705659635
+NRU,Naoero,East Asia & Pacific,2020,10709.068810538
+NRU,Naoero,East Asia & Pacific,2021,12748.1701249353
+NRU,Naoero,East Asia & Pacific,2022,15309.8345351924
+NRU,Naoero,East Asia & Pacific,2023,13602.6372112893
+NRU,Naoero,East Asia & Pacific,2024,14048.163961344
+NRU,Naoero,East Asia & Pacific,2025,14639.5046929186
+NZL,New Zealand,East Asia & Pacific,2014,44599.8992733675
+NZL,New Zealand,East Asia & Pacific,2015,38648.7302562109
+NZL,New Zealand,East Asia & Pacific,2016,40088.3205470499
+NZL,New Zealand,East Asia & Pacific,2017,42912.1537002148
+NZL,New Zealand,East Asia & Pacific,2018,43204.1305124872
+NZL,New Zealand,East Asia & Pacific,2019,42872.2681243427
+NZL,New Zealand,East Asia & Pacific,2020,42054.6743136586
+NZL,New Zealand,East Asia & Pacific,2021,49902.154346032
+NZL,New Zealand,East Asia & Pacific,2022,49141.6316294227
+NZL,New Zealand,East Asia & Pacific,2023,49302.341876493
+NZL,New Zealand,East Asia & Pacific,2024,49432.3626396797
+NZL,New Zealand,East Asia & Pacific,2025,49591.0405731713
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2014,23160.6502252547
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2015,18808.3077921839
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2016,17110.1897460545
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2017,17820.0661809335
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2018,19901.7615642016
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2019,19180.1864152801
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2020,16784.8630630058
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2021,19403.4600160211
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2022,23223.5829405935
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2023,21027.7384572657
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2024,20285.2272765262
+OMN,Oman,"Middle East, North Africa, Afghanistan & Pakistan",2025,19947.3966227092
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2014,1266.61340849959
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2015,1380.47020838317
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2016,1424.69161195897
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2017,1519.23459514248
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2018,1569.33814626355
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2019,1390.41690981745
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2020,1278.39735206896
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2021,1455.31922370186
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2022,1538.3228133171
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2023,1360.32417758419
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2024,1479.47755241191
+PAK,Pakistan,"Middle East, North Africa, Afghanistan & Pakistan",2025,1595.90912252837
+PAN,Panama,Latin America & Caribbean,2014,13213.1989637473
+PAN,Panama,Latin America & Caribbean,2015,14082.6548502728
+PAN,Panama,Latin America & Caribbean,2016,14832.3611608191
+PAN,Panama,Latin America & Caribbean,2017,15694.6297454295
+PAN,Panama,Latin America & Caribbean,2018,16151.3273478476
+PAN,Panama,Latin America & Caribbean,2019,16477.9066285687
+PAN,Panama,Latin America & Caribbean,2020,13290.5608347594
+PAN,Panama,Latin America & Caribbean,2021,15509.8069109784
+PAN,Panama,Latin America & Caribbean,2022,17378.6070083597
+PAN,Panama,Latin America & Caribbean,2023,18797.1933894611
+PAN,Panama,Latin America & Caribbean,2024,19161.218843129
+PAN,Panama,Latin America & Caribbean,2025,19789.7308555826
+PER,Peru,Latin America & Caribbean,2014,6667.13410360861
+PER,Peru,Latin America & Caribbean,2015,6231.71150338894
+PER,Peru,Latin America & Caribbean,2016,6217.03599995447
+PER,Peru,Latin America & Caribbean,2017,6736.16693725487
+PER,Peru,Latin America & Caribbean,2018,6978.49121548627
+PER,Peru,Latin America & Caribbean,2019,7037.00803692604
+PER,Peru,Latin America & Caribbean,2020,6133.32552410183
+PER,Peru,Latin America & Caribbean,2021,6828.53422535638
+PER,Peru,Latin America & Caribbean,2022,7353.74598721667
+PER,Peru,Latin America & Caribbean,2023,7919.04634828547
+PER,Peru,Latin America & Caribbean,2024,8526.29665719783
+PER,Peru,Latin America & Caribbean,2025,9684.41170314988
+PHL,Philippines,East Asia & Pacific,2014,2866.83803761407
+PHL,Philippines,East Asia & Pacific,2015,2909.85818010301
+PHL,Philippines,East Asia & Pacific,2016,2985.19564024046
+PHL,Philippines,East Asia & Pacific,2017,3038.12124959289
+PHL,Philippines,East Asia & Pacific,2018,3168.51036609727
+PHL,Philippines,East Asia & Pacific,2019,3400.78949767074
+PHL,Philippines,East Asia & Pacific,2020,3227.57910235199
+PHL,Philippines,East Asia & Pacific,2021,3484.38593882819
+PHL,Philippines,East Asia & Pacific,2022,3548.06930572116
+PHL,Philippines,East Asia & Pacific,2023,3804.08274131718
+PHL,Philippines,East Asia & Pacific,2024,3985.29464669706
+PHL,Philippines,East Asia & Pacific,2025,4170.72347271451
+PLW,Palau,East Asia & Pacific,2014,13854.730278013
+PLW,Palau,East Asia & Pacific,2015,15938.3652222848
+PLW,Palau,East Asia & Pacific,2016,17043.6660673147
+PLW,Palau,East Asia & Pacific,2017,16280.241199753
+PLW,Palau,East Asia & Pacific,2018,16179.877834849
+PLW,Palau,East Asia & Pacific,2019,15841.8923474548
+PLW,Palau,East Asia & Pacific,2020,14556.30954221
+PLW,Palau,East Asia & Pacific,2021,13267.4877340719
+PLW,Palau,East Asia & Pacific,2022,13934.951996171
+PLW,Palau,East Asia & Pacific,2023,15578.3497630733
+PLW,Palau,East Asia & Pacific,2024,18169.0767165866
+PLW,Palau,East Asia & Pacific,2025,19532.3557719527
+PNG,Papua New Guinea,East Asia & Pacific,2014,2723.17529825196
+PNG,Papua New Guinea,East Asia & Pacific,2015,2484.5963398603
+PNG,Papua New Guinea,East Asia & Pacific,2016,2316.39479758492
+PNG,Papua New Guinea,East Asia & Pacific,2017,2477.76530986323
+PNG,Papua New Guinea,East Asia & Pacific,2018,2566.36833735041
+PNG,Papua New Guinea,East Asia & Pacific,2019,2575.77274140393
+PNG,Papua New Guinea,East Asia & Pacific,2020,2429.61134585269
+PNG,Papua New Guinea,East Asia & Pacific,2021,2607.97769973161
+PNG,Papua New Guinea,East Asia & Pacific,2022,3102.29409730005
+PNG,Papua New Guinea,East Asia & Pacific,2023,2966.06455045333
+PNG,Papua New Guinea,East Asia & Pacific,2024,2912.4914068385
+PNG,Papua New Guinea,East Asia & Pacific,2025,3019.5309140573
+POL,Poland,Europe & Central Asia,2014,14262.2841914116
+POL,Poland,Europe & Central Asia,2015,12637.5220324406
+POL,Poland,Europe & Central Asia,2016,12464.0121044827
+POL,Poland,Europe & Central Asia,2017,13913.3415190124
+POL,Poland,Europe & Central Asia,2018,15658.210586693
+POL,Poland,Europe & Central Asia,2019,15874.5220531254
+POL,Poland,Europe & Central Asia,2020,16150.9304813473
+POL,Poland,Europe & Central Asia,2021,18635.5104895754
+POL,Poland,Europe & Central Asia,2022,18891.2121169279
+POL,Poland,Europe & Central Asia,2023,22145.2660647429
+POL,Poland,Europe & Central Asia,2024,25103.565661423
+POL,Poland,Europe & Central Asia,2025,28419.5777395638
+PRI,Puerto Rico (US),Latin America & Caribbean,2014,28576.0988023209
+PRI,Puerto Rico (US),Latin America & Caribbean,2015,29242.041465085
+PRI,Puerto Rico (US),Latin America & Caribbean,2016,29978.0889268918
+PRI,Puerto Rico (US),Latin America & Caribbean,2017,30328.479490518
+PRI,Puerto Rico (US),Latin America & Caribbean,2018,30679.9181934488
+PRI,Puerto Rico (US),Latin America & Caribbean,2019,31830.5284993358
+PRI,Puerto Rico (US),Latin America & Caribbean,2020,31427.1034994916
+PRI,Puerto Rico (US),Latin America & Caribbean,2021,32618.8705106244
+PRI,Puerto Rico (US),Latin America & Caribbean,2022,35353.5613891039
+PRI,Puerto Rico (US),Latin America & Caribbean,2023,36980.7653928068
+PRI,Puerto Rico (US),Latin America & Caribbean,2024,39353.2242360643
+PRI,Puerto Rico (US),Latin America & Caribbean,2025,40620.1526923687
+PRT,Portugal,Europe & Central Asia,2014,22120.6850127107
+PRT,Portugal,Europe & Central Asia,2015,19215.7813014347
+PRT,Portugal,Europe & Central Asia,2016,19980.2808866516
+PRT,Portugal,Europe & Central Asia,2017,21442.3842768879
+PRT,Portugal,Europe & Central Asia,2018,23541.1401075289
+PRT,Portugal,Europe & Central Asia,2019,23343.3628970034
+PRT,Portugal,Europe & Central Asia,2020,22299.4044062173
+PRT,Portugal,Europe & Central Asia,2021,24711.4510062111
+PRT,Portugal,Europe & Central Asia,2022,24620.5197587181
+PRT,Portugal,Europe & Central Asia,2023,27634.6183139773
+PRT,Portugal,Europe & Central Asia,2024,29328.3067415343
+PRT,Portugal,Europe & Central Asia,2025,32081.8106150292
+PRY,Paraguay,Latin America & Caribbean,2014,6652.25478942291
+PRY,Paraguay,Latin America & Caribbean,2015,5879.33792308671
+PRY,Paraguay,Latin America & Caribbean,2016,5775.1596339946
+PRY,Paraguay,Latin America & Caribbean,2017,6152.26711537703
+PRY,Paraguay,Latin America & Caribbean,2018,6258.44991640954
+PRY,Paraguay,Latin America & Caribbean,2019,5821.18199548637
+PRY,Paraguay,Latin America & Caribbean,2020,5365.47220721191
+PRY,Paraguay,Latin America & Caribbean,2021,5974.9057185863
+PRY,Paraguay,Latin America & Caribbean,2022,6189.10205375331
+PRY,Paraguay,Latin America & Caribbean,2023,6303.26495017292
+PRY,Paraguay,Latin America & Caribbean,2024,6456.60723068562
+PRY,Paraguay,Latin America & Caribbean,2025,7026.61906146401
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2014,3352.11259506043
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2015,3272.15432360708
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2016,3527.61382413178
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2017,3620.36048715937
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2018,3562.33094270256
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2019,3656.85827137011
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2020,3233.56863835858
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2021,3678.63565662194
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2022,3799.95527015163
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2023,3607.41611858821
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2024,3028.25481286981
+PSE,West Bank and Gaza,"Middle East, North Africa, Afghanistan & Pakistan",2025,3171.10844621579
+PYF,French Polynesia,East Asia & Pacific,2014,22258.6321384251
+PYF,French Polynesia,East Asia & Pacific,2015,19166.9594761931
+PYF,French Polynesia,East Asia & Pacific,2016,19690.0775734589
+PYF,French Polynesia,East Asia & Pacific,2017,20826.9312492172
+PYF,French Polynesia,East Asia & Pacific,2018,21925.616043938
+PYF,French Polynesia,East Asia & Pacific,2019,21582.5892046801
+PYF,French Polynesia,East Asia & Pacific,2020,19966.4838503859
+PYF,French Polynesia,East Asia & Pacific,2021,21426.3854449835
+PYF,French Polynesia,East Asia & Pacific,2022,20053.9569369322
+PYF,French Polynesia,East Asia & Pacific,2023,21832.2831795569
+PYF,French Polynesia,East Asia & Pacific,2024,22439.8838746025
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2014,95840.6310094498
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2015,68985.2946961507
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2016,61253.6375482797
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2017,63279.8556949332
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2018,71039.8490579352
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2019,66841.3013484919
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2020,51683.5054376677
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2021,71751.8831257169
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2022,88701.463352273
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2023,80195.8746508549
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2024,75685.0865779973
+QAT,Qatar,"Middle East, North Africa, Afghanistan & Pakistan",2025,72524.9066385222
+ROU,Romania,Europe & Central Asia,2014,10031.7710755404
+ROU,Romania,Europe & Central Asia,2015,8977.01748158196
+ROU,Romania,Europe & Central Asia,2016,9404.54005870715
+ROU,Romania,Europe & Central Asia,2017,10727.9822007426
+ROU,Romania,Europe & Central Asia,2018,12416.134317959
+ROU,Romania,Europe & Central Asia,2019,12909.6104013244
+ROU,Romania,Europe & Central Asia,2020,13009.1525348396
+ROU,Romania,Europe & Central Asia,2021,14908.0412813921
+ROU,Romania,Europe & Central Asia,2022,15503.4691366242
+ROU,Romania,Europe & Central Asia,2023,18244.4186876321
+ROU,Romania,Europe & Central Asia,2024,20080.2096215595
+ROU,Romania,Europe & Central Asia,2025,22537.9532108047
+RUS,Russian Federation,Europe & Central Asia,2014,14055.47265625
+RUS,Russian Federation,Europe & Central Asia,2015,9277.7138671875
+RUS,Russian Federation,Europe & Central Asia,2016,8663.158203125
+RUS,Russian Federation,Europe & Central Asia,2017,10658.9130859375
+RUS,Russian Federation,Europe & Central Asia,2018,11211.8876953125
+RUS,Russian Federation,Europe & Central Asia,2019,11447.701171875
+RUS,Russian Federation,Europe & Central Asia,2020,10108.3271484375
+RUS,Russian Federation,Europe & Central Asia,2021,12425.029296875
+RUS,Russian Federation,Europe & Central Asia,2022,15625.6328125
+RUS,Russian Federation,Europe & Central Asia,2023,13986.9951171875
+RUS,Russian Federation,Europe & Central Asia,2024,14961.8974609375
+RUS,Russian Federation,Europe & Central Asia,2025,17546.609375
+RWA,Rwanda,Sub-Saharan Africa,2014,715.36808783393
+RWA,Rwanda,Sub-Saharan Africa,2015,725.691418696952
+RWA,Rwanda,Sub-Saharan Africa,2016,721.258515833094
+RWA,Rwanda,Sub-Saharan Africa,2017,751.049039527547
+RWA,Rwanda,Sub-Saharan Africa,2018,772.754982959354
+RWA,Rwanda,Sub-Saharan Africa,2019,823.355304065304
+RWA,Rwanda,Sub-Saharan Africa,2020,802.638686936204
+RWA,Rwanda,Sub-Saharan Africa,2021,842.581492947672
+RWA,Rwanda,Sub-Saharan Africa,2022,1007.05989322914
+RWA,Rwanda,Sub-Saharan Africa,2023,1061.05788154076
+RWA,Rwanda,Sub-Saharan Africa,2024,1059.93709298801
+RWA,Rwanda,Sub-Saharan Africa,2025,1123.73874633225
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2014,27805.4850319422
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2015,23256.1549553531
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2016,22267.7217050387
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2017,23929.2907135982
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2018,29360.0658968566
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2019,29566.7933827436
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2020,24338.8307301067
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2021,31920.7653655643
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2022,38510.2276211037
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2023,36156.8562500172
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2024,35527.786181866
+SAU,Saudi Arabia,"Middle East, North Africa, Afghanistan & Pakistan",2025,34536.6555456551
+SDN,Sudan,Sub-Saharan Africa,2014,1275.43835449219
+SDN,Sudan,Sub-Saharan Africa,2015,1292.37963867188
+SDN,Sudan,Sub-Saharan Africa,2016,1033.21594238281
+SDN,Sudan,Sub-Saharan Africa,2017,966.505676269531
+SDN,Sudan,Sub-Saharan Africa,2018,731.027465820313
+SDN,Sudan,Sub-Saharan Africa,2019,709.975280761719
+SDN,Sudan,Sub-Saharan Africa,2020,577.795227050781
+SDN,Sudan,Sub-Saharan Africa,2021,712.122009277344
+SDN,Sudan,Sub-Saharan Africa,2022,1046.24084472656
+SDN,Sudan,Sub-Saharan Africa,2023,797.283447265625
+SDN,Sudan,Sub-Saharan Africa,2024,984.607666015625
+SDN,Sudan,Sub-Saharan Africa,2025,1164.53991699219
+SEN,Senegal,Sub-Saharan Africa,2014,1398.89137601382
+SEN,Senegal,Sub-Saharan Africa,2015,1218.00613555438
+SEN,Senegal,Sub-Saharan Africa,2016,1266.43957151587
+SEN,Senegal,Sub-Saharan Africa,2017,1354.77007193387
+SEN,Senegal,Sub-Saharan Africa,2018,1452.55612562445
+SEN,Senegal,Sub-Saharan Africa,2019,1431.18128932159
+SEN,Senegal,Sub-Saharan Africa,2020,1461.08720350553
+SEN,Senegal,Sub-Saharan Africa,2021,1598.10676952274
+SEN,Senegal,Sub-Saharan Africa,2022,1574.0281059306
+SEN,Senegal,Sub-Saharan Africa,2023,1698.03387300843
+SEN,Senegal,Sub-Saharan Africa,2024,1738.73223822106
+SEN,Senegal,Sub-Saharan Africa,2025,1954.71174194867
+SGP,Singapore,East Asia & Pacific,2014,57564.8023114977
+SGP,Singapore,East Asia & Pacific,2015,55645.6068614606
+SGP,Singapore,East Asia & Pacific,2016,57204.0340105222
+SGP,Singapore,East Asia & Pacific,2017,61436.1325502558
+SGP,Singapore,East Asia & Pacific,2018,67032.8225769734
+SGP,Singapore,East Asia & Pacific,2019,66068.7003106378
+SGP,Singapore,East Asia & Pacific,2020,61772.5036492256
+SGP,Singapore,East Asia & Pacific,2021,80884.8565369236
+SGP,Singapore,East Asia & Pacific,2022,91227.6970426492
+SGP,Singapore,East Asia & Pacific,2023,86382.5900499252
+SGP,Singapore,East Asia & Pacific,2024,94896.5621495988
+SGP,Singapore,East Asia & Pacific,2025,98813.9788172877
+SLB,Solomon Islands,East Asia & Pacific,2014,2164.95289873002
+SLB,Solomon Islands,East Asia & Pacific,2015,2045.47721526649
+SLB,Solomon Islands,East Asia & Pacific,2016,2082.62383124213
+SLB,Solomon Islands,East Asia & Pacific,2017,2143.57670489272
+SLB,Solomon Islands,East Asia & Pacific,2018,2278.19908624102
+SLB,Solomon Islands,East Asia & Pacific,2019,2223.65890942466
+SLB,Solomon Islands,East Asia & Pacific,2020,2063.32780991967
+SLB,Solomon Islands,East Asia & Pacific,2021,2043.44413170658
+SLB,Solomon Islands,East Asia & Pacific,2022,1877.78104490956
+SLB,Solomon Islands,East Asia & Pacific,2023,1882.64394148042
+SLB,Solomon Islands,East Asia & Pacific,2024,1933.55538435227
+SLB,Solomon Islands,East Asia & Pacific,2025,2086.18955928928
+SLE,Sierra Leone,Sub-Saharan Africa,2014,1117.7586465721
+SLE,Sierra Leone,Sub-Saharan Africa,2015,964.575980888989
+SLE,Sierra Leone,Sub-Saharan Africa,2016,844.416411175476
+SLE,Sierra Leone,Sub-Saharan Africa,2017,779.186007841728
+SLE,Sierra Leone,Sub-Saharan Africa,2018,845.914540460932
+SLE,Sierra Leone,Sub-Saharan Africa,2019,843.71251730417
+SLE,Sierra Leone,Sub-Saharan Africa,2020,845.277558236182
+SLE,Sierra Leone,Sub-Saharan Africa,2021,885.396401613729
+SLE,Sierra Leone,Sub-Saharan Africa,2022,860.371067874555
+SLE,Sierra Leone,Sub-Saharan Africa,2023,758.329137301888
+SLE,Sierra Leone,Sub-Saharan Africa,2024,806.654650274255
+SLE,Sierra Leone,Sub-Saharan Africa,2025,846.296172499617
+SLV,El Salvador,Latin America & Caribbean,2014,3666.01248913873
+SLV,El Salvador,Latin America & Caribbean,2015,3790.34089108162
+SLV,El Salvador,Latin America & Caribbean,2016,3901.34014965811
+SLV,El Salvador,Latin America & Caribbean,2017,4020.12671373919
+SLV,El Salvador,Latin America & Caribbean,2018,4183.54620971358
+SLV,El Salvador,Latin America & Caribbean,2019,4320.11671534627
+SLV,El Salvador,Latin America & Caribbean,2020,3997.19279583709
+SLV,El Salvador,Latin America & Caribbean,2021,4642.60743101342
+SLV,El Salvador,Latin America & Caribbean,2022,5074.60050994225
+SLV,El Salvador,Latin America & Caribbean,2023,5319.7195268688
+SLV,El Salvador,Latin America & Caribbean,2024,5503.10317151907
+SLV,El Salvador,Latin America & Caribbean,2025,5766.72574029107
+SMR,San Marino,Europe & Central Asia,2014,51260.4804236805
+SMR,San Marino,Europe & Central Asia,2015,43146.8035302005
+SMR,San Marino,Europe & Central Asia,2016,44359.4574206971
+SMR,San Marino,Europe & Central Asia,2017,45192.0530047599
+SMR,San Marino,Europe & Central Asia,2018,47950.7076296808
+SMR,San Marino,Europe & Central Asia,2019,46626.9998571568
+SMR,San Marino,Europe & Central Asia,2020,44426.6259613672
+SMR,San Marino,Europe & Central Asia,2021,54168.9744311193
+SMR,San Marino,Europe & Central Asia,2022,54264.5837022908
+SMR,San Marino,Europe & Central Asia,2023,59871.3288101478
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2014,429.431656725102
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2015,445.583080073396
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2016,460.928490585175
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2017,510.939952317726
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2018,509.497273804534
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2019,539.954816211694
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2020,518.16113333875
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2021,549.056994756254
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2022,573.141165798229
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2023,596.885985135589
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2024,629.538899449007
+SOM,"Somalia, Fed. Rep.",Sub-Saharan Africa,2025,661.173877723116
+SRB,Serbia,Europe & Central Asia,2014,6886.67809068704
+SRB,Serbia,Europe & Central Asia,2015,5820.3215576888
+SRB,Serbia,Europe & Central Asia,2016,5982.37030126471
+SRB,Serbia,Europe & Central Asia,2017,6548.03653824187
+SRB,Serbia,Europe & Central Asia,2018,7559.86165747394
+SRB,Serbia,Europe & Central Asia,2019,7755.632986437
+SRB,Serbia,Europe & Central Asia,2020,8098.70955668849
+SRB,Serbia,Europe & Central Asia,2021,9680.52798074468
+SRB,Serbia,Europe & Central Asia,2022,10024.8191112596
+SRB,Serbia,Europe & Central Asia,2023,12281.707946167
+SRB,Serbia,Europe & Central Asia,2024,13677.7794863909
+SRB,Serbia,Europe & Central Asia,2025,15262.0464193413
+SSD,South Sudan,Sub-Saharan Africa,2014,1242.73450181032
+SSD,South Sudan,Sub-Saharan Africa,2015,1080.14718624765
+STP,Sao Tome and Principe,Sub-Saharan Africa,2014,1489.67633417608
+STP,Sao Tome and Principe,Sub-Saharan Africa,2015,1298.10946596396
+STP,Sao Tome and Principe,Sub-Saharan Africa,2016,1434.87018050521
+STP,Sao Tome and Principe,Sub-Saharan Africa,2017,1555.79477812888
+STP,Sao Tome and Principe,Sub-Saharan Africa,2018,1825.59971753966
+STP,Sao Tome and Principe,Sub-Saharan Africa,2019,1935.2931816596
+STP,Sao Tome and Principe,Sub-Saharan Africa,2020,2167.22001796925
+STP,Sao Tome and Principe,Sub-Saharan Africa,2021,2362.58827248102
+STP,Sao Tome and Principe,Sub-Saharan Africa,2022,2389.73729784737
+STP,Sao Tome and Principe,Sub-Saharan Africa,2023,2990.6606143535
+STP,Sao Tome and Principe,Sub-Saharan Africa,2024,3502.6176807171
+STP,Sao Tome and Principe,Sub-Saharan Africa,2025,4084.40062145233
+SUR,Suriname,Latin America & Caribbean,2014,9108.18905406764
+SUR,Suriname,Latin America & Caribbean,2015,8813.61705392067
+SUR,Suriname,Latin America & Caribbean,2016,5644.2061057532
+SUR,Suriname,Latin America & Caribbean,2017,6049.52128553675
+SUR,Suriname,Latin America & Caribbean,2018,6665.74180472239
+SUR,Suriname,Latin America & Caribbean,2019,6629.66775248603
+SUR,Suriname,Latin America & Caribbean,2020,4755.39221710693
+SUR,Suriname,Latin America & Caribbean,2021,5029.84838543953
+SUR,Suriname,Latin America & Caribbean,2022,6084.43876736445
+SUR,Suriname,Latin America & Caribbean,2023,5521.97602122638
+SUR,Suriname,Latin America & Caribbean,2024,6961.78956060258
+SUR,Suriname,Latin America & Caribbean,2025,7069.87230892274
+SVK,Slovak Republic,Europe & Central Asia,2014,18770.9289896545
+SVK,Slovak Republic,Europe & Central Asia,2015,16442.0760860018
+SVK,Slovak Republic,Europe & Central Asia,2016,16636.0769133073
+SVK,Slovak Republic,Europe & Central Asia,2017,17645.5298716761
+SVK,Slovak Republic,Europe & Central Asia,2018,19573.3717031314
+SVK,Slovak Republic,Europe & Central Asia,2019,19406.0589683582
+SVK,Slovak Republic,Europe & Central Asia,2020,19735.4858280801
+SVK,Slovak Republic,Europe & Central Asia,2021,22123.3342114545
+SVK,Slovak Republic,Europe & Central Asia,2022,21317.7943982363
+SVK,Slovak Republic,Europe & Central Asia,2023,24614.8734642794
+SVK,Slovak Republic,Europe & Central Asia,2024,25992.6748502048
+SVK,Slovak Republic,Europe & Central Asia,2025,28543.6653439813
+SVN,Slovenia,Europe & Central Asia,2014,24013.0682060959
+SVN,Slovenia,Europe & Central Asia,2015,20697.2748530619
+SVN,Slovenia,Europe & Central Asia,2016,21447.8377796036
+SVN,Slovenia,Europe & Central Asia,2017,23303.077705959
+SVN,Slovenia,Europe & Central Asia,2018,25888.0481065655
+SVN,Slovenia,Europe & Central Asia,2019,25814.1687167572
+SVN,Slovenia,Europe & Central Asia,2020,25392.0651093612
+SVN,Slovenia,Europe & Central Asia,2021,29192.8401933019
+SVN,Slovenia,Europe & Central Asia,2022,28360.3041467268
+SVN,Slovenia,Europe & Central Asia,2023,32660.4753581346
+SVN,Slovenia,Europe & Central Asia,2024,34301.0318686594
+SVN,Slovenia,Europe & Central Asia,2025,37376.2216079138
+SWE,Sweden,Europe & Central Asia,2014,59583.4584491714
+SWE,Sweden,Europe & Central Asia,2015,51188.1652120493
+SWE,Sweden,Europe & Central Asia,2016,51703.5088332851
+SWE,Sweden,Europe & Central Asia,2017,53210.2233318965
+SWE,Sweden,Europe & Central Asia,2018,54018.4554391861
+SWE,Sweden,Europe & Central Asia,2019,51648.9892820514
+SWE,Sweden,Europe & Central Asia,2020,52568.5726980146
+SWE,Sweden,Europe & Central Asia,2021,60647.5416365347
+SWE,Sweden,Europe & Central Asia,2022,54836.8907235124
+SWE,Sweden,Europe & Central Asia,2023,54950.2834725622
+SWE,Sweden,Europe & Central Asia,2024,57222.7100565003
+SWE,Sweden,Europe & Central Asia,2025,63133.2126736715
+SWZ,Eswatini,Sub-Saharan Africa,2014,3771.07228381938
+SWZ,Eswatini,Sub-Saharan Africa,2015,3419.82276559528
+SWZ,Eswatini,Sub-Saharan Africa,2016,3238.17611961364
+SWZ,Eswatini,Sub-Saharan Africa,2017,3853.09956569679
+SWZ,Eswatini,Sub-Saharan Africa,2018,3972.65450620357
+SWZ,Eswatini,Sub-Saharan Africa,2019,3913.14577547336
+SWZ,Eswatini,Sub-Saharan Africa,2020,3466.56936278145
+SWZ,Eswatini,Sub-Saharan Africa,2021,3984.00229174306
+SWZ,Eswatini,Sub-Saharan Africa,2022,3894.1620089869
+SWZ,Eswatini,Sub-Saharan Africa,2023,3755.52111232464
+SWZ,Eswatini,Sub-Saharan Africa,2024,3909.55892378182
+SWZ,Eswatini,Sub-Saharan Africa,2025,4108.25221093363
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2014,37134.912423099
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2015,37839.6283815163
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2016,37308.6147795736
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2017,34701.3058494468
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2018,31708.3110124742
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2019,34861.469528968
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2020,30150.8998380477
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2021,32548.4366854902
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2022,37793.1283815826
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2023,39451.822911732
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2024,41472.5870367865
+SXM,Sint Maarten (Dutch part),Latin America & Caribbean,2025,42978.1317407037
+SYC,Seychelles,Sub-Saharan Africa,2014,15188.1902175113
+SYC,Seychelles,Sub-Saharan Africa,2015,15333.1051727105
+SYC,Seychelles,Sub-Saharan Africa,2016,16566.9946042294
+SYC,Seychelles,Sub-Saharan Africa,2017,17480.3651911372
+SYC,Seychelles,Sub-Saharan Africa,2018,18440.2340460932
+SYC,Seychelles,Sub-Saharan Africa,2019,19141.5118743615
+SYC,Seychelles,Sub-Saharan Africa,2020,14041.4754074575
+SYC,Seychelles,Sub-Saharan Africa,2021,14982.9111487767
+SYC,Seychelles,Sub-Saharan Africa,2022,16682.6990711785
+SYC,Seychelles,Sub-Saharan Africa,2023,18130.5297135548
+SYC,Seychelles,Sub-Saharan Africa,2024,18364.5259678223
+SYC,Seychelles,Sub-Saharan Africa,2025,19449.3836346926
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2014,1060.59105887433
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2015,847.731545352582
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2016,656.349017520952
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2017,851.501972646386
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2018,1098.06667935023
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2019,1109.53933821464
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2020,593.911771822527
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2021,688.566109726934
+SYR,Syrian Arab Republic,"Middle East, North Africa, Afghanistan & Pakistan",2022,1056.78264718197
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2014,27292.5820256776
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2015,29457.0140691162
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2016,31373.5612684327
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2017,30014.2309523213
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2018,31625.616593277
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2019,31780.5217068989
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2020,20690.9160546118
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2021,27329.2885087196
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2022,31280.5418020808
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2023,35470.2151608295
+TCA,Turks and Caicos Islands,Latin America & Caribbean,2024,37506.7798431288
+TCD,Chad,Sub-Saharan Africa,2014,1278.78981422494
+TCD,Chad,Sub-Saharan Africa,2015,993.990730610869
+TCD,Chad,Sub-Saharan Africa,2016,861.831767630746
+TCD,Chad,Sub-Saharan Africa,2017,854.46120040098
+TCD,Chad,Sub-Saharan Africa,2018,948.656629871231
+TCD,Chad,Sub-Saharan Africa,2019,893.336441643325
+TCD,Chad,Sub-Saharan Africa,2020,866.947814890409
+TCD,Chad,Sub-Saharan Africa,2021,946.358500208374
+TCD,Chad,Sub-Saharan Africa,2022,966.036468278568
+TCD,Chad,Sub-Saharan Africa,2023,949.991054236266
+TCD,Chad,Sub-Saharan Africa,2024,980.668312111718
+TCD,Chad,Sub-Saharan Africa,2025,1022.33559390754
+TGO,Togo,Sub-Saharan Africa,2014,921.539748631461
+TGO,Togo,Sub-Saharan Africa,2015,813.894676975085
+TGO,Togo,Sub-Saharan Africa,2016,843.114204338675
+TGO,Togo,Sub-Saharan Africa,2017,872.076408845752
+TGO,Togo,Sub-Saharan Africa,2018,942.480774393154
+TGO,Togo,Sub-Saharan Africa,2019,917.718016777619
+TGO,Togo,Sub-Saharan Africa,2020,961.219781201934
+TGO,Togo,Sub-Saharan Africa,2021,1076.29520076949
+TGO,Togo,Sub-Saharan Africa,2022,1071.61539220759
+TGO,Togo,Sub-Saharan Africa,2023,1182.32951436696
+TGO,Togo,Sub-Saharan Africa,2024,1266.08777721447
+TGO,Togo,Sub-Saharan Africa,2025,1383.89974929887
+THA,Thailand,East Asia & Pacific,2014,5801.1978916205
+THA,Thailand,East Asia & Pacific,2015,5688.85335397884
+THA,Thailand,East Asia & Pacific,2016,5833.57715617098
+THA,Thailand,East Asia & Pacific,2017,6413.09182530343
+THA,Thailand,East Asia & Pacific,2018,7099.77650081458
+THA,Thailand,East Asia & Pacific,2019,7605.69657797759
+THA,Thailand,East Asia & Pacific,2020,6983.03412836245
+THA,Thailand,East Asia & Pacific,2021,7055.18760721422
+THA,Thailand,East Asia & Pacific,2022,6910.00995211206
+THA,Thailand,East Asia & Pacific,2023,7210.54130832685
+THA,Thailand,East Asia & Pacific,2024,7386.63615126055
+THA,Thailand,East Asia & Pacific,2025,8056.56359761558
+TJK,Tajikistan,Europe & Central Asia,2014,1081.54402932039
+TJK,Tajikistan,Europe & Central Asia,2015,956.916310930656
+TJK,Tajikistan,Europe & Central Asia,2016,788.710481734485
+TJK,Tajikistan,Europe & Central Asia,2017,829.45714764957
+TJK,Tajikistan,Europe & Central Asia,2018,834.288404578801
+TJK,Tajikistan,Europe & Central Asia,2019,871.022372934846
+TJK,Tajikistan,Europe & Central Asia,2020,834.311715460625
+TJK,Tajikistan,Europe & Central Asia,2021,896.748053372182
+TJK,Tajikistan,Europe & Central Asia,2022,1052.17949484894
+TJK,Tajikistan,Europe & Central Asia,2023,1178.47990060249
+TJK,Tajikistan,Europe & Central Asia,2024,1362.02559981695
+TJK,Tajikistan,Europe & Central Asia,2025,1637.2542942547
+TKM,Turkmenistan,Europe & Central Asia,2014,7164.14536184006
+TKM,Turkmenistan,Europe & Central Asia,2015,5759.497903834
+TKM,Turkmenistan,Europe & Central Asia,2016,5238.00827202546
+TKM,Turkmenistan,Europe & Central Asia,2017,5125.54920055808
+TKM,Turkmenistan,Europe & Central Asia,2018,3911.98557297865
+TKM,Turkmenistan,Europe & Central Asia,2019,4365.1152919542
+TKM,Turkmenistan,Europe & Central Asia,2020,3935.37749365223
+TKM,Turkmenistan,Europe & Central Asia,2021,3713.20113171765
+TKM,Turkmenistan,Europe & Central Asia,2022,5198.18947409551
+TKM,Turkmenistan,Europe & Central Asia,2023,5298.46421949276
+TKM,Turkmenistan,Europe & Central Asia,2024,5904.25772576512
+TKM,Turkmenistan,Europe & Central Asia,2025,6540.17876401136
+TLS,Timor-Leste,East Asia & Pacific,2014,1224.74957758801
+TLS,Timor-Leste,East Asia & Pacific,2015,1319.59297370991
+TLS,Timor-Leste,East Asia & Pacific,2016,1335.54390089814
+TLS,Timor-Leste,East Asia & Pacific,2017,1266.17767952941
+TLS,Timor-Leste,East Asia & Pacific,2018,1219.46598597604
+TLS,Timor-Leste,East Asia & Pacific,2019,1562.36458881813
+TLS,Timor-Leste,East Asia & Pacific,2020,1630.86935439232
+TLS,Timor-Leste,East Asia & Pacific,2021,2684.92673717299
+TLS,Timor-Leste,East Asia & Pacific,2022,2343.24955542816
+TLS,Timor-Leste,East Asia & Pacific,2023,1502.4114958903
+TLS,Timor-Leste,East Asia & Pacific,2024,1331.9705130185
+TLS,Timor-Leste,East Asia & Pacific,2025,1340.9640193437
+TON,Tonga,East Asia & Pacific,2014,4136.59010898445
+TON,Tonga,East Asia & Pacific,2015,4123.90347238813
+TON,Tonga,East Asia & Pacific,2016,3987.98618837043
+TON,Tonga,East Asia & Pacific,2017,4365.92929788648
+TON,Tonga,East Asia & Pacific,2018,4675.04776047973
+TON,Tonga,East Asia & Pacific,2019,4788.83350468584
+TON,Tonga,East Asia & Pacific,2020,4792.35872413906
+TON,Tonga,East Asia & Pacific,2021,4922.8015864044
+TON,Tonga,East Asia & Pacific,2022,5298.01942454298
+TON,Tonga,East Asia & Pacific,2023,5651.59357939286
+TON,Tonga,East Asia & Pacific,2024,6215.38990974121
+TON,Tonga,East Asia & Pacific,2025,6547.18646814228
+TTO,Trinidad and Tobago,Latin America & Caribbean,2014,21908.3014555644
+TTO,Trinidad and Tobago,Latin America & Caribbean,2015,19887.2327716498
+TTO,Trinidad and Tobago,Latin America & Caribbean,2016,17449.1538801956
+TTO,Trinidad and Tobago,Latin America & Caribbean,2017,17566.0999700656
+TTO,Trinidad and Tobago,Latin America & Caribbean,2018,17571.498737278
+TTO,Trinidad and Tobago,Latin America & Caribbean,2019,17212.6128892163
+TTO,Trinidad and Tobago,Latin America & Caribbean,2020,15283.6270531554
+TTO,Trinidad and Tobago,Latin America & Caribbean,2021,17712.5674104655
+TTO,Trinidad and Tobago,Latin America & Caribbean,2022,20750.5202434652
+TTO,Trinidad and Tobago,Latin America & Caribbean,2023,18308.4536298575
+TTO,Trinidad and Tobago,Latin America & Caribbean,2024,18733.4110406494
+TTO,Trinidad and Tobago,Latin America & Caribbean,2025,18967.2704636681
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2014,4458.97895464547
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2015,4014.94773686432
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2016,3847.80354448809
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2017,3619.03247319953
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2018,3628.10366464236
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2019,3528.87213306798
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2020,3548.65363663803
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2021,3906.93926319391
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2022,3707.29283414381
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2023,3951.11683376921
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2024,4187.64079392362
+TUN,Tunisia,"Middle East, North Africa, Afghanistan & Pakistan",2025,4656.63818386852
+TUR,Turkiye,Europe & Central Asia,2014,12209.3862327674
+TUR,Turkiye,Europe & Central Asia,2015,11064.6494504662
+TUR,Turkiye,Europe & Central Asia,2016,10984.3643169061
+TUR,Turkiye,Europe & Central Asia,2017,10756.3877677883
+TUR,Turkiye,Europe & Central Asia,2018,9684.11819884721
+TUR,Turkiye,Europe & Central Asia,2019,9395.23378001368
+TUR,Turkiye,Europe & Central Asia,2020,8798.11791709313
+TUR,Turkiye,Europe & Central Asia,2021,9981.76398411336
+TUR,Turkiye,Europe & Central Asia,2022,10897.8397861365
+TUR,Turkiye,Europe & Central Asia,2023,13375.0947282864
+TUR,Turkiye,Europe & Central Asia,2024,15892.7157287241
+TUR,Turkiye,Europe & Central Asia,2025,18599.4420922378
+TUV,Tuvalu,East Asia & Pacific,2014,3518.13249227107
+TUV,Tuvalu,East Asia & Pacific,2015,3352.66722400181
+TUV,Tuvalu,East Asia & Pacific,2016,3779.15293916285
+TUV,Tuvalu,East Asia & Pacific,2017,4166.79162422818
+TUV,Tuvalu,East Asia & Pacific,2018,4467.21144027065
+TUV,Tuvalu,East Asia & Pacific,2019,5058.85266607659
+TUV,Tuvalu,East Asia & Pacific,2020,5029.57159284173
+TUV,Tuvalu,East Asia & Pacific,2021,6042.51983141155
+TUV,Tuvalu,East Asia & Pacific,2022,5414.74642912412
+TUV,Tuvalu,East Asia & Pacific,2023,5143.8397437226
+TUV,Tuvalu,East Asia & Pacific,2024,5883.50257114002
+TUV,Tuvalu,East Asia & Pacific,2025,6041.44908591428
+TZA,Tanzania,Sub-Saharan Africa,2014,1022.74841308594
+TZA,Tanzania,Sub-Saharan Africa,2015,939.127319335938
+TZA,Tanzania,Sub-Saharan Africa,2016,953.0107421875
+TZA,Tanzania,Sub-Saharan Africa,2017,986.674011230469
+TZA,Tanzania,Sub-Saharan Africa,2018,1023.10626220703
+TZA,Tanzania,Sub-Saharan Africa,2019,1063.32250976563
+TZA,Tanzania,Sub-Saharan Africa,2020,1117.41528320313
+TZA,Tanzania,Sub-Saharan Africa,2021,1159.85656738281
+TZA,Tanzania,Sub-Saharan Africa,2022,1207.52062988281
+TZA,Tanzania,Sub-Saharan Africa,2023,1224.00219726563
+TZA,Tanzania,Sub-Saharan Africa,2024,1192.60668945313
+TZA,Tanzania,Sub-Saharan Africa,2025,1318.81921386719
+UGA,Uganda,Sub-Saharan Africa,2014,896.054795546394
+UGA,Uganda,Sub-Saharan Africa,2015,862.934610355811
+UGA,Uganda,Sub-Saharan Africa,2016,752.696571725656
+UGA,Uganda,Sub-Saharan Africa,2017,765.218332297361
+UGA,Uganda,Sub-Saharan Africa,2018,792.16570022814
+UGA,Uganda,Sub-Saharan Africa,2019,822.171150036357
+UGA,Uganda,Sub-Saharan Africa,2020,845.766463890124
+UGA,Uganda,Sub-Saharan Africa,2021,882.791717542504
+UGA,Uganda,Sub-Saharan Africa,2022,963.067314117178
+UGA,Uganda,Sub-Saharan Africa,2023,1002.30913917142
+UGA,Uganda,Sub-Saharan Africa,2024,1077.91278438613
+UGA,Uganda,Sub-Saharan Africa,2025,1206.30450825002
+UKR,Ukraine,Europe & Central Asia,2014,3054.908203125
+UKR,Ukraine,Europe & Central Asia,2015,2094.47387695313
+UKR,Ukraine,Europe & Central Asia,2016,2158.46118164063
+UKR,Ukraine,Europe & Central Asia,2017,2604.28759765625
+UKR,Ukraine,Europe & Central Asia,2018,3059.0517578125
+UKR,Ukraine,Europe & Central Asia,2019,3619.86157226563
+UKR,Ukraine,Europe & Central Asia,2020,3709.76928710938
+UKR,Ukraine,Europe & Central Asia,2021,4775.94580078125
+UKR,Ukraine,Europe & Central Asia,2022,4199.6708984375
+UKR,Ukraine,Europe & Central Asia,2023,5139.59814453125
+UKR,Ukraine,Europe & Central Asia,2024,5391.62255859375
+UKR,Ukraine,Europe & Central Asia,2025,5865.884765625
+URY,Uruguay,Latin America & Caribbean,2014,18322.4276767157
+URY,Uruguay,Latin America & Caribbean,2015,17125.9016800298
+URY,Uruguay,Latin America & Caribbean,2016,17009.7584207276
+URY,Uruguay,Latin America & Caribbean,2017,19184.6626114272
+URY,Uruguay,Latin America & Caribbean,2018,19249.9404677501
+URY,Uruguay,Latin America & Caribbean,2019,18315.7350377437
+URY,Uruguay,Latin America & Caribbean,2020,15757.5341990356
+URY,Uruguay,Latin America & Caribbean,2021,17881.8119616753
+URY,Uruguay,Latin America & Caribbean,2022,21009.2883798725
+URY,Uruguay,Latin America & Caribbean,2023,23378.6399733516
+URY,Uruguay,Latin America & Caribbean,2024,24308.4954958447
+URY,Uruguay,Latin America & Caribbean,2025,25215.8238152781
+USA,United States,North America,2014,55153.3940182967
+USA,United States,North America,2015,56849.4697923159
+USA,United States,North America,2016,57976.628204291
+USA,United States,North America,2017,60047.7190728307
+USA,United States,North America,2018,62875.6661382728
+USA,United States,North America,2019,65227.9565911038
+USA,United States,North America,2020,64465.2971415748
+USA,United States,North America,2021,71441.2319805947
+USA,United States,North America,2022,78008.6895811877
+USA,United States,North America,2023,82586.7847707894
+USA,United States,North America,2024,86169.6641581917
+USA,United States,North America,2025,90026.5163005744
+UZB,Uzbekistan,Europe & Central Asia,2014,3021.00331668049
+UZB,Uzbekistan,Europe & Central Asia,2015,3172.89899391083
+UZB,Uzbekistan,Europe & Central Asia,2016,3128.42307170099
+UZB,Uzbekistan,Europe & Central Asia,2017,2271.4730109511
+UZB,Uzbekistan,Europe & Central Asia,2018,1894.09088741408
+UZB,Uzbekistan,Europe & Central Asia,2019,2128.66067138334
+UZB,Uzbekistan,Europe & Central Asia,2020,2087.96374711792
+UZB,Uzbekistan,Europe & Central Asia,2021,2370.36480555669
+UZB,Uzbekistan,Europe & Central Asia,2022,2698.60262953369
+UZB,Uzbekistan,Europe & Central Asia,2023,3015.97705069457
+UZB,Uzbekistan,Europe & Central Asia,2024,3337.45492058664
+UZB,Uzbekistan,Europe & Central Asia,2025,3968.2720079072
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2014,7168.82875342911
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2015,7353.73556054184
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2016,7656.90042881178
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2017,7988.04445019298
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2018,8428.12677153069
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2019,8740.59425232061
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2020,8351.20324040982
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2021,8641.27904024443
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2022,9693.55867833025
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2023,10582.3656725229
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2024,11501.2265187188
+VCT,St. Vincent and the Grenadines,Latin America & Caribbean,2025,12561.769166789
+VEN,"Venezuela, RB",Latin America & Caribbean,2014,7101.15006382986
+VEN,"Venezuela, RB",Latin America & Caribbean,2015,4096.61989137473
+VEN,"Venezuela, RB",Latin America & Caribbean,2016,3671.23004093383
+VEN,"Venezuela, RB",Latin America & Caribbean,2017,3791.63262049576
+VEN,"Venezuela, RB",Latin America & Caribbean,2018,3421.51341607593
+VEN,"Venezuela, RB",Latin America & Caribbean,2019,2523.11527549578
+VEN,"Venezuela, RB",Latin America & Caribbean,2020,1506.04169391285
+VEN,"Venezuela, RB",Latin America & Caribbean,2021,2004.93572921136
+VEN,"Venezuela, RB",Latin America & Caribbean,2022,3155.04190923584
+VEN,"Venezuela, RB",Latin America & Caribbean,2023,3617.47038396528
+VEN,"Venezuela, RB",Latin America & Caribbean,2024,4244.45723136019
+VEN,"Venezuela, RB",Latin America & Caribbean,2025,3494.8138870244
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2014,33045.3643795999
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2015,34007.3529411765
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2016,35324.9748874586
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2017,35365.0693039774
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2018,36663.2087550584
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2019,38633.5298915336
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2020,39787.3741650202
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2021,42571.0777368471
+VIR,Virgin Islands (U.S.),Latin America & Caribbean,2022,44320.909185774
+VNM,Viet Nam,East Asia & Pacific,2014,2546.38464459903
+VNM,Viet Nam,East Asia & Pacific,2015,2577.56885340113
+VNM,Viet Nam,East Asia & Pacific,2016,2735.0604380416
+VNM,Viet Nam,East Asia & Pacific,2017,2956.10992127753
+VNM,Viet Nam,East Asia & Pacific,2018,3222.31003125366
+VNM,Viet Nam,East Asia & Pacific,2019,3440.90025375434
+VNM,Viet Nam,East Asia & Pacific,2020,3534.03953482647
+VNM,Viet Nam,East Asia & Pacific,2021,3704.1935590038
+VNM,Viet Nam,East Asia & Pacific,2022,4147.69777213621
+VNM,Viet Nam,East Asia & Pacific,2023,4322.82572261566
+VNM,Viet Nam,East Asia & Pacific,2024,4716.6599379632
+VNM,Viet Nam,East Asia & Pacific,2025,5065.99091899299
+VUT,Vanuatu,East Asia & Pacific,2014,3378.36411965135
+VUT,Vanuatu,East Asia & Pacific,2015,3214.41948587141
+VUT,Vanuatu,East Asia & Pacific,2016,3339.83436471043
+VUT,Vanuatu,East Asia & Pacific,2017,3585.31798081216
+VUT,Vanuatu,East Asia & Pacific,2018,3626.18862522473
+VUT,Vanuatu,East Asia & Pacific,2019,3635.62344878185
+VUT,Vanuatu,East Asia & Pacific,2020,3404.30359167624
+VUT,Vanuatu,East Asia & Pacific,2021,3576.13770954363
+VUT,Vanuatu,East Asia & Pacific,2022,3679.53524327491
+VUT,Vanuatu,East Asia & Pacific,2023,3708.18942411253
+VUT,Vanuatu,East Asia & Pacific,2024,3959.87703462363
+VUT,Vanuatu,East Asia & Pacific,2025,4038.73520713411
+WSM,Samoa,East Asia & Pacific,2014,3982.68080202084
+WSM,Samoa,East Asia & Pacific,2015,4084.36083819933
+WSM,Samoa,East Asia & Pacific,2016,4147.07097674888
+WSM,Samoa,East Asia & Pacific,2017,4307.59381964907
+WSM,Samoa,East Asia & Pacific,2018,4231.81409469194
+WSM,Samoa,East Asia & Pacific,2019,4351.94234943706
+WSM,Samoa,East Asia & Pacific,2020,4099.59660548583
+WSM,Samoa,East Asia & Pacific,2021,4021.55934894283
+WSM,Samoa,East Asia & Pacific,2022,4132.44717734444
+WSM,Samoa,East Asia & Pacific,2023,4822.74084650019
+WSM,Samoa,East Asia & Pacific,2024,5392.87761915762
+WSM,Samoa,East Asia & Pacific,2025,5872.78333308796
+XKX,Kosovo,Europe & Central Asia,2014,3902.49322261901
+XKX,Kosovo,Europe & Central Asia,2015,3520.62685324451
+XKX,Kosovo,Europe & Central Asia,2016,3759.44777525332
+XKX,Kosovo,Europe & Central Asia,2017,4009.32022064732
+XKX,Kosovo,Europe & Central Asia,2018,4384.18796440547
+XKX,Kosovo,Europe & Central Asia,2019,4415.6992744623
+XKX,Kosovo,Europe & Central Asia,2020,4320.58382547288
+XKX,Kosovo,Europe & Central Asia,2021,5269.69946181439
+XKX,Kosovo,Europe & Central Asia,2022,5298.1473871027
+XKX,Kosovo,Europe & Central Asia,2023,6220.33213919344
+XKX,Kosovo,Europe & Central Asia,2024,7026.6988128325
+XKX,Kosovo,Europe & Central Asia,2025,7899.41841135202
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2014,1430.16420964026
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2015,1362.1738120601
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2016,975.359417003225
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2017,811.165970405745
+YEM,"Yemen, Rep.","Middle East, North Africa, Afghanistan & Pakistan",2018,633.887202451545
+ZAF,South Africa,Sub-Saharan Africa,2014,6856.73137092522
+ZAF,South Africa,Sub-Saharan Africa,2015,6112.27382485974
+ZAF,South Africa,Sub-Saharan Africa,2016,5651.20585165749
+ZAF,South Africa,Sub-Saharan Africa,2017,6618.33508255701
+ZAF,South Africa,Sub-Saharan Africa,2018,6914.1780318076
+ZAF,South Africa,Sub-Saharan Africa,2019,6533.71121032856
+ZAF,South Africa,Sub-Saharan Africa,2020,5580.60383075189
+ZAF,South Africa,Sub-Saharan Africa,2021,6828.75624590017
+ZAF,South Africa,Sub-Saharan Africa,2022,6534.24867783397
+ZAF,South Africa,Sub-Saharan Africa,2023,6034.27208964673
+ZAF,South Africa,Sub-Saharan Africa,2024,6267.186814093
+ZAF,South Africa,Sub-Saharan Africa,2025,6597.71450918774
+ZMB,Zambia,Sub-Saharan Africa,2014,1707.48573136694
+ZMB,Zambia,Sub-Saharan Africa,2015,1295.87788680068
+ZMB,Zambia,Sub-Saharan Africa,2016,1239.08527877713
+ZMB,Zambia,Sub-Saharan Africa,2017,1483.46577328065
+ZMB,Zambia,Sub-Saharan Africa,2018,1463.89997855593
+ZMB,Zambia,Sub-Saharan Africa,2019,1258.98619844462
+ZMB,Zambia,Sub-Saharan Africa,2020,951.644316655957
+ZMB,Zambia,Sub-Saharan Africa,2021,1127.16077872857
+ZMB,Zambia,Sub-Saharan Africa,2022,1447.12310138035
+ZMB,Zambia,Sub-Saharan Africa,2023,1330.72780576709
+ZMB,Zambia,Sub-Saharan Africa,2024,1187.10943350064
+ZMB,Zambia,Sub-Saharan Africa,2025,1317.87771619597
+ZWE,Zimbabwe,Sub-Saharan Africa,2014,1372.91526173161
+ZWE,Zimbabwe,Sub-Saharan Africa,2015,1387.12632595026
+ZWE,Zimbabwe,Sub-Saharan Africa,2016,1408.13945253431
+ZWE,Zimbabwe,Sub-Saharan Africa,2017,3445.44941020134
+ZWE,Zimbabwe,Sub-Saharan Africa,2018,2270.89531874302
+ZWE,Zimbabwe,Sub-Saharan Africa,2019,2184.52155388801
+ZWE,Zimbabwe,Sub-Saharan Africa,2020,2059.63704025274
+ZWE,Zimbabwe,Sub-Saharan Africa,2021,2613.6167414057
+ZWE,Zimbabwe,Sub-Saharan Africa,2022,2536.40197087505
+ZWE,Zimbabwe,Sub-Saharan Africa,2023,2195.22502010174
+ZWE,Zimbabwe,Sub-Saharan Africa,2024,2496.15514995576
+ZWE,Zimbabwe,Sub-Saharan Africa,2025,3021.43019873632

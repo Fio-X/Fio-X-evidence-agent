@@ -1,0 +1,118 @@
+{
+ "q1": [
+  {
+   "id": "rank",
+   "picture": {
+    "subject": {
+     "accent": "#081F5C",
+     "contrast": [],
+     "direction": null,
+     "family": "renewable_share",
+     "identity": "none",
+     "lit": [
+      "SE"
+     ],
+     "look": "scene",
+     "others": [],
+     "seed": 2348243702,
+     "template": "lead_chart"
+    }
+   }
+  }
+ ],
+ "q3": [
+  {
+   "id": "places",
+   "picture": {
+    "subject": {
+     "accent": "#D4A017",
+     "contrast": [],
+     "direction": null,
+     "family": "electricity_mix",
+     "identity": "none",
+     "lit": [
+      "fossil"
+     ],
+     "look": "scene",
+     "others": [],
+     "seed": 36145623,
+     "template": "lead_chart"
+    }
+   }
+  }
+ ],
+ "q4": [
+  {
+   "id": "members",
+   "picture": {
+    "subject": {
+     "accent": "#081F5C",
+     "contrast": [
+      "USA"
+     ],
+     "direction": "up",
+     "family": "co2",
+     "identity": "landmarks",
+     "lit": [
+      "CHN"
+     ],
+     "look": "scene",
+     "others": [
+      "USA",
+      "BGD",
+      "BRA",
+      "IDN",
+      "IND",
+      "NGA",
+      "PAK"
+     ],
+     "seed": 3570183508,
+     "template": "event_up_down"
+    }
+   }
+  }
+ ],
+ "q6": [
+  {
+   "id": "members",
+   "picture": {
+    "subject": {
+     "accent": "#081F5C",
+     "contrast": [
+      "SY"
+     ],
+     "direction": "up",
+     "family": null,
+     "identity": "landmarks",
+     "lit": [
+      "VE"
+     ],
+     "look": "scene",
+     "others": [
+      "SY",
+      "AF",
+      "BD",
+      "CD",
+      "CO",
+      "EG",
+      "ER",
+      "GE",
+      "GN",
+      "HT",
+      "IQ",
+      "MA",
+      "ML",
+      "PE",
+      "PK",
+      "SD",
+      "SO",
+      "TR",
+      "UA"
+     ],
+     "seed": 3547420963,
+     "template": "event_up_down"
+    }
+   }
+  }
+ ]
+}

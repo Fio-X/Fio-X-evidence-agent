@@ -96,6 +96,8 @@ const Q4 = { provider: "worldbank", dataset: "EN.GHG.CO2.PC.CE.AR5", filters: [{
 const Q5 = { provider: "worldbank", dataset: "SP.POP.65UP.TO.ZS", years: { start: 2015, end: 2025 } };
 process.env.NEWSROOM_DATA_PREPARE = "1";
 delete process.env.NEWSROOM_DOWNLOAD_FROZEN;
+// fetch is a stub here: nothing it answers may reach or come from the fetch cache (test_fetch_cache.mjs tests the cache)
+globalThis[Symbol.for("newsroom.fetchCacheTestDir")] = null;
 const prepare = async (m, args, store) => {
   process.env.NEWSROOM_NEXT = "1";
   if (store) process.env.NEWSROOM_WB_STORE = store; else delete process.env.NEWSROOM_WB_STORE;

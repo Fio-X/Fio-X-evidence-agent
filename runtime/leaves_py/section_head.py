@@ -9,9 +9,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wbkit as K
-from wbkit import FX, prod, Refused, esc, tw
 
-prod.KNOBS["section_head"] = dict(
+K.prod.KNOBS["section_head"] = dict(
     head_size=(28, (20, 44, 2), "section headline size px"), dek_size=(15, (12, 20, 1), "dek / card size px"),
     kicker_size=(12, (10, 14, 1), "number-word size px"), title_lines=(3, (1, 4, 1), "lines a headline may take"),
     dek_lines=(4, (1, 6, 1), "lines a card may take"), serif=("on", ("on", "off"), "serif headline"),
@@ -23,7 +22,7 @@ class Frame:
     def __init__(f, h):
         d = h["data"]; k = lambda n: K.knob(h, NODE, n)
         f.d, f.k, f.W = d, k, k("width")
-        if not d.get("headline"): raise Refused("section_head: the head has no headline")
+        if not d.get("headline"): raise K.Refused("section_head: the head has no headline")
         ctr = k("align") == "center"
         f.ctr, f.x0, f.anchor, f.maxw = ctr, f.W / 2 if ctr else 8, "middle" if ctr else "start", f.W - 16
         ks = k("kicker_size") + 2; hs = k("head_size"); ds = k("dek_size"); y = 14
@@ -32,13 +31,13 @@ class Frame:
             K.segs(d["no"], "no"); f.no_y = y + ks; y += ks * 1.5
         f.hs, f.hy = hs, y + hs
         n = len(K.lay(K.segs(d["headline"], "headline"), hs, f.maxw))
-        if n > k("title_lines"): raise Refused(f"section_head: the headline takes {n} lines, title_lines is {k('title_lines')}")
+        if n > k("title_lines"): raise K.Refused(f"section_head: the headline takes {n} lines, title_lines is {k('title_lines')}")
         y += hs + (n - 1) * hs * 1.2 + 14
         f.card = None
         if d.get("card"):
             cw = min(f.maxw, 560)
             m = len(K.lay(K.segs(d["card"], "card"), ds, cw - 28))
-            if m > k("dek_lines"): raise Refused(f"section_head: the card takes {m} lines, dek_lines is {k('dek_lines')}")
+            if m > k("dek_lines"): raise K.Refused(f"section_head: the card takes {m} lines, dek_lines is {k('dek_lines')}")
             ch = (m - 1) * ds * 1.55 + ds + 28
             f.card = (f.x0 - cw / 2 if ctr else 8, y, cw, ch); y += ch + 12
         f.H = int(y + 6)
@@ -63,4 +62,4 @@ SECTION_HEAD_SVG = ["section_head"]
 
 def draw(h):
     f = Frame(h)
-    return K.svg(cl_section_head(f, prod.Occ()), f.W, f.H, "section_head"), f.W, f.H
+    return K.svg(cl_section_head(f, K.prod.Occ()), f.W, f.H, "section_head"), f.W, f.H

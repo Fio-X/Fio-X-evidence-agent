@@ -1,0 +1,41 @@
+{
+ "_doc": "ISO code -> identity pieces drawn by identity.py: the landmark (skyline) of a country where one is drawn. No flags (user 12-03 22:40: no flag is drawn any more; a country is its name, its landmark where one exists, and one colour). A code without an entry is its name alone (the name row: the page prints the name). _alias: ISO 3166 alpha-3 codes (CHN, USA ...) onto their entry.",
+ "_alias": {
+  "BRA": "BR",
+  "CHN": "CN",
+  "FRA": "FR",
+  "IDN": "ID",
+  "IND": "IN",
+  "NGA": "NG",
+  "PAK": "PK",
+  "USA": "US",
+  "BGD": "BD"
+ },
+ "US": {
+  "skyline": "manhattan"
+ },
+ "CN": {
+  "skyline": "pudong"
+ },
+ "ID": {
+  "skyline": "jakarta"
+ },
+ "IN": {
+  "skyline": "agra"
+ },
+ "BR": {
+  "skyline": "rio"
+ },
+ "PK": {
+  "skyline": "islamabad"
+ },
+ "BD": {
+  "skyline": "dhaka"
+ },
+ "NG": {
+  "skyline": "zuma"
+ },
+ "FR": {
+  "skyline": "paris"
+ }
+}

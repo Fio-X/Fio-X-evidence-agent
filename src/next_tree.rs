@@ -979,10 +979,18 @@ fn place_count(chars: &[char], held: &[bool], places: Option<usize>) -> Vec<bool
     free
 }
 
+/// The bind a node names the select it draws its items for by (a place each, node-bindings.json: binds.ranked): the places
+/// such a node draws count among the page's places (places_drawn). The flow's count of a fill (next_run places_drawn) reads
+/// the same bind where the fill keeps it, its leaf spec's hero data (FILL_DRAWS_ITEMS_FOR, a JSON pointer ending in it).
+pub const DRAWS_ITEMS_FOR: &str = "ranked";
+pub const FILL_DRAWS_ITEMS_FOR: &str = "/knobs/spec/hero/data/ranked";
+
 /// The number of distinct places a page draws: the codes of the place_dims of number-free-words.json across the rows of
-/// its record's drawn entries (each a row of `rows` by its src), as next_run counts them on the fill. None when no drawn
-/// row holds a place.
-fn places_drawn(page: &J, rows: &[J]) -> Option<usize> {
+/// its record's drawn entries (each a row of `rows` by its src), and the places a node draws its items for (its
+/// DRAWS_ITEMS_FOR select, as the core recomputed it in `got`: a change page's bars draw each place's change and print no
+/// row of their own, 11-22), each a place code of a row of `rows`; as next_run counts them on the fill. None when no
+/// place is drawn.
+fn places_drawn(page: &J, rows: &[J], got: &Got) -> Option<usize> {
     let srcs: BTreeSet<String> = page
         .g("record")
         .g("drawn")
@@ -991,15 +999,29 @@ fn places_drawn(page: &J, rows: &[J]) -> Option<usize> {
         .map(|d| st(d.g("src")))
         .collect();
     let dims: Vec<String> = free_words().g("place_dims").arr().iter().map(st).collect();
-    let codes: BTreeSet<String> = rows
+    let places = |r: &J| {
+        dims.iter()
+            .filter_map(|d| r.g("dims").g(d).s().map(str::to_string))
+            .collect::<Vec<_>>()
+    };
+    let mut codes: BTreeSet<String> = rows
         .iter()
         .filter(|r| srcs.contains(&st(r.g("src"))))
-        .flat_map(|r| {
-            dims.iter()
-                .filter_map(|d| r.g("dims").g(d).s().map(str::to_string))
-                .collect::<Vec<_>>()
-        })
+        .flat_map(places)
         .collect();
+    let of_rows: BTreeSet<String> = rows.iter().flat_map(places).collect();
+    for (_, v) in walk(page.g("body"), "$") {
+        let Some(sid) = ref_id(v.g("binds").g(DRAWS_ITEMS_FOR)) else {
+            continue;
+        };
+        codes.extend(
+            got.get(&sid)
+                .map(|c| c.arr().iter().map(st).collect::<Vec<_>>())
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|c| of_rows.contains(c)),
+        );
+    }
     (!codes.is_empty()).then_some(codes.len())
 }
 
@@ -1656,6 +1678,71 @@ impl<'a> Compute<'a> {
                 };
                 pick.1
             }
+            // a request constant (next_facts request_const): the question's own characters at `at` are its span, its value the
+            // span's number; no row is read
+            "request_const" => {
+                let at = q.g("at").num().ok_or("'at'")?;
+                if at < 0.0 || at.fract() != 0.0 {
+                    return Err(format!("{key}: at is no character index"));
+                }
+                crate::next_facts::request_const_value(
+                    key,
+                    q.g("question").s().ok_or("'question'")?,
+                    at as usize,
+                    q.g("span").s().ok_or("'span'")?,
+                    q.g("value").s().ok_or("'value'")?,
+                )?
+            }
+            // the members past a request constant, or the codes of a list with a row, counted from the rows at `time`
+            // (next_facts count_past, count_have): a code read twice refuses
+            "count_past" | "count_have" => {
+                let by = q.g("by").s().ok_or("'by'")?;
+                let mut at: Vec<(String, f64)> = Vec::new();
+                for r in select_rows(self.rows, q)
+                    .into_iter()
+                    .filter(|r| r.g("time") == time)
+                {
+                    let c = st(r.g("dims").get(by).ok_or_else(|| format!("'{by}'"))?);
+                    if at.iter().any(|(k, _)| *k == c) {
+                        return Err(format!("{key}: {op} reads two rows of {c}"));
+                    }
+                    at.push((c, num(r)?));
+                }
+                if at.is_empty() {
+                    return Err(format!("{key}: {op} has no row at {}", st(time)));
+                }
+                if op == "count_past" {
+                    let line_key = st(q.g("thr"));
+                    if self.facts.g(&line_key).g("op").s() != Some("request_const") {
+                        return Err(format!("{key}: thr {line_key} is no request constant"));
+                    }
+                    let line = self.val(&line_key)?;
+                    let cmp = q.g("cmp").s().unwrap_or("");
+                    let past = |v: f64| match cmp {
+                        "gt" => Some(v > line),
+                        "ge" => Some(v >= line),
+                        "lt" => Some(v < line),
+                        "le" => Some(v <= line),
+                        _ => None,
+                    };
+                    let mut n = 0usize;
+                    for (_, v) in &at {
+                        if past(*v).ok_or_else(|| format!("{key}: cmp {cmp:?} is no comparison"))? {
+                            n += 1;
+                        }
+                    }
+                    n as f64
+                } else {
+                    let codes: Vec<String> = q.g("codes").arr().iter().map(st).collect();
+                    let mut have: Vec<&String> = codes
+                        .iter()
+                        .filter(|c| at.iter().any(|(k, _)| k == *c))
+                        .collect();
+                    have.sort();
+                    have.dedup();
+                    have.len() as f64
+                }
+            }
             _ => return Err(format!("{key}: op {op} not ported in this checker")),
         })
     }
@@ -1849,11 +1936,11 @@ fn cannot_take(s: &J) -> Option<String> {
     let at = s.g("at").s().unwrap_or("");
     if matches!(t.g("by").s(), Some("printed" | "value"))
         && t.g("outcome").s() == Some("silence")
-        && matches!(at, "first" | "last" | "second")
+        && matches!(at, "first" | "last" | "second" | "before_last")
     {
         return None;
     }
-    Some(format!("tie {} at {at} (only by code, or by printed or value with silence at first, second or last)", t.repr()))
+    Some(format!("tie {} at {at} (only by code, or by printed or value with silence at first, second, before_last or last)", t.repr()))
 }
 
 /// The value a take's code is ordered by: the root rank's key of it, as the rank computes it. Its rows under the rank's over
@@ -1932,7 +2019,12 @@ fn sum_rows<'a>(rows: impl IntoIterator<Item = &'a J>) -> Result<f64, String> {
 }
 
 fn py_fixed(x: f64, dec: usize) -> String {
-    format!("{x:.dec$}")
+    let s = format!("{x:.dec$}");
+    // a value that rounds to 0 prints without its minus, as next_facts::fixed prints it
+    match s.strip_prefix('-') {
+        Some(rest) if rest.bytes().all(|b| b == b'0' || b == b'.') => rest.to_string(),
+        _ => s,
+    }
 }
 
 /// A fixed-point number with its whole part grouped by thousands with commas, as Python's format spec `,.{dec}f` writes
@@ -2023,6 +2115,16 @@ fn leaves_under_total(rows: &[[String; 7]], table: &str, dim: &str) -> Vec<(Stri
         .filter(|r| r[3] == "leaf" && under(r))
         .map(|r| (r[2].clone(), r[6].clone()))
         .collect()
+}
+
+/// The total code of `dim` of `table` in the registered parts table (its row of level total: nrg_bal's FC_E, siec's TOTAL),
+/// None when the table registers none for the dimension (or the table does not read).
+pub(crate) fn total_code(table: &str, dim: &str) -> Option<String> {
+    parts_rows()
+        .ok()?
+        .into_iter()
+        .find(|r| r[0] == table && r[1] == dim && r[3] == "total")
+        .map(|r| r[2].clone())
 }
 
 /// A registry_list select's codes recomputed from the registered parts table, in its order: `flow_excluded:<table>`, the
@@ -2562,6 +2664,9 @@ pub(crate) fn reference_legend_gaps(
     if !reg.has("main_chart") {
         return Vec::new();
     }
+    if let Some(entry) = reg.g("leaf_recipes").get(recipe) {
+        return leaf_recipe_gaps(entry, recipe, html);
+    }
     let refs = match recipe_roles(reg, recipe) {
         Err(e) => return vec![format!("roles: {e}")],
         Ok((_, refs)) => refs,
@@ -2578,6 +2683,88 @@ pub(crate) fn reference_legend_gaps(
             units,
             drawn,
         ));
+    }
+    out
+}
+
+/// A recipe drawn by leaves alone, never through the page tree (the registry's leaf_recipes; owner 11-23 10:25, ask 11):
+/// its layers are the leaf registry's (next_leaf leaves().recipes), its main chart any layer of them the page draws that is
+/// neither a block of words (`not_main`) nor a reference, and the page must draw one; each reference the page draws (a layer
+/// that draws another quantity than the headline's, as the event chain draws its companions) prints its legend line: an
+/// element marked `data-word="<word>"` inside the legend marked `data-legend="<within>"`, whose text is the word table's
+/// word exactly (a leaf recipe's reference word holds no placeholder). A reference the page does not draw owes no line. A
+/// recipe the leaf registry does not hold, or a registry entry that cannot be read, is a gap.
+fn leaf_recipe_gaps(entry: &J, recipe: &str, html: &str) -> Vec<String> {
+    let Some(registered) = crate::next_leaf::leaves()
+        .recipes
+        .iter()
+        .find(|r| r.name == recipe)
+    else {
+        return vec![format!("roles: recipe {recipe} is listed as drawn by leaves alone, and the leaf registry holds no such recipe")];
+    };
+    let drawn = |layer: &str| html.contains(&format!("data-layer=\"{layer}\""));
+    let not_main: Vec<String> = entry.g("not_main").arr().iter().map(st).collect();
+    let refs = entry.g("references").obj();
+    let mut out = Vec::new();
+    let mains: Vec<&String> = registered
+        .layers
+        .iter()
+        .filter(|l| !not_main.contains(l) && !refs.iter().any(|(r, _)| r == *l))
+        .collect();
+    if !mains.iter().any(|l| drawn(l)) {
+        out.push(format!(
+            "roles: recipe {recipe}: the page draws none of its main charts {mains:?}"
+        ));
+    }
+    for (layer, legend) in refs {
+        if !registered.layers.contains(layer) {
+            out.push(format!(
+                "roles: recipe {recipe}: its reference {layer} is no layer of it"
+            ));
+            continue;
+        }
+        if !drawn(layer) {
+            continue;
+        }
+        let (word, within) = (st(legend.g("word")), st(legend.g("within")));
+        let Some(text) = crate::next_ledger::word_table()
+            .get(&word)
+            .and_then(serde_json::Value::as_str)
+        else {
+            out.push(format!("roles: recipe {recipe}: reference {layer}'s legend word {word} is not in the word table"));
+            continue;
+        };
+        if text.contains('{') || within.is_empty() {
+            out.push(format!("roles: recipe {recipe}: reference {layer}'s legend {word} in {within:?} is no fixed line in a named legend"));
+            continue;
+        }
+        let line = html
+            .match_indices(&format!("data-legend=\"{within}\""))
+            .find_map(|(at, _)| {
+                let (_, body, close) = element_at(html, html[..at].rfind('<')?)?;
+                let mark = html[body..close].find(&format!("data-word=\"{word}\""))? + body;
+                let (_, lb, lc) = element_at(html, html[..mark].rfind('<')?)?;
+                let mut text = String::new();
+                let mut inside = false;
+                for c in html[lb..lc].chars() {
+                    match c {
+                        '<' => inside = true,
+                        '>' => inside = false,
+                        c if !inside => text.push(c),
+                        _ => {}
+                    }
+                }
+                Some(
+                    text.replace("&amp;", "&")
+                        .replace("&lt;", "<")
+                        .replace("&gt;", ">"),
+                )
+            });
+        match line {
+            Some(t) if t.trim() == text => {}
+            Some(t) => out.push(format!("roles: {layer} is drawn as a reference and its legend line {word} reads {t:?}, not the word")),
+            None => out.push(format!("roles: {layer} is drawn as a reference and its legend data-legend={within} prints no line data-word={word}")),
+        }
     }
     out
 }
@@ -2998,7 +3185,19 @@ fn recheck_one(
             let n = int_or_knob(s.g("n"))?;
             let from = st(s.g("from"));
             let src = got.get(&from).ok_or_else(|| format!("'{from}'"))?;
-            let have = J::Arr(src.arr().iter().take(n.max(0) as usize).cloned().collect());
+            // end "last": the last n, in the order the source holds them (the bottom n of a ranking, lowest last)
+            let all = src.arr();
+            let n = (n.max(0) as usize).min(all.len());
+            let skip = match s.g("end").s() {
+                None | Some("first") => 0,
+                Some("last") => all.len() - n,
+                Some(other) => {
+                    return Err(format!(
+                        "select {id} (top_n): end '{other}'; e.g. first|last"
+                    ))
+                }
+            };
+            let have = J::Arr(all.iter().skip(skip).take(n).cloned().collect());
             same(bad, format!("select {id} (top_n)"), s.g("result"), &have);
             got.insert(id.into(), have);
         }
@@ -3793,7 +3992,7 @@ fn digit_runs(s: &str) -> BTreeSet<String> {
 
 /// The page's own words (validate.words_lint): its title, dek, kicker and finding hold no worded number; a quote is a digit
 /// string of the request. A node's lines are said only here (C3 refuses them for the core's own words).
-fn words_lint(page: &J, errs: &mut Vec<String>) {
+fn words_lint(page: &J, got: &Got, errs: &mut Vec<String>) {
     let req = page.get("request");
     if let Some(req) = req {
         if sha256_hex(&st(req.g("text"))) != st(req.g("sha256")) {
@@ -3801,7 +4000,7 @@ fn words_lint(page: &J, errs: &mut Vec<String>) {
         }
     }
     // a count of the places the page draws (四国 on a page of four) is the data's own count (user 11-07)
-    let places = places_drawn(page, page.g("facts").g("rows").arr());
+    let places = places_drawn(page, page.g("facts").g("rows").arr(), got);
     for (path, v) in walk(page, "$") {
         if v.g("kind").s() != Some("Text") {
             continue;
@@ -4217,7 +4416,7 @@ fn part_a(page: &J, inp: &J, reg: &J) -> (Vec<String>, Got, Option<J>) {
     }
     let (bad, got, rpage) = recheck(&page);
     let mut lerrs = lint(&page, &got, rpage.as_ref());
-    words_lint(&page, &mut lerrs);
+    words_lint(&page, &got, &mut lerrs);
     shared_lint(&page, &got, &mut lerrs);
     lerrs.extend(tree_colour_problems(&page, palettes()));
     if page.has("fragment") {
@@ -5373,6 +5572,42 @@ fn rows_frame_problem(fr: &J, e: &J) -> Option<String> {
     }
 }
 
+/// A node's reference lines (refs: [{fact, label_word, solid, omit_off_span?}], optional): each a fact key of the page, a
+/// word of the word table and whether the line is solid (and, set true, that a value off the bars' span places no line),
+/// over bars the core scales signed (a length_signed channel) in a rows frame that
+/// gives the room under the rows their labels stand in (a whole ref_foot).
+fn refs_problem(fr: &J, e: &J) -> Option<String> {
+    if !e.has("refs") {
+        return None;
+    }
+    let signed = e
+        .g("marks")
+        .g("encode")
+        .arr()
+        .iter()
+        .any(|c| c.g("channel").s() == Some("length_signed"));
+    let foot = fr.g("kind").s() == Some("rows") && matches!(fr.g("ref_foot"), J::Int(x) if *x >= 0);
+    let each = e.g("refs").is_arr()
+        && e.g("refs").arr().iter().all(|r| {
+            let mut keys: Vec<&str> = r.obj().iter().map(|(k, _)| k.as_str()).collect();
+            keys.sort();
+            // omit_off_span (optional, true): a line whose value lies off the bars' span is not placed (a threshold's)
+            (keys == ["fact", "label_word", "solid"]
+                || (keys == ["fact", "label_word", "omit_off_span", "solid"]
+                    && r.g("omit_off_span") == &J::Bool(true)))
+                && r.g("fact").s().is_some_and(|f| !f.is_empty())
+                && r.g("label_word").s().is_some_and(|w| {
+                    crate::next_ledger::word_table()
+                        .get(w)
+                        .is_some_and(serde_json::Value::is_string)
+                })
+                && matches!(r.g("solid"), J::Bool(_))
+        });
+    (!(signed && foot && each)).then(|| {
+        "a reference line is {fact, label_word (a word of the word table), solid} over bars of a length_signed channel in a rows frame with a whole ref_foot".into()
+    })
+}
+
 /// The knobs a map circles node is laid out by (the registry's `knobs`, the values the core sends), each a number.
 const CIRCLE_KNOBS: [&str; 10] = [
     "r_max",
@@ -5571,7 +5806,7 @@ pub fn load_registry(overlay: &J) -> J {
         reg.set("picks", picks.clone());
     }
     // each recipe's layers and main chart, which the roles' checks read (recipe_roles)
-    for k in ["recipes", "main_chart"] {
+    for k in ["recipes", "main_chart", "leaf_recipes"] {
         if let Some(v) = overlay.get(k) {
             reg.set(k, v.clone());
         }
@@ -5638,6 +5873,9 @@ pub fn registry_problems(reg: &J) -> Vec<String> {
         }
         if let Some(why) = rows_frame_problem(reg.g("frames").g(&st(e.g("frame"))), e) {
             out.push(format!("{p} frame {}: {why}", e.g("frame").repr()));
+        }
+        if let Some(why) = refs_problem(reg.g("frames").g(&st(e.g("frame"))), e) {
+            out.push(format!("{p} refs {}: {why}", e.g("refs").repr()));
         }
         let it = e.g("items");
         if !it.g("for_each").s().is_some_and(|f| FOR_EACH.contains(&f)) {
@@ -7215,7 +7453,7 @@ fn cells_of(code: &J, dr: &J, sel: &[(String, &J)], got: &Got, rows: &[J]) -> Re
 /// The conditions a `first_holding` field's candidates are held by, all recomputed here from the core's own facts,
 /// formats, selects and the page input (registered: next_ledger CHECK_REGISTRY tree.first_holding). A candidate names
 /// only these; any other condition, or another argument, is refused.
-pub const CONDITIONS: [(&str, &[&str]); 11] = [
+pub const CONDITIONS: [(&str, &[&str]); 12] = [
     // the sign of a fact the core computes: pos, neg or zero (a NaN reads as zero, as a partial_cmp with 0 does)
     ("sign", &["fact", "is"]),
     // the fact as the format prints it differs from 0 as the format prints it (a tie prints as no gap)
@@ -7248,6 +7486,14 @@ pub const CONDITIONS: [(&str, &[&str]); 11] = [
     // the page's order (its recipe's layers) has `layer` before `than`: what `layer` declares is there when `than` is
     // declared (a layer absent from the order declares nothing)
     ("layer_before", &["layer", "than"]),
+    // R1 a: `big` over `small` is a multiple worth saying (the leaves' findings.plain_times): small above 0 and big not
+    // below it, small steady in `fmt` (as printed it has two significant places or more: its printed steps of the last
+    // place number ten or more, so a multiple of a number that prints as 0.1 never stands), and `times` (the fact of the
+    // multiple) prints above 1 in `times_fmt`
+    (
+        "plain_times",
+        &["big", "small", "fmt", "times", "times_fmt"],
+    ),
 ];
 
 /// What a `first_holding` condition reads, given by its caller: the core's fact values by key, its formats, its selects'
@@ -7354,6 +7600,35 @@ fn condition_holds(cond: &J, h: &Holding) -> Result<bool, String> {
                 .parse()
                 .map_err(|_| format!("condition prints_above: {v} prints as no number"))?;
             Ok(printed > than)
+        }
+        "plain_times" => {
+            let (big, small) = ((h.facts)(&key("big"))?, (h.facts)(&key("small"))?);
+            let printed = |fact: f64, fmt: &str| -> Result<(f64, usize), String> {
+                let fm = h
+                    .fmts
+                    .get(fmt)
+                    .ok_or_else(|| format!("condition plain_times: no format {fmt}"))?;
+                let dec = fm
+                    .g("dec")
+                    .num()
+                    .ok_or_else(|| format!("format {fmt}: no dec"))?
+                    as usize;
+                let scale = fm.get("scale").map_or(Ok(1.0), |x| {
+                    x.num().ok_or_else(|| format!("format {fmt}: scale"))
+                })?;
+                let text = py_fixed(fact * scale, dec);
+                let v: f64 = text
+                    .parse()
+                    .map_err(|_| format!("condition plain_times: {fact} prints as no number"))?;
+                Ok((v, dec))
+            };
+            if !(small > 0.0 && big >= 0.0) {
+                return Ok(false);
+            }
+            let (shown, dec) = printed(small, &st(cond.g("fmt")))?;
+            let steady = shown.abs() * 10f64.powi(dec as i32) >= 10.0 - 1e-9;
+            let (times, _) = printed((h.facts)(&key("times"))?, &st(cond.g("times_fmt")))?;
+            Ok(steady && times > 1.0)
         }
         "width_at_most" => {
             let mut line = String::new();
@@ -7905,6 +8180,8 @@ fn rows_frame(fr: &J, n: &J, meta: &Meta, size: f64, values: &[f64]) -> Result<(
     };
     let (lw, vw) = (widest("left")?, widest("right")?);
     let x0 = n.g("knobs").get("x0").cloned().unwrap_or(J::Int(0));
+    // the room over the first row the frame's `above` panel takes (frame_knobs y0; none without it)
+    let y0 = n.g("knobs").get("y0").cloned().unwrap_or(J::Int(0));
     let num = |v: &J, what: &str| {
         v.num()
             .ok_or_else(|| format!("rows frame: {what} is no number"))
@@ -7912,7 +8189,7 @@ fn rows_frame(fr: &J, n: &J, meta: &Meta, size: f64, values: &[f64]) -> Result<(
     let (w, x, top, row) = (
         num(fr.g("w"), "w")?,
         num(&x0, "x0")?,
-        num(fr.g("top"), "top")?,
+        num(fr.g("top"), "top")? + num(&y0, "y0")?,
         num(fr.g("row"), "row")?,
     );
     let count = n.g("items").arr().len() as f64;
@@ -7933,7 +8210,14 @@ fn rows_frame(fr: &J, n: &J, meta: &Meta, size: f64, values: &[f64]) -> Result<(
         ("lw", J::Num(lw)),
         ("vw", J::Num(vw)),
         ("bw", J::Num(whole)),
-        ("top", fr.g("top").clone()),
+        (
+            "top",
+            if y0.num() == Some(0.0) {
+                fr.g("top").clone()
+            } else {
+                J::Num(top)
+            },
+        ),
         ("row", fr.g("row").clone()),
         ("inset", fr.g("inset").clone()),
     ]);
@@ -7967,6 +8251,20 @@ fn signed_bars(rows: &J, values: &[f64]) -> Option<(f64, Vec<(f64, f64)>)> {
             })
             .collect(),
     ))
+}
+
+/// A reference line's x on signed bars (signed_bars's arithmetic, in its order): the zero line plus the value's size over
+/// the span, right of it for a value of 0 or more, left of it below 0. None as signed_bars.
+fn ref_x(rows: &J, values: &[f64], v: f64) -> Option<f64> {
+    let (z, _) = signed_bars(rows, values)?;
+    let (lw, vw, whole) = (
+        rows.g("lw").num()?,
+        rows.g("vw").num()?,
+        rows.g("bw").num()?,
+    );
+    let (lo, hi, neg, pos) = signed_room(values, vw);
+    let bw = whole - lw - neg - pos;
+    Some(z + v / (hi - lo) * bw)
 }
 
 /// The core's printed strings: facts formatted by their format record, names from the name table, word-table words.
@@ -8016,6 +8314,21 @@ impl<'a> Words<'a> {
             return Ok(if t.is_null() { "None".into() } else { st(t) });
         }
         let v = self.val.val(base)?;
+        // a request constant prints as the question writes it (its span, held to the question by the value above), its
+        // format's suffix after it unless bare (next_facts request_const_text, as the leaf's ledger prints it)
+        if q.g("op").s() == Some("request_const") {
+            let span = st(q.g("span"));
+            if part == Some("n") || key.ends_with(".n") {
+                return Ok(span);
+            }
+            let suffix = q
+                .g("fmt")
+                .s()
+                .and_then(|f| self.fmts.get(f))
+                .and_then(|m| m.get("suffix"))
+                .map_or(String::new(), st);
+            return Ok(crate::next_facts::request_const_text(&span, &suffix));
+        }
         // a family member's own format when the family names one (fact_fmt: fmt_each), else the fact's
         let f = fact_fmt(self.rfacts, base).map_or_else(|| q.g("fmt").clone(), J::Str);
         let f = &f;
@@ -8194,7 +8507,15 @@ fn four(v: &J) -> Result<[f64; 4], String> {
 pub type Expected = Vec<(String, Vec<(String, f64)>)>;
 pub fn expected(req: &J) -> Result<Expected, String> {
     let [x0, y0, x1, y1] = four(req.g("plot"))?;
-    let ms = req.g("marks").arr();
+    // a reference line (a mark with "ref", no item) is no item: the channels place the items' marks, the refs follow them
+    let items_only: Vec<J> = req
+        .g("marks")
+        .arr()
+        .iter()
+        .filter(|m| !m.has("ref"))
+        .cloned()
+        .collect();
+    let ms: &[J] = &items_only;
     let mut order: Vec<&J> = Vec::new();
     for m in ms {
         if !order.contains(&m.g("item")) {
@@ -8312,6 +8633,43 @@ pub fn expected(req: &J) -> Result<Expected, String> {
             _ => return Err(format!("channel {c} is not one the core recomputes")),
         }
     }
+    // a reference line (the registry's refs): x1 = x2 its value on the bars' own signed linear scale, rising from the rows'
+    // foot (its label's end, y1) to their top (y2)
+    let refs: Vec<&J> = req
+        .g("marks")
+        .arr()
+        .iter()
+        .filter(|m| m.has("ref"))
+        .collect();
+    if !refs.is_empty() {
+        if !req
+            .g("encode")
+            .arr()
+            .iter()
+            .any(|c| c.g("channel").s() == Some("length_signed"))
+        {
+            return Err(
+                "a reference line needs the bars' signed linear scale (length_signed)".into(),
+            );
+        }
+        let values = ms
+            .iter()
+            .map(|m| value(m, "value"))
+            .collect::<Result<Vec<f64>, String>>()?;
+        for m in refs {
+            let x = ref_x(req.g("rows"), &values, value(m, "value")?)
+                .ok_or("a reference line: no value differs from 0, or no signed rows frame")?;
+            out.push((
+                st(m.g("id")),
+                vec![
+                    ("x1".to_string(), x),
+                    ("y1".to_string(), y1),
+                    ("x2".to_string(), x),
+                    ("y2".to_string(), y0),
+                ],
+            ));
+        }
+    }
     Ok(out)
 }
 
@@ -8324,6 +8682,13 @@ pub struct Meta {
     /// The scale record when the registry paints the node's marks by a scale (R11).
     pub paint: Option<Paint>,
 }
+
+/// The item a reference line's mark stands for in Meta.marks: none (a ref is no item; placed_of keeps it apart).
+pub const REF_ITEM: usize = usize::MAX;
+/// The id part of a reference line's label (`<node>/ref/<j>/ref_label`): not `label`, which sizes a rows frame's left column.
+pub const REF_LABEL: &str = "ref_label";
+/// B5: the farthest a reference line's label may stand from the line's foot.
+pub const REF_LABEL_MAX_PX: f64 = 12.0;
 
 impl Meta {
     fn item_of(&self, id: &str) -> Option<usize> {
@@ -8552,6 +8917,65 @@ fn issue(
                 .collect();
             meta.paint = Some(paint_record(sid, e, fr, cells, &texts, &words, inp)?);
         }
+        // a reference line over the bars (the registry's refs): one per ref whose fact the page declares (the bars' own, or a
+        // chosen candidate's, as a leader note's mean), a line mark at the fact's value and its label (its word and its entry)
+        let (mut ref_marks, mut ref_texts) = (Vec::new(), Vec::new());
+        if fr.g("kind").s() == Some("rows") {
+            // the bars' span: from the lower of 0 and the lowest item value to the higher of 0 and the highest; a ref marked
+            // omit_off_span (a threshold: nothing past it is the answer, no line) whose value lies off it is not placed
+            let held: Vec<f64> = marks.iter().filter_map(|m| m.g("value").num()).collect();
+            let (lo, hi) = held
+                .iter()
+                .fold((0.0f64, 0.0f64), |(a, b), v| (a.min(*v), b.max(*v)));
+            for (j, r) in e.g("refs").arr().iter().enumerate() {
+                let key = st(r.g("fact"));
+                if !words.rfacts.has(&key) {
+                    continue;
+                }
+                if r.g("omit_off_span") == &J::Bool(true) {
+                    let v = words.val.val(&key)?;
+                    if !(lo <= v && v <= hi) {
+                        continue;
+                    }
+                }
+                let id = format!("{nid}/ref/{j}");
+                ref_marks.push(J::obj_of(vec![
+                    ("id", J::str(&id)),
+                    ("shape", J::str("line")),
+                    ("ref", J::Int(j as i64)),
+                    ("value", J::Num(words.val.val(&key)?)),
+                ]));
+                let lw = st(r.g("label_word"));
+                let word = crate::next_ledger::word_table()
+                    .get(&lw)
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| format!("refs: the word table has no {lw}"))?;
+                let entry = format!("fact:{key}.n");
+                let s = format!("{word} {}", words.fact(&format!("{key}.n"), None)?);
+                let runs = J::Arr(vec![
+                    J::obj_of(vec![("word", J::str(&lw))]),
+                    J::obj_of(vec![("w", J::str(" "))]),
+                    J::obj_of(vec![("src", J::str(&entry))]),
+                ]);
+                let tid = format!("{id}/{REF_LABEL}");
+                ref_texts.push(J::obj_of(vec![
+                    ("id", J::str(&tid)),
+                    ("w", J::Num(py_round(tw(&s, tsize), 3))),
+                    ("h", J::Num(py_round(tsize * 1.15, 3))),
+                    ("size", e.g("texts").g("size").clone()),
+                    (
+                        "near",
+                        J::obj_of(vec![
+                            ("marks", J::strs(std::slice::from_ref(&id))),
+                            ("from", J::str("box")),
+                            ("max_px", J::Num(REF_LABEL_MAX_PX)),
+                        ]),
+                    ),
+                ]));
+                meta.marks.push((id, REF_ITEM, None, false));
+                meta.texts.push((tid, s, runs));
+            }
+        }
         meta.tol_px = e.g("marks").g("tol_px").num().ok_or("tol_px")?;
         let mut req = J::obj_of(vec![
             ("node", n.g("node").clone()),
@@ -8571,7 +8995,16 @@ fn issue(
                 .iter()
                 .filter_map(|m| m.g("value").num())
                 .collect::<Vec<f64>>();
-            let (frame, plot, rows) = rows_frame(fr, n, &meta, tsize, &values)?;
+            let (mut frame, plot, rows) = rows_frame(fr, n, &meta, tsize, &values)?;
+            // the room under the rows the reference lines' labels stand in (the frame's ref_foot), only with a line
+            if !ref_marks.is_empty() {
+                let foot = fr
+                    .g("ref_foot")
+                    .num()
+                    .ok_or("rows frame: refs and no ref_foot")?;
+                let h = frame.g("h").num().ok_or("rows frame h")? + foot;
+                frame.set("h", J::Num(h));
+            }
             // K2: a text at its row's start: right-aligned gap_px before the left column's edge, on its row's middle
             let (x0, lw, top, row) = (
                 rows.g("x0").num(),
@@ -8598,6 +9031,15 @@ fn issue(
             req.set("frame", frame);
             req.set("plot", plot);
             req.set("rows", rows);
+        }
+        // the reference lines after the items' marks and texts (no item, no row of their own)
+        if !ref_marks.is_empty() {
+            let mut ms = req.g("marks").arr().to_vec();
+            ms.extend(ref_marks);
+            req.set("marks", J::Arr(ms));
+            let mut ts = req.g("texts").arr().to_vec();
+            ts.extend(ref_texts);
+            req.set("texts", J::Arr(ts));
         }
         reqs.push((nid.clone(), req));
         metas.insert(nid, meta);
@@ -8654,7 +9096,7 @@ pub fn content_problems(
         }
     }
     // a count of the places the page draws (四国 on a page of four) is the data's own count (user 11-07)
-    let places = places_drawn(spec, inp.g("rows").arr());
+    let places = places_drawn(spec, inp.g("rows").arr(), &got);
     for (path, v) in walk(spec, "$") {
         let rs = if v.g("kind").s() == Some("Text") {
             v.g("runs")
@@ -9120,7 +9562,11 @@ pub fn geometry_problems(
         for (f, v) in fields {
             let tag = if point.contains(f) { "B4" } else { "B3" };
             let have = coord(m, f);
-            if (have - v).abs() > meta.tol_px {
+            if (have - v).abs() > meta.tol_px && meta.item_of(i) == Some(REF_ITEM) {
+                out.push(format!(
+                    "B3 node {nid} {i}.{f}: {have:.3} drawn, the reference line at its value on the bars' signed linear scale (rising from the rows' foot to their top) gives {v:.3}"
+                ));
+            } else if (have - v).abs() > meta.tol_px {
                 let ch = req
                     .g("encode")
                     .arr()
@@ -10172,7 +10618,8 @@ pub fn runner_allowed(rel: &str) -> bool {
 pub struct NodeDrawn {
     /// {"items": [{"code", "mark": {field: value}, "texts": {name: {x, y, anchor, src}}}]}, item by item in the core's order:
     /// each code is the core's select result, each src the core's record of what the text prints, each number the node's
-    /// own reply that passed B0-B7 (none rounded or rewritten).
+    /// own reply that passed B0-B7 (none rounded or rewritten); with a reference line (the registry's refs) also
+    /// "refs": [{"mark": {x1, y1, x2, y2}, "texts": [{name, x, y, anchor, src}]}].
     pub placed: J,
     pub child_ms: u64,
     pub recheck_ms: u64,
@@ -10217,7 +10664,37 @@ fn placed_of(n: &J, reply: &J, meta: &Meta, got: &Got) -> Result<J, String> {
             ("texts", J::Arr(texts)),
         ]));
     }
-    Ok(J::obj_of(vec![("items", J::Arr(items))]))
+    let mut out = J::obj_of(vec![("items", J::Arr(items))]);
+    // the reference lines (the registry's refs), in the core's order: each its line and its label, the label's src the
+    // core's record of what it prints (its word and its entry); none, no refs field (the placed geometry as before)
+    let mut refs: Vec<J> = Vec::new();
+    for (id, item, ..) in &meta.marks {
+        if *item != REF_ITEM {
+            continue;
+        }
+        let mut mark = J::Obj(vec![]);
+        for (f, v) in reply.g("marks").g(id).obj() {
+            if f != "shape" {
+                mark.set(f, v.clone());
+            }
+        }
+        let prefix = format!("{id}/");
+        let mut texts = Vec::new();
+        for (tid, _, src) in &meta.texts {
+            let Some(name) = tid.strip_prefix(&prefix) else {
+                continue;
+            };
+            let mut t = reply.g("texts").g(tid).clone();
+            t.set("name", J::str(name));
+            t.set("src", src.clone());
+            texts.push(t);
+        }
+        refs.push(J::obj_of(vec![("mark", mark), ("texts", J::Arr(texts))]));
+    }
+    if !refs.is_empty() {
+        out.set("refs", J::Arr(refs));
+    }
+    Ok(out)
 }
 
 /// Request::NodeDraw: the external node `node` of the core's page tree (`inp`: {page_spec, rows, name_table, points,
@@ -10319,6 +10796,7 @@ pub fn node_draw(node: &str, inp: &J, runtime: &std::path::Path) -> Result<NodeD
             .g("marks")
             .arr()
             .iter()
+            .filter(|m| !m.has("ref"))
             .filter_map(|m| m.g("value").num())
             .collect();
         if let Some((z, _)) = signed_bars(req.g("rows"), &values) {
@@ -10335,6 +10813,26 @@ pub fn node_draw(node: &str, inp: &J, runtime: &std::path::Path) -> Result<NodeD
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// total_code: each energy balance table's dimension total in the registered parts table (the flow's measure name row,
+    /// next_tree_gen pairs_declared), on both tables that file lists; none for a dimension or table it registers none of.
+    #[test]
+    fn total_code_reads_the_dimension_total_of_the_parts_table() {
+        for table in ["nrg_bal_c", "nrg_bal_s"] {
+            assert_eq!(
+                total_code(table, "nrg_bal").as_deref(),
+                Some("FC_E"),
+                "{table}"
+            );
+            assert_eq!(
+                total_code(table, "siec").as_deref(),
+                Some("TOTAL"),
+                "{table}"
+            );
+            assert_eq!(total_code(table, "geo"), None, "{table}");
+        }
+        assert_eq!(total_code("no_such_table", "nrg_bal"), None);
+    }
 
     /// An asked record as the catalogue writes it (l5geo Asked): the family id, its page name, its table prefixes and the
     /// offered tables that hold it.
@@ -10560,6 +11058,38 @@ mod tests {
         let off = run(&[("bars", "tps00191")], vec![asylum_tps, pop_offered]);
         assert_eq!(off, vec!["C6: the question asks for population but the page draws no row from SP.POP.TOTL, demo_pjan, demo_gind".to_string()]);
     }
+
+    /// C6 over the real measure-families.json (the catalogue's own asked record for an unemployment question, nothing
+    /// offered): the youth unemployment rate a stand-in picked (tipslm80, 11-25) and the long-listed une_rt_a are the family's
+    /// tables, so a page drawing either passes; the employment rate (tipslm100), the participation rate (tipslm60) and the
+    /// long-term unemployment rate (tipslm70) of the same group are not, and a page drawing only one of them is refused.
+    #[test]
+    fn c6_reads_the_unemployment_family_s_tables_from_the_real_file() {
+        let asked = crate::l5geo::asked_zh("欧盟各国青年失业率这些年怎么变？");
+        let unemployment = asked
+            .iter()
+            .find(|a| a.id == "unemployment")
+            .expect("the question asks for unemployment");
+        let tables: Vec<&str> = unemployment.tables.iter().map(String::as_str).collect();
+        let rec = asked_rec("unemployment", &tables, &[]);
+        let run = |table: &str| {
+            let (spec, inp) = asked_page(&[("bars", table)], Some(vec![rec.clone()]), Some(vec![]));
+            asked_problems(&spec, &inp)
+        };
+        for table in ["tipslm80", "une_rt_a", "tesem140"] {
+            assert_eq!(run(table), Vec::<String>::new(), "{table}");
+        }
+        for table in ["tipslm100", "tipslm60", "tipslm70"] {
+            let off = run(table);
+            assert!(
+                off.len() == 1
+                    && off[0].starts_with(
+                        "C6: the question asks for unemployment but the page draws no row from "
+                    ),
+                "{table}: {off:?}"
+            );
+        }
+    }
     use std::path::{Path, PathBuf};
 
     fn fixtures() -> PathBuf {
@@ -10570,6 +11100,77 @@ mod tests {
     /// the four the leaf's run.py MAIN names agree with it (column, change, flow, composition); scmp takes the map (the
     /// flowmap of the headline's year, the strip under it the month profile) and ring the ring (it wraps the page, the
     /// map inside it is the locator of each source's volume; owner 11-03 15:0x).
+    /// Owner 11-23 10:25 (ask 11): page_story is listed as drawn by leaves alone; its page passes the roles check when
+    /// it draws a main layer, and prints the event chain's legend line when it draws the chain; the composition story is the
+    /// second such recipe (its two layers each a main chart, no reference); any other recipe the registry lists no layers of
+    /// still refuses.
+    #[test]
+    fn a_leaf_recipe_is_held_to_its_main_and_its_references_legend() {
+        let (reg, _) = registry_in_force();
+        let listed: Vec<&String> = reg.g("leaf_recipes").obj().iter().map(|(k, _)| k).collect();
+        assert_eq!(
+            listed,
+            [
+                "page_story",
+                "composition_story",
+                "page_short3",
+                "page_named"
+            ]
+        );
+        let word = crate::next_ledger::word_table()["story.legend.chain"]
+            .as_str()
+            .unwrap();
+        let legend = |line: &str| {
+            format!(
+                r#"<div class="legend" data-legend="story"><ul><li><span data-word="story.legend.chain">{line}</span></li></ul></div>"#
+            )
+        };
+        let rank = r#"<div data-layer="rankbar"></div>"#;
+        let chain = r#"<div data-layer="event_chain"></div>"#;
+        assert_eq!(
+            reference_legend_gaps(&reg, "page_story", rank, &[], None),
+            Vec::<String>::new()
+        );
+        let with_chain = format!("{rank}{chain}{}", legend(word));
+        assert_eq!(
+            reference_legend_gaps(&reg, "page_story", &with_chain, &[], None),
+            Vec::<String>::new()
+        );
+        let no_line = format!("{rank}{chain}");
+        assert!(
+            reference_legend_gaps(&reg, "page_story", &no_line, &[], None)[0]
+                .contains("prints no line")
+        );
+        let other = format!("{rank}{chain}{}", legend("别的话"));
+        assert!(
+            reference_legend_gaps(&reg, "page_story", &other, &[], None)[0]
+                .contains("not the word")
+        );
+        let only_words = r#"<div data-layer="thesis_claims"></div>"#;
+        assert!(
+            reference_legend_gaps(&reg, "page_story", only_words, &[], None)[0]
+                .contains("draws none of its main charts")
+        );
+        // the short field's story (page_short3, 12-05) and the named field's (page_named, 12-06) are held to a main chart
+        // the same way: its line is one, its claims no
+        for name in ["page_short3", "page_named"] {
+            assert_eq!(
+                reference_legend_gaps(&reg, name, r#"<div data-layer="line"></div>"#, &[], None),
+                Vec::<String>::new(),
+                "{name}"
+            );
+            assert!(
+                reference_legend_gaps(&reg, name, only_words, &[], None)[0]
+                    .contains("draws none of its main charts"),
+                "{name}"
+            );
+        }
+        assert!(
+            reference_legend_gaps(&reg, "no_such_recipe", rank, &[], None)[0]
+                .contains("the registry lists no layers")
+        );
+    }
+
     #[test]
     fn every_recipe_names_its_main_chart_and_the_leafs_main_agrees() {
         let (reg, _) = registry_in_force();
@@ -10597,7 +11198,8 @@ mod tests {
                 "change_bars=bars",
                 "block_ranks=rank_lines",
                 "composition_steps=waterfall",
-                "one_line=line"
+                "one_line=line",
+                "total_columns=total_columns"
             ]
         );
         let run_py = std::fs::read_to_string(
@@ -10613,7 +11215,8 @@ mod tests {
             .trim_end_matches(')')
             .split(", ")
             .collect();
-        assert_eq!(pairs.len(), 9, "{line}");
+        // run.py MAIN names the leaf-frame mains, total_columns among them (P1)
+        assert_eq!(pairs.len(), 10, "{line}");
         for pair in pairs {
             let (r, n) = pair.split_once('=').unwrap();
             assert_eq!(
@@ -11823,7 +12426,8 @@ mod tests {
             (112310.0, 0, "112,310"),
             (552658.77, 2, "552,658.77"),
             (-1234567.5, 1, "-1,234,567.5"),
-            (-0.04, 1, "-0.0"),
+            (-0.04, 1, "0.0"),
+            (-0.05, 1, "-0.1"),
         ] {
             assert_eq!(py_grouped(&py_fixed(x, dec)), py, "{x} at {dec}");
         }
@@ -12140,6 +12744,7 @@ mod tests {
                 "sankey",
                 "line",
                 "rank_lines",
+                "total_columns",
                 "waterfall",
                 "stacked100"
             ]
@@ -12539,6 +13144,236 @@ mod tests {
         );
     }
 
+    /// A reference line over the bars (the registry's refs, 11-28): the line at its value on the bars' own signed scale,
+    /// rising from the rows' foot to their top, and its label under the rows pass B1-B6 and come back as placed refs, after
+    /// the items; the line 1 px off the scale (B3) or the label over a value (B6) stops. The production registry's refs
+    /// pass C5; refs with a field missing, or over bars of no signed scale, do not.
+    #[test]
+    fn next_tree_a_reference_line_stands_on_the_bars_scale() {
+        let reg = load_registry(&bindings());
+        let e = reg.g("nodes").g("bars");
+        let fr = reg.g("frames").g("bars_rows");
+        assert_eq!(refs_problem(fr, e), None);
+        let mut half = e.clone();
+        half.set(
+            "refs",
+            parse(r#"[{"fact": "mean", "solid": false}]"#).unwrap(),
+        );
+        assert!(refs_problem(fr, &half).is_some());
+        let mut unscaled = e.clone();
+        unscaled.set("marks", parse(r#"{"encode": []}"#).unwrap());
+        assert!(refs_problem(fr, &unscaled).is_some());
+        let (names, vals, mean) = (["瑞典", "芬兰", "丹麦"], [65.4, 53.0, 48.2], 55.5);
+        let mut meta = Meta {
+            tol_px: 0.5,
+            ..Meta::default()
+        };
+        let mut texts = Vec::new();
+        for (i, n) in names.iter().enumerate() {
+            meta.marks.push((format!("bars/{i}"), i, None, false));
+            for (f, s) in [
+                ("label", n.to_string()),
+                ("value_text", format!("{}", vals[i])),
+            ] {
+                let id = format!("bars/{i}/{f}");
+                texts.push(J::obj_of(vec![
+                    ("id", J::str(&id)),
+                    ("w", J::Num(tw(&s, 13.0))),
+                    ("h", J::Num(14.95)),
+                    ("size", J::Int(13)),
+                    (
+                        "near",
+                        J::obj_of(vec![
+                            ("marks", J::strs(&[format!("bars/{i}")])),
+                            ("from", J::str("anchor")),
+                            ("max_px", J::Int(12)),
+                        ]),
+                    ),
+                ]));
+                meta.texts.push((id, s, J::Null));
+            }
+        }
+        let node = J::obj_of(vec![
+            ("id", J::str("bars")),
+            ("knobs", J::obj_of(vec![("x0", J::Int(600))])),
+            (
+                "items",
+                J::Arr(
+                    (0..3)
+                        .map(|i| J::obj_of(vec![("code", J::Str(format!("select:ranked[{i}]")))]))
+                        .collect(),
+                ),
+            ),
+        ]);
+        let (mut frame, plot, rows) = rows_frame(fr, &node, &meta, 13.0, &vals).unwrap();
+        let h = frame.g("h").num().unwrap() + fr.g("ref_foot").num().unwrap();
+        frame.set("h", J::Num(h));
+        // the label as issue writes it: its words and its entry, near the line's foot
+        let label = format!("图中平均 {mean}");
+        let runs =
+            parse(r#"[{"word": "column.ref.mean"}, {"w": " "}, {"src": "fact:mean.n"}]"#).unwrap();
+        texts.push(J::obj_of(vec![
+            ("id", J::str("bars/ref/0/ref_label")),
+            ("w", J::Num(tw(&label, 13.0))),
+            ("h", J::Num(14.95)),
+            ("size", J::Int(13)),
+            (
+                "near",
+                J::obj_of(vec![
+                    ("marks", J::strs(&["bars/ref/0"])),
+                    ("from", J::str("box")),
+                    ("max_px", J::Num(REF_LABEL_MAX_PX)),
+                ]),
+            ),
+        ]));
+        meta.marks
+            .push(("bars/ref/0".to_string(), REF_ITEM, None, false));
+        meta.texts.push((
+            "bars/ref/0/ref_label".to_string(),
+            label.clone(),
+            runs.clone(),
+        ));
+        let mut marks: Vec<J> = vals
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                J::obj_of(vec![
+                    ("id", J::Str(format!("bars/{i}"))),
+                    ("shape", J::str("rect")),
+                    ("item", J::Int(i as i64)),
+                    ("value", J::Num(*v)),
+                ])
+            })
+            .collect();
+        marks.push(J::obj_of(vec![
+            ("id", J::str("bars/ref/0")),
+            ("shape", J::str("line")),
+            ("ref", J::Int(0)),
+            ("value", J::Num(mean)),
+        ]));
+        let req = J::obj_of(vec![
+            ("node", J::str("bars")),
+            ("frame", frame),
+            ("plot", plot),
+            ("rows", rows),
+            ("encode", e.g("marks").g("encode").clone()),
+            ("marks", J::Arr(marks)),
+            ("texts", J::Arr(texts)),
+        ]);
+        let r = req.g("rows");
+        let (left, bw) = (
+            600.0 + r.g("lw").num().unwrap(),
+            r.g("bw").num().unwrap() - r.g("lw").num().unwrap() - r.g("vw").num().unwrap(),
+        );
+        let (foot, x) = (6.0 + 24.0 * 3.0, left + mean / 65.4 * bw);
+        let mut m = Vec::new();
+        let mut t = Vec::new();
+        for (i, v) in vals.iter().enumerate() {
+            let (y, w) = (6.0 + 24.0 * i as f64, v / 65.4 * bw);
+            m.push((
+                format!("bars/{i}"),
+                J::obj_of(vec![
+                    ("shape", J::str("rect")),
+                    ("x", J::Num(left)),
+                    ("y", J::Num(y + 3.0)),
+                    ("w", J::Num(w)),
+                    ("h", J::Int(18)),
+                ]),
+            ));
+            t.push((
+                format!("bars/{i}/label"),
+                J::obj_of(vec![
+                    ("x", J::Num(left - 8.0)),
+                    ("y", J::Num(y + 12.0)),
+                    ("anchor", J::str("end")),
+                ]),
+            ));
+            t.push((
+                format!("bars/{i}/value_text"),
+                J::obj_of(vec![
+                    ("x", J::Num(left + w + 6.0)),
+                    ("y", J::Num(y + 12.0)),
+                    ("anchor", J::str("start")),
+                ]),
+            ));
+        }
+        m.push((
+            "bars/ref/0".to_string(),
+            J::obj_of(vec![
+                ("shape", J::str("line")),
+                ("x1", J::Num(x)),
+                ("y1", J::Num(foot)),
+                ("x2", J::Num(x)),
+                ("y2", J::Num(6.0)),
+            ]),
+        ));
+        t.push((
+            "bars/ref/0/ref_label".to_string(),
+            J::obj_of(vec![
+                ("x", J::Num(x)),
+                ("y", J::Num(foot + 13.0 * 1.3)),
+                ("anchor", J::str("middle")),
+            ]),
+        ));
+        let honest = J::obj_of(vec![("marks", J::Obj(m)), ("texts", J::Obj(t))]);
+        let fails = |r: &J| geometry_problems("bars", &req, r, &meta).unwrap();
+        assert_eq!(fails(&honest), Vec::<String>::new());
+        // the line's x on the bars' own scale: the core recomputes it; the bars' scale is the items' alone
+        let want = expected(&req).unwrap();
+        let line = &want.iter().find(|(k, _)| k == "bars/ref/0").unwrap().1;
+        assert!(
+            (line[0].1 - x).abs() < 1e-9 && line[1].1 == foot && line[3].1 == 6.0,
+            "{line:?}"
+        );
+        let mut off = honest.clone();
+        for f in ["x1", "x2"] {
+            assert!(off.set_path(
+                &["marks", "bars/ref/0", f].map(String::from),
+                J::Num(x + 1.0)
+            ));
+        }
+        assert!(
+            fails(&off)
+                .iter()
+                .any(|f| f.starts_with("B3 node bars bars/ref/0.x1")),
+            "{:?}",
+            fails(&off)
+        );
+        // the label over the last bar's value
+        let mut over = honest.clone();
+        let v = over.g("texts").g("bars/2/value_text").clone();
+        assert!(over.set_path(&["texts", "bars/ref/0/ref_label"].map(String::from), v));
+        assert!(
+            fails(&over).iter().any(|f| f.starts_with("B6 node bars")
+                && f.contains("bars/2/value_text")
+                && f.contains("bars/ref/0/ref_label")),
+            "{:?}",
+            fails(&over)
+        );
+        // placed: the items as before, the line and its label apart, the label's src the core's record of its words
+        let got: Got = [("ranked".to_string(), J::strs(&["SE", "FI", "DK"]))]
+            .into_iter()
+            .collect();
+        let placed = placed_of(&node, &honest, &meta, &got).unwrap();
+        assert_eq!(placed.g("items").arr().len(), 3);
+        assert!(placed
+            .g("items")
+            .arr()
+            .iter()
+            .all(|it| it.g("texts").arr().len() == 2));
+        let refs = placed.g("refs").arr();
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].g("mark").g("x1").num(), Some(x));
+        assert!(!refs[0].g("mark").has("shape"));
+        assert_eq!(refs[0].g("texts").arr().len(), 1);
+        assert_eq!(refs[0].g("texts").at(0).g("name"), &J::str("ref_label"));
+        assert_eq!(refs[0].g("texts").at(0).g("src"), &runs);
+        // with no reference line the placed geometry has no refs field
+        let mut bare = meta.clone();
+        bare.marks.retain(|m| m.1 != REF_ITEM);
+        assert!(!placed_of(&node, &honest, &bare, &got).unwrap().has("refs"));
+    }
+
     // ---- R11: colour --------------------------------------------------------------------------------------------
 
     /// The 35 cases in id order, each parsed from its file text as scripts/r11_fixtures.py generates it: three base pages
@@ -12646,8 +13481,12 @@ mod tests {
         let reg = reg_of(&env);
         let inp = env.g("input");
         let ext: Vec<String> = env.g("external").arr().iter().map(st).collect();
+        let got = content_problems(inp.g("page_spec"), inp, &ext, &reg)
+            .1
+            .unwrap()
+            .got;
         assert_eq!(
-            places_drawn(inp.g("page_spec"), inp.g("rows").arr()),
+            places_drawn(inp.g("page_spec"), inp.g("rows").arr(), &got),
             Some(4)
         );
         let with_kicker = |w: &str| {
@@ -12704,9 +13543,14 @@ mod tests {
                 "{w} {places:?}"
             );
         }
+        // the flow reads the same bind of the fill (next_run places_drawn)
+        assert_eq!(
+            FILL_DRAWS_ITEMS_FOR.rsplit('/').next(),
+            Some(DRAWS_ITEMS_FOR)
+        );
         // a page with no drawn record knows no count
         let bare = J::obj_of(vec![("kind", J::str("Page"))]);
-        assert_eq!(places_drawn(&bare, inp.g("rows").arr()), None);
+        assert_eq!(places_drawn(&bare, inp.g("rows").arr(), &Got::new()), None);
     }
 
     /// q1 (pos-q1-b) through the core with `overlay`: the bars' SVG and record, or every failure line.
@@ -13381,6 +14225,13 @@ mod tests {
                 "gap" => Ok(0.006),
                 "near" => Ok(1.04),
                 "far" => Ok(1.06),
+                // plain_times (R1 a): a big, a mean, their multiple; a small that prints as 0.04 at dec 2 (4 steps)
+                "big" => Ok(9.0),
+                "mean" => Ok(2.4),
+                "x" => Ok(3.75),
+                "small" => Ok(0.04),
+                "x_small" => Ok(225.0),
+                "one" => Ok(1.04),
                 k => Err(format!("'{k}'")),
             }
         };
@@ -13451,6 +14302,44 @@ mod tests {
                 r#"[{{"when": [{{"if": "prints_nonzero", "fact": "{fact}", "fmt": "{fmt}"}}]}}, {{"when": []}}]"#
             )
         };
+        let plain = |big: &str, small: &str, fmt: &str, times: &str| {
+            format!(
+                r#"[{{"when": [{{"if": "plain_times", "big": "{big}", "small": "{small}", "fmt": "{fmt}", "times": "{times}", "times_fmt": "times"}}]}}, {{"when": []}}]"#
+            )
+        };
+        assert_eq!(
+            run(&plain("big", "mean", "pp", "x"), "SE", "瑞典"),
+            Ok(0),
+            "2.40 is steady, 3.8 above 1"
+        );
+        assert_eq!(
+            run(&plain("big", "mean", "pct", "x"), "SE", "瑞典"),
+            Ok(0),
+            "240 at dec 0 is steady too"
+        );
+        assert_eq!(
+            run(&plain("big", "small", "pp", "x_small"), "SE", "瑞典"),
+            Ok(1),
+            "0.04 prints with 4 steps of its last place: no multiple of it"
+        );
+        assert_eq!(
+            run(&plain("big", "mean", "pp", "one"), "SE", "瑞典"),
+            Ok(1),
+            "1.04 prints as 1.0"
+        );
+        assert_eq!(
+            run(&plain("big", "chg.FI", "pp", "x"), "SE", "瑞典"),
+            Ok(1),
+            "small below 0"
+        );
+        assert_eq!(
+            run(&plain("chg.FI", "mean", "pp", "x"), "SE", "瑞典"),
+            Ok(1),
+            "big below 0"
+        );
+        assert!(run(&plain("big", "mean", "nofmt", "x"), "SE", "瑞典")
+            .unwrap_err()
+            .contains("no format nofmt"));
         assert_eq!(run(&tie("tie", "pp"), "SE", "瑞典"), Ok(1));
         assert_eq!(run(&tie("gap", "pp"), "SE", "瑞典"), Ok(0));
         assert_eq!(
@@ -13681,7 +14570,8 @@ mod tests {
                 "gap_printable",
                 "page_is",
                 "row_above",
-                "layer_before"
+                "layer_before",
+                "plain_times"
             ]
         );
         // unit_adds_up (B1): the page's rows' one unit, as the unit registry's additive column says; persons (a count) and
@@ -13726,6 +14616,19 @@ mod tests {
             [false, false],
             "a share, a rate"
         );
+        // a chain-linked level is read (owner decision 11-25) but its row says it does not add up: no share of its sum
+        assert_eq!(
+            [
+                adds(&[Some("CLV10_MEUR"), Some("CLV10_MEUR")]),
+                adds(&[Some("CLV20_EUR_HAB"), Some("CLV20_EUR_HAB")])
+            ],
+            [false, false],
+            "a chain-linked level"
+        );
+        assert_eq!(
+            (unit_additive("CLV10_MEUR"), unit_additive("CLV20_EUR_HAB")),
+            (Ok(false), Ok(false))
+        );
         assert_eq!(
             [
                 adds(&[None, None]),
@@ -13753,8 +14656,12 @@ mod tests {
 
     /// A page of selects over rows and formats, recomputed by the core: each select's result.
     fn selects_over(rows: Vec<J>, sels: &[&str], fmts: &str) -> Got {
+        recheck(&page_over(rows, sels, fmts)).1
+    }
+
+    fn page_over(rows: Vec<J>, sels: &[&str], fmts: &str) -> J {
         let items: Vec<J> = sels.iter().map(|s| parse(s).unwrap()).collect();
-        let page = J::obj_of(vec![
+        J::obj_of(vec![
             ("kind", J::str("Page")),
             (
                 "selects",
@@ -13774,8 +14681,7 @@ mod tests {
                 "checks",
                 J::obj_of(vec![("kind", J::str("Checks")), ("items", J::Arr(vec![]))]),
             ),
-        ]);
-        recheck(&page).1
+        ])
     }
 
     fn a_row(code: &str, dim: Option<(&str, &str)>, t: &str, v: &str) -> J {
@@ -13792,6 +14698,62 @@ mod tests {
     /// A change rank: two places at one level and two changes (and two changes alike at two levels); a part_share rank: two
     /// places at one total and two shares (and two shares alike at two totals). The take's tie (printed, silence) decides on
     /// the key: the same level never silences two changes, the same change at two levels does; likewise totals and shares.
+    /// top_n takes the first n of an ordered select, or with end "last" the last n in the source's order (the bottom n of
+    /// a ranking, lowest last); an end it does not know refuses, and n past the source takes all of it.
+    #[test]
+    fn top_n_takes_the_first_or_the_last_n_in_order() {
+        let rows: Vec<J> = [("A", "40"), ("B", "30"), ("C", "20"), ("D", "10")]
+            .iter()
+            .map(|(c, v)| a_row(c, None, "2024", v))
+            .collect();
+        let rank = r#"{"id": "r", "kind": "rank", "over": {"table": "t", "by": "geo", "time": "2024"}, "key": "value", "order": "desc"}"#;
+        let codes = |got: &Got, id: &str| -> Vec<String> {
+            got[id]
+                .arr()
+                .iter()
+                .map(|c| c.s().unwrap_or("").to_string())
+                .collect()
+        };
+        for (sel, want) in [
+            (
+                r#"{"id": "k", "kind": "top_n", "from": "r", "n": 2}"#,
+                vec!["A", "B"],
+            ),
+            (
+                r#"{"id": "k", "kind": "top_n", "from": "r", "n": 2, "end": "first"}"#,
+                vec!["A", "B"],
+            ),
+            (
+                r#"{"id": "k", "kind": "top_n", "from": "r", "n": 3, "end": "last"}"#,
+                vec!["B", "C", "D"],
+            ),
+            (
+                r#"{"id": "k", "kind": "top_n", "from": "r", "n": 9, "end": "last"}"#,
+                vec!["A", "B", "C", "D"],
+            ),
+        ] {
+            assert_eq!(
+                codes(&selects_over(rows.clone(), &[rank, sel], "{}"), "k"),
+                want,
+                "{sel}"
+            );
+        }
+        let odd = r#"{"id": "k", "kind": "top_n", "from": "r", "n": 2, "end": "middle"}"#;
+        let (bad, _, _) = recheck(&page_over(rows.clone(), &[rank, odd], "{}"));
+        assert!(bad.iter().any(|b| b.contains("end 'middle'")), "{bad:?}");
+        // the one before last, silent when it prints as a place beside it does (C and D both 20), else that place
+        let before = r#"{"id": "k", "kind": "take", "from": "r", "at": "before_last", "tie": {"by": "printed", "outcome": "silence", "dec": 0}}"#;
+        assert_eq!(
+            selects_over(rows.clone(), &[rank, before], "{}")["k"],
+            J::str("C")
+        );
+        let tied: Vec<J> = [("A", "40"), ("B", "30"), ("C", "20"), ("D", "20")]
+            .iter()
+            .map(|(c, v)| a_row(c, None, "2024", v))
+            .collect();
+        assert_eq!(selects_over(tied, &[rank, before], "{}")["k"], J::Null);
+    }
+
     #[test]
     fn take_value_is_the_root_rank_s_key_and_the_tie_reads_it() {
         // change: A and B both 50 at 2024, up 40 and 20; C and D both up 25, at 25 and 45
@@ -13991,5 +14953,132 @@ mod tests {
                 "{v} as a whole percent"
             );
         }
+    }
+
+    /// The core's own recount of a threshold page (next_facts request_const, count_past, count_have): the constant held to
+    /// the question it reads (a span it does not write, or a value not the span's number, refuses), N the ranked places past
+    /// it by the comparison (a value on the line past it only for ge and le), M the asked codes with a row (one with none
+    /// not counted), and the constant printed as the question writes it.
+    #[test]
+    fn the_core_recounts_a_threshold_from_the_rows() {
+        let q = "2024 年东盟哪些国家的人均 GDP 超过 1万美元？";
+        let at = q.chars().position(|c| c == '1').unwrap();
+        let facts = |cmp: &str, at: usize, value: &str| {
+            parse(&format!(
+                r#"{{"thr": {{"op": "request_const", "question": "{q}", "at": {at}, "span": "1万", "value": "{value}", "fmt": "usd"}},
+                    "thr_n": {{"op": "count_past", "table": "t", "time": "2024", "by": "geo", "filter": {{"geo": ["SG", "MY", "TH"]}}, "thr": "thr", "cmp": "{cmp}", "fmt": "n"}},
+                    "thr_m": {{"op": "count_have", "table": "t", "time": "2024", "by": "geo", "filter": {{"geo": ["SG", "MY", "TH"]}}, "codes": ["SG", "MY", "TH", "MM"], "fmt": "n"}}}}"#
+            ))
+            .unwrap()
+        };
+        let rows: Vec<J> = [("SG", "90000"), ("MY", "10000"), ("TH", "7000")]
+            .iter()
+            .map(|(g, v)| {
+                parse(&format!(
+                    r#"{{"src": "series:t/{g}:2024:v", "table": "t", "dims": {{"geo": "{g}"}}, "time": "2024", "value": "{v}"}}"#
+                ))
+                .unwrap()
+            })
+            .collect();
+        for (cmp, n) in [("gt", 1.0), ("ge", 2.0), ("lt", 1.0), ("le", 2.0)] {
+            let f = facts(cmp, at, "10000");
+            assert_eq!(fact_value(&f, &rows, "thr"), Ok(10000.0), "{cmp}");
+            assert_eq!(fact_value(&f, &rows, "thr_n"), Ok(n), "{cmp}");
+            assert_eq!(fact_value(&f, &rows, "thr_m"), Ok(3.0), "{cmp}");
+        }
+        assert!(fact_value(&facts("gt", at + 1, "10000"), &rows, "thr")
+            .unwrap_err()
+            .contains("does not write"));
+        assert!(fact_value(&facts("gt", at, "1"), &rows, "thr")
+            .unwrap_err()
+            .contains("not the number the question writes"));
+        let f = facts("gt", at, "10000");
+        let fmts = parse(r#"{"usd": {"scale": 1, "dec": 0, "suffix": " 美元"}}"#).unwrap();
+        let (inp, got) = (J::Obj(vec![]), Got::new());
+        let words = Words {
+            fmts: &fmts,
+            rfacts: &f,
+            inp: &inp,
+            got: &got,
+            val: Compute::new(&f, &rows),
+        };
+        assert_eq!(words.fact("thr.n", None).as_deref(), Ok("1万"));
+        assert_eq!(words.fact("thr", None).as_deref(), Ok("1万 美元"));
+    }
+
+    /// The page tree's schema over a threshold page's facts (C1, part_a: the page's $.facts.facts by FactQuery): the three
+    /// queries next_tree_gen threshold_declared writes for the real sm6 question pass, each with exactly the producer's
+    /// keys (count_have's codes the ranked select, as the page tree writes them); a request constant with a key more, a
+    /// count_past missing one of its keys, another comparison or a free format, or a count_have with a literal list of
+    /// codes, matches no variant and is refused.
+    #[test]
+    fn the_schema_admits_the_threshold_queries_with_their_own_keys_only() {
+        let q = "东盟国家中，哪些国家的人均GDP超过一万美元？";
+        let at = q.chars().position(|c| c == '一').unwrap();
+        let ok = |s: &str| -> J { parse(s).unwrap() };
+        let page_facts = |facts: &J| {
+            let root = schema();
+            let facts_def = schema_ref(root, "#/$defs/Facts/properties/facts").unwrap();
+            schema_errors(root, facts_def, facts, "$.facts.facts")
+        };
+        let thr = format!(
+            r#"{{"op": "request_const", "question": "{q}", "at": {at}, "span": "一万", "value": "10000", "fmt": "usd_hab"}}"#
+        );
+        let past = r#"{"op": "count_past", "table": "NY.GDP.PCAP.CD@2", "time": "2024", "by": "country",
+            "filter": {"country": "select:ranked"}, "thr": "thr", "cmp": "gt", "fmt": "n"}"#;
+        let have = r#"{"op": "count_have", "table": "NY.GDP.PCAP.CD@2", "time": "2024", "by": "country",
+            "filter": {"country": "select:ranked"}, "codes": "select:ranked", "fmt": "n"}"#;
+        let facts = |thr: &J, past: &J, have: &J| {
+            J::obj_of(vec![
+                ("thr", thr.clone()),
+                ("thr_n", past.clone()),
+                ("thr_m", have.clone()),
+            ])
+        };
+        let (thr, past, have) = (ok(&thr), ok(past), ok(have));
+        assert_eq!(page_facts(&facts(&thr, &past, &have)), Vec::<String>::new());
+        let refused = |f: &J, key: &str, why: &str| {
+            let errs = page_facts(f);
+            assert!(
+                errs.iter().any(|e| e
+                    .starts_with(&format!("$.facts.facts.{key}: matches 0 of oneOf"))
+                    && e.contains(why)),
+                "{key} {why}: {errs:?}"
+            );
+        };
+        let mut extra = thr.clone();
+        extra.set("note", J::str("x"));
+        refused(&facts(&extra, &past, &have), "thr", "unexpected key note");
+        let mut no_row = thr.clone();
+        no_row.set("table", J::str("NY.GDP.PCAP.CD@2"));
+        refused(&facts(&no_row, &past, &have), "thr", "unexpected key table");
+        let mut words = thr.clone();
+        words.set("value", J::str("一万"));
+        refused(&facts(&words, &past, &have), "thr", "does not match");
+        for k in ["cmp", "thr", "filter", "by"] {
+            let mut short = past.clone();
+            short.remove(k);
+            refused(
+                &facts(&thr, &short, &have),
+                "thr_n",
+                &format!("missing {k}"),
+            );
+        }
+        let mut other = past.clone();
+        other.set("cmp", J::str("ne"));
+        refused(&facts(&thr, &other, &have), "thr_n", "not in");
+        let mut free = past.clone();
+        free.set("fmt", J::str("usd_hab"));
+        refused(&facts(&thr, &free, &have), "thr_n", "is not");
+        let mut short = have.clone();
+        short.remove("codes");
+        refused(&facts(&thr, &past, &short), "thr_m", "");
+        let mut both = have.clone();
+        both.set("cmp", J::str("gt"));
+        refused(&facts(&thr, &past, &both), "thr_m", "unexpected key cmp");
+        // M's codes are the ranked select (as_refs writes them so): a literal list of codes, chosen or not, is refused
+        let mut literal = have.clone();
+        literal.set("codes", J::strs(&["SGP".to_string(), "MMR".to_string()]));
+        refused(&facts(&thr, &past, &literal), "thr_m", "codes: is not");
     }
 }

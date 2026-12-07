@@ -25,6 +25,31 @@ import dumbbell
 import waterfall
 import waffle
 import stacked_area
+import gap_axis
+import winners_losers
+import event_chain
+import target_path
+import pair_bars
+import thesis_claims
+import risk_notes
+import small_multiples
+import member_map
+import change_dots
+import rank_slope
+import tile_map
+import unit_grid
+import glyph_row
+import dot_strip
+import nested_circles
+import rank_steps
+import scatter_diag
+import change_diverge
+import slope_open
+import dumbbell_open
+import tier_map_open
+import ladder_open
+import story
+import findings
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knobs.json")
 PAGE_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page_knobs.json")
@@ -41,8 +66,20 @@ READS = {"frame": [], "base": ["data"]}
 # the pairs of its layers that print the same measure by design (same_measure; none: no two may, src/next_run.rs
 # page_checks), whether its page has a slot for the illustration strip (strip; none: no slot, layer 1 asks for no
 # strip and holds the page to none; run.STRIP_SLOT names the pages that place one), and, on a column frame page, its main
-# layer (main: the picture the page is built around, run.MAIN; none: the page is no column frame page).
+# layer (main: the picture the page is built around, run.MAIN; none: the page is no column frame page), and the rows it
+# wants beyond its main's when its shape is short of its without minimums (wants, WANTS below; none: the main's rows alone),
+# and the most findings its findings step may tell (picks_max; none: layer 1's own most, next_run STORY_TOLD, four).
+# A page of two or three asked places may be a short skeleton page (findings.py skeleton_page), which tells every section of
+# its skeleton in order, up to SKELETON_SECTIONS of them: the recipes whose pages may be one take that many.
+SKELETON_SECTIONS = len(findings.SKEL_SECTIONS)
+PICKS_MAX = (3, 5)   # the range a picks_max lies in: the claims step's own bounds (src/next_flow.rs CLAIMS_MIN, CLAIMS_MAX)
 RECIPES = [
+    # one total, the block of a whole-to-parts plan whose sentence asserts the total (whole to parts): columns of it over the periods
+    # the rows hold it at, or one big number for one period (total_columns.py). It answers no relation: layer 1 draws with it
+    # only a block that reads another block's fetch (src/next_run.rs shared_drawn), picked by the rows' shape (one_total: the
+    # table's own total row, or the sum of the fetched parts), and no other page tries it (next_run for_block)
+    dict(name="total_columns", layers=["total_columns"], eats=["one_unit", "one_total"], charts=[], picks=[], exposes=[],
+         main="total_columns", blocks_only=True),
     dict(name="scmp", layers=["map", "strip", "bignums", "notes"],
          eats=["annual", "years_2", "hub_origin", "one_unit", "others_single", "monthly_companion"], charts=[],
          picks=["change_focus"], exposes=[], window=["t0", "t1"], relation="Flow"),
@@ -59,39 +96,86 @@ RECIPES = [
     # composition's (node-bindings.json waterfall declares_as stacked100). Two places or more are not one whole: composition
     # only a block of a many-block page draws it (blocks_only, owner 11-16 08:4x item 10): a short page of one place's parts
     # keeps its 100% bar (composition)
+    # a composition told as a story (owner 11-27: the q1 page's skeleton, an opening picture, a band, one section a picture): the whole as
+    # one 100% bar (pooled over the places, or one place's own), the places' bars ranked by one part, or one place's sources over its uses;
+    # findings.py parts_story writes the sections from the rows. Tried before the short composition pages; with no target row it goes
+    # without has_target over one member and three findings (the whole; the places or the uses; the whole over the years; the parts ranked), else the short pages stand.
+    # Its sections mix the composition's angles with a series angle over the members' totals (who moved most between the two ends:
+    # findings.py angle_movers, the change dots), both on the rows the story input already holds
+    # one_freq: the trend section's line leaf (an annual main holds one frequency, so it passes wherever annual does)
+    # story_parts: the main holds a composition (src/next_run.rs story_parts), and the story input carries its parts, their rows and the
+    # groups' reviewed names (story_parts_input), for one place also where its whole goes (story_uses_input)
+    dict(name="composition_story", layers=list(story.COMPOSITION_LAYERS), eats=["annual", "one_freq", "one_unit", "composition_groups", "story_parts", "has_target"],
+         without=dict(condition="has_target", members=1, findings=3, relations=[],
+                      why="a composition has no target to run to: its story is the whole, how the places or the uses split it, the whole over the years and its parts ranked; three findings make the page"),
+         charts=[], picks=[], exposes=[], strip=True, opening=True, relation="Composition"),
     dict(name="composition_steps", layers=["waterfall"], eats=["annual", "one_unit", "composition_groups", "one_whole"], charts=[],
          picks=[], exposes=[], main="waterfall", blocks_only=True, relation="Composition"),
     dict(name="composition", layers=["stacked100"], eats=["annual", "one_unit", "composition_groups"], charts=[], picks=[],
          exposes=[], main="stacked100", relation="Composition"),
+    # a long page of sections (the sample page's shape: an opening picture, the thesis, the one-axis answer, sections each with its
+    # kicker, conclusion title, text and one picture, the notes under it): the leaves are story.STORY_LAYERS and the sections, their
+    # titles and texts are the request's (spec.sections), so the page is tried first for a request that carries a target (has_target:
+    # a row the page runs to), before the one-line page of the same table. Layers print from the sections the flow writes.
+    # With no target row (pj004-23, 11-23) the page is still tried first, without has_target, behind the minimums of "without": the
+    # arcs that need no target ("happened", "lagging", findings.py ARCS) tell three findings of different kinds (a lead, the
+    # finding its arc needs, one more), and the comparisons that say who lags (rank, members, map, findings.py MAP_MIN) need a
+    # field of eight members at least; a smaller field or fewer findings goes on to the ordinary page
+    dict(name="page_story", layers=list(story.SERIES_LAYERS), eats=["annual", "years_2", "one_place", "one_unit", "last_year", "two_ends", "has_target"],
+         without=dict(condition="has_target", members=8, findings=3, relations=["Ranking"],
+                      why="with no target: three findings of different kinds make an arc, eight members at least say who lags; a table step that kept a ranking (who lags, how far apart) holds the same years, so the arcs read it too"),
+         charts=[], picks=[], exposes=[], strip=True, opening=True, relation="Change"),
+    # (12-05) the short field: two or three members and no target (a question of two or three places over ten years). page_story needs
+    # eight members for its comparisons; this page tells three findings of its own over the rows already fetched (findings.py short
+    # angles: who is highest, the lines over the years, how the gap between the two ends changed). It sits after page_story, so a field
+    # of eight or a target still goes there, and before the plain pages.
+    # (12-06) It wants every place of the main's table (all_places) beside its main, never as it: the main stays the two or three
+    # places the question names (members_max caps it), and the fetched rows go only to the sections that need the whole (a rank
+    # among all, an average, a strip of every member) as the request's field (src/next_run.rs wants_beside, field_input). A failed
+    # fetch leaves the page as it was.
+    dict(name="page_short3", layers=list(story.SHORT3_LAYERS), eats=["annual", "years_2", "one_place", "one_unit", "one_freq", "last_year", "two_ends", "has_target"],
+         without=dict(condition="has_target", members=2, members_max=3, findings=3, relations=["Ranking"],
+                      why="a field of two or three members with no target: the rank of the last year, the members' lines over the years and the gap between the two ends first and last make three findings"),
+         wants=["all_places"], picks_max=SKELETON_SECTIONS, charts=[], picks=[], exposes=[], strip=False, opening=False, relation="Change"),
+    # (12-06) the named field: a question about one place (a single series: sm2 Indonesia's population, sm5 Poland's GDP). The table's other
+    # places are fetched beside it (wants all_places, src/next_flow.rs wanted_rows) and the page tells the named place set in the whole field
+    # (findings.py named_field: where it stands among all and against their average, its own line, its gap to the average: two bars, or where it
+    # crosses the average the two lines with the gap between them, the gap ribbon). It sits after
+    # page_short3 (two or three named places keep their own rows) and before the plain pages; fewer than eight members after the fetch
+    # (the table has no others) or fewer than three findings go on to one_line as before.
+    dict(name="page_named", layers=list(story.SHORT3_LAYERS), eats=["annual", "years_2", "one_place", "one_unit", "one_freq", "last_year", "two_ends", "has_target"],
+         without=dict(condition="has_target", members=8, findings=3, relations=["Ranking"],
+                      why="one named place with the table's other places fetched beside it: its rank among all and its comparison with their average, its own line over the years and its gap to the average first and last make three findings"),
+         wants=["all_places"], picks_max=SKELETON_SECTIONS, charts=[], picks=[], exposes=[], strip=False, opening=False, relation="Change"),
     # one country over the years (a table whose one place holds every row, the shape's two ends: one_country, two_ends): its line
     # from the earlier end to the later, its highest point the axis; the dek its own rise or fall between the two ends (owner
     # 11-14 16:0x item 2's line leaf; round 16: v3, r2v14, r2v17, r2v18 asked one place's change and had no page)
     dict(name="one_line", layers=["line"], eats=["annual", "one_freq", "years_2", "one_country", "one_unit", "last_year", "two_ends"],
          charts=["line"], picks=["changed"], exposes=[], main="line", relation="Change"),
     # two ends of a ten-year table: each place's change from t0 to t1 as signed bars (bars.measure change, set by layer 1),
-    # the map its level at t1; a table of one year has no two ends and goes on to column. It answers the Change relation
-    # (relation): a table step that kept another relation for the main table (a ranking of the last year) goes on to column
-    dict(name="change", layers=["bubbles", "bars", "leader_notes"],
+    # and their notes, no map (11-22: readers took a map of the level at t1 for the change); a table of one year has no two
+    # ends and goes on to column. It answers the Change relation (relation): a table step that kept another relation for the
+    # main table (a ranking of the last year) goes on to column
+    dict(name="change", layers=["bars", "leader_notes"],
          eats=["annual", "years_2", "one_place", "one_unit", "last_year", "two_ends"],
-         charts=["choropleth", "horizontal_bar", "dumbbell", "line"], picks=["changed", "claim_marks"], exposes=[], strip=True,
+         charts=["choropleth", "horizontal_bar", "dumbbell", "line"], picks=["changed", "claim_marks"], exposes=[],
          main="bars", relation="Change"),
-    # the same two ends when a place has no map point (an aggregate: World Bank's regions and the world, the EU; owner
-    # 11-19 23:1x): each place's change as signed bars alone, no map, no circles; change, whose circles and notes stand on map
-    # points, is not that shape (the flow asks for the points before it fills), as column goes on to ranked_bars. No notes
-    # yet: the change page's notes point at a map
+    # the same two ends as signed bars alone, no notes (owner 11-19 23:1x, for a place with no map point: an aggregate,
+    # World Bank's regions and the world, the EU). Since change's notes stand at its bars (11-22), change takes those
+    # places too and comes first, so no page reaches this recipe; it stays registered, a fallback
     dict(name="change_bars", layers=["bars"], eats=["annual", "years_2", "one_place", "one_unit", "last_year", "two_ends"],
-         charts=["horizontal_bar", "dumbbell", "line"], picks=["changed", "claim_marks"], exposes=[], strip=True, main="bars",
+         charts=["horizontal_bar", "dumbbell", "line"], picks=["changed", "claim_marks"], exposes=[], main="bars",
          relation="Change"),
     # one period across places: a year, or the half year or month most places have a value at (one_freq, last_year)
     # (11-13, v5 item 2: no map: it drew the bars' own values at their year; the notes point at the bars, run.bar_notes)
     dict(name="column", layers=["bars", "leader_notes"], eats=["one_freq", "one_place", "one_unit", "last_year"],
-         charts=["choropleth", "horizontal_bar"], picks=["ranked", "claim_marks"], exposes=[], strip=True, main="bars",
+         charts=["choropleth", "horizontal_bar"], picks=["ranked", "claim_marks"], exposes=[], main="bars",
          relation="Ranking"),
-    # the same period across places when a place has no map point (an aggregate the question names beside countries, the
-    # EU): the bars alone, no map; column, whose circles and notes stand on map points, is not that shape (the flow asks
-    # for the points before it fills). No notes yet: the column page's notes point at a map, as flow's
+    # the same period across places as the bars alone, no notes (for a place with no map point: an aggregate the question
+    # names beside countries, the EU). Since column's notes stand at its bars (11-22), column takes those places too and
+    # comes first, so no page reaches this recipe; it stays registered, a fallback
     dict(name="ranked_bars", layers=["bars"], eats=["one_freq", "one_place", "one_unit", "last_year"],
-         charts=["horizontal_bar"], picks=["ranked", "claim_marks"], exposes=[], strip=True, main="bars", relation="Ranking"),
+         charts=["horizontal_bar"], picks=["ranked", "claim_marks"], exposes=[], main="bars", relation="Ranking"),
     # a flow between two dimensions of one table (the registry's official pair, one unit) as a sankey across the column
     # page, under the page's header and over its source line; no notes yet (the column page's notes point at a map)
     dict(name="flow", layers=["sankey"], eats=["official_flow", "one_unit"], charts=[], picks=[], exposes=[], main="sankey",
@@ -107,17 +191,41 @@ RECIPES = [
 # step did not keep (a change asked is never drawn as a ranking); every recipe declares one (recipes), and a kept relation
 # no recipe of the data's shape answers stops the page (src/next_run.rs leaf_request) rather than drawing another.
 RELATIONS = ("Flow", "Composition", "Map", "Change", "Ranking", "Distribution")
+# The rows a recipe may want beyond its main's (recipes[].wants), a closed list: "all_places" (every place of the main's table,
+# the countries among them), "parent_aggregates" (the aggregates over them too), {"history_years": n} (the years before the
+# main's, n in all, HISTORY_YEARS), {"companion": <one of RELATIONS>}. Layer 1 (src/next_flow.rs wanted_rows) fetches them once,
+# only for a recipe whose shape is short of its without member minimum (src/next_run.rs wanted_by), or for a recipe with a
+# member most (without.members_max) whose shape stands without its condition: that one reads them beside its main as the field,
+# its main staying the places the question names (src/next_run.rs wants_beside); only a recipe that
+# declares the same wants reads them (src/next_run.rs recipe_request). It fetches by all_places, so every list holds it; a
+# companion want is refused until layer 1 fetches one, so nothing declared is silently left undone.
+WANTS = ("all_places", "parent_aggregates", "history_years", "companion")
+HISTORY_YEARS = (2, 30)
+# The shape condition that lets a blocks-only recipe answer no relation (src/next_run.rs ONE_TOTAL): a total block's page is picked
+# by its rows' shape alone.
+SHAPE_ONLY = "one_total"
 # The shape conditions each node of a recipe needs its tables to meet; a recipe's conditions hold every one its layers'
-# nodes need.
+# nodes need. rankbar ranks rows of one year (places, or a composition's categories: parts_story kinds), so it needs no one
+# place dimension or latest year of its own; a recipe that ranks places states those conditions itself.
 EATS = dict(map=["hub_origin", "one_unit"], ring=["monthly_companion"], callouts=[], legend=[], inset=[],
             bars=["one_place", "one_unit", "last_year"], bignums=["one_unit"], notes=["hub_origin", "one_unit"],
-            strip=["monthly_companion"], section_head=[], rankbar=["annual", "one_place", "one_unit", "last_year"],
+            strip=["monthly_companion"], section_head=[], rankbar=["annual", "one_unit"],
             bubbles=["one_place", "one_unit", "last_year"], bubble_key=["one_place", "one_unit", "last_year"],
-            leader_notes=["one_unit"], sankey=["official_flow", "one_unit"], stacked100=["annual", "one_unit", "composition_groups"],
+            leader_notes=["one_unit"], sankey=["official_flow", "one_unit"], stacked100=["annual", "one_unit", "composition_groups"], part_whole=["annual", "one_unit", "composition_groups"],
             line=["one_freq", "one_unit"], rank_lines=["one_freq", "one_place"],
             dumbbell=["annual", "years_2", "one_place", "one_unit", "two_ends"],
             waterfall=["annual", "one_unit", "composition_groups"],
-            waffle=["annual", "one_unit", "composition_groups"], stacked_area=["one_freq", "one_unit", "composition_groups"])
+            waffle=["annual", "one_unit", "composition_groups"], stacked_area=["one_freq", "one_unit", "composition_groups"],
+            gap_axis=["annual", "one_unit"], winners_losers=["one_unit"], event_chain=[], target_path=["annual", "one_unit"], pair_bars=["one_unit"], thesis_claims=[], risk_notes=[], small_multiples=["annual", "one_unit"], member_map=["annual", "one_unit"], change_dots=["annual", "one_unit"], rank_slope=["annual", "one_unit"], tile_map=["annual", "one_unit"], unit_grid=["annual", "one_unit"], glyph_row=["one_unit"], nest_area=["one_unit"], dot_strip=["annual", "one_unit"], gap_ribbon=["one_freq", "one_unit"], nested_circles=["one_unit"], rank_steps=["annual", "one_unit"], scatter_diag=["years_2", "one_unit"], change_diverge=["years_2", "one_unit"], slope_open=["years_2", "one_unit"], dumbbell_open=["years_2", "one_unit"], tier_map_open=["annual", "one_unit"], ladder_open=["annual", "one_unit"],
+            total_columns=["one_unit", "one_total"])
+# A node whose data a recipe builds from another shape than its own (EATS) states what it eats there (recipe -> node -> conditions):
+# the composition's story draws its set-piece sankey (findings.py SETPIECE, parts_story flow_sankey) from the story parts' sources over
+# their uses (story_parts brings them, each band a row of the uses' table), not from the official flow the flow recipe draws it from.
+# Every other recipe that draws the node is held to EATS as before.
+# The opening nodes findings.py opening_pick may put over a composition page's lead chart (OPEN_REPLACES holds part_whole, stacked100 and
+# sankey): the two-period ones (slope_open, dumbbell_open) read two periods every member shares from the rows themselves (opening_shape
+# refuses a shape that is not one), so the composition recipe, which eats no years_2, states only the unit there.
+EATS_IN = dict(composition_story=dict(sankey=["story_parts", "one_unit"], slope_open=["one_unit"], dumbbell_open=["one_unit"]))
 # The nodes whose dropped items are short notes (a note with no free place, beside the picture, not a mark of it): a page
 # goes on without some of them, each kept in its ledger, when no more than a third of the layer's notes are dropped and none
 # is the note of a place its headline names (user 11-05 10:2x (b)); a dropped item of any other node (a label on the main
@@ -133,12 +241,12 @@ WITH = dict(bubbles=["bubble_key"])
 # them from the geometry the core checked (run.py placed_layer). Every other layer of a recipe prints only from what the
 # others put (PRINTS_ONLY); the flow fills none itself (P6), so a layer that is neither refuses here. Data, not a switch.
 # The layers that put nothing into a page's request: each prints from what the recipe's other layers put.
-PRINTS_ONLY = ["callouts", "legend", "inset", "bubble_key"]
+PRINTS_ONLY = ["callouts", "legend", "inset", "bubble_key", *story.STORY_LAYERS]   # story: its sections are the request's (spec.sections)
 BINDINGS_OF_CORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "page_tree", "node-bindings.json")
 # What a shape condition reads that an earlier one writes (src/next_run.rs): each list is one need, met by any condition in
 # it standing before. A recipe that names the condition names one of each need first, or the condition can only refuse.
 NEEDS = dict(monthly_companion=[["hub_origin"], ["one_unit"]], others_single=[["hub_origin", "one_place"]],
-             last_year=[["one_place", "one_country"]], two_ends=[["last_year"]])
+             last_year=[["one_place", "one_country"]], two_ends=[["last_year"]], story_parts=[["composition_groups"]])
 
 
 def num(x):
@@ -197,7 +305,7 @@ def table():
     groups = dict(map=list(prod.MAP_ORDER), ring=list(scmp.RING_LAYERS), charts=list(prod.CHARTS), column=list(columns),
                   change=list(run.KINDS["change"][0]), flow=list(run.KINDS["flow"][0]), composition=list(run.KINDS["composition"][0]),
                   ranked_bars=list(run.KINDS["ranked_bars"][0]), change_bars=list(run.KINDS["change_bars"][0]), block_ranks=list(run.KINDS["block_ranks"][0]),
-                  composition_steps=list(run.KINDS["composition_steps"][0]), one_line=list(run.KINDS["one_line"][0]),
+                  composition_steps=list(run.KINDS["composition_steps"][0]), total_columns=list(run.KINDS["total_columns"][0]), one_line=list(run.KINDS["one_line"][0]), page_story=list(run.KINDS["page_story"][0]), page_short3=list(run.KINDS["page_short3"][0]), page_named=list(run.KINDS["page_named"][0]), composition_story=list(run.KINDS["composition_story"][0]),
                   scmp=list(scmp.SCMP_LAYERS))
     reserve = {}
     for reg in (prod.MAP_LAYERS, scmp.RING_LAYERS, columns, scmp.SCMP_LAYERS):
@@ -238,6 +346,45 @@ def none_left(r):
         raise SystemExit(f"recipes.{r['name']}: layers {left} are neither bound external (node-bindings.json recipes) nor PRINTS_ONLY")
 
 
+def wants_checked(r):
+    """A recipe's wants (WANTS): a list of known words or one-key objects, none twice, all_places among them, on a recipe of one
+    relation that goes without a condition behind a member minimum (wanted_by widens for that minimum, or, with a member most,
+    fetches the field beside the main); all_places and
+    parent_aggregates need one_place, history_years n in HISTORY_YEARS and annual or one_freq; companion is not fetched yet."""
+    if "wants" not in r:
+        return
+    w = r["wants"]
+    def bad(why):
+        raise SystemExit(f"{r['name']}: wants {w!r}; {why}")
+    if not isinstance(w, list) or not w:
+        bad(f"a list of {', '.join(WANTS)}")
+    kinds = []
+    for x in w:
+        if isinstance(x, str) and x in ("all_places", "parent_aggregates"):
+            kinds.append(x)
+        elif isinstance(x, dict) and len(x) == 1 and "history_years" in x:
+            n = x["history_years"]
+            if not (isinstance(n, int) and not isinstance(n, bool) and HISTORY_YEARS[0] <= n <= HISTORY_YEARS[1]):
+                bad(f"history_years is a whole number from {HISTORY_YEARS[0]} to {HISTORY_YEARS[1]}")
+            if not {"annual", "one_freq"} & set(r["eats"]):
+                bad("history_years needs annual or one_freq among its eats")
+            kinds.append("history_years")
+        elif isinstance(x, dict) and len(x) == 1 and "companion" in x:
+            if x["companion"] not in RELATIONS:
+                bad(f"a companion want names one of {RELATIONS}")
+            bad("a companion want is not fetched by layer 1 yet")
+        else:
+            bad(f"{x!r} is none of {', '.join(WANTS)}")
+    if len(set(kinds)) != len(kinds):
+        bad("a want is named twice")
+    if "all_places" not in kinds:
+        bad("layer 1 fetches by all_places, so the list holds it")
+    if "one_place" not in r["eats"]:
+        bad("all_places and parent_aggregates need one_place among its eats")
+    if r.get("blocks_only") or "relation" not in r or r.get("without") is None:
+        bad("only a recipe of one relation that goes without a condition behind a member minimum wants rows (no blocks-only recipe)")
+
+
 def recipes(nodes, groups):
     """RECIPES as checked, each with the nodes its layers bring (WITH) after them: each layer one its group holds and its node
     states what it eats, every condition a layer's node needs among the recipe's own, each condition after what it reads (NEEDS),
@@ -258,12 +405,33 @@ def recipes(nodes, groups):
                 raise SystemExit(f"{r['name']}: the group holds no layer {n}")
             if n not in EATS:
                 raise SystemExit(f"{r['name']}: node {n} states no shape it eats (EATS)")
-            if set(EATS[n]) - set(r["eats"]):
-                raise SystemExit(f"{r['name']}: node {n} eats {sorted(set(EATS[n]) - set(r['eats']))}, the recipe does not")
-        if r.get("relation") not in RELATIONS:
-            raise SystemExit(f"{r['name']}: relation {r.get('relation')!r}; one of {RELATIONS}, the one its page answers")
+            eats = EATS_IN.get(r["name"], {}).get(n, EATS[n])
+            if set(eats) - set(r["eats"]):
+                raise SystemExit(f"{r['name']}: node {n} eats {sorted(set(eats) - set(r['eats']))}, the recipe does not")
+        w = r.get("without")
+        if w is not None and (set(w) - {"members_max"} != {"condition", "members", "findings", "relations", "why"} or w["condition"] not in r["eats"]
+                              or not isinstance(w["relations"], list) or not set(w["relations"]) <= set(RELATIONS) - {r.get("relation")}
+                              or not all(isinstance(w[k], int) and not isinstance(w[k], bool) and w[k] >= 1 for k in ("members", "findings"))
+                              or not isinstance(w["why"], str) or not w["why"].strip()):
+            raise SystemExit(f"{r['name']}: without {w!r}; one of its eats as condition, members and findings whole numbers of 1 or more, and why")
+        # the most members the main may then hold (members_max; absent: no most): a whole number no smaller than members
+        if w is not None and "members_max" in w and not (isinstance(w["members_max"], int) and not isinstance(w["members_max"], bool)
+                                                          and w["members_max"] >= w["members"]):
+            raise SystemExit(f"{r['name']}: without members_max {w['members_max']!r}; a whole number no smaller than members ({w['members']})")
+        # the most findings its findings step may tell (picks_max; absent: layer 1's own most): a whole number in PICKS_MAX, on a recipe
+        # that has a findings step (one that goes without a condition behind a findings minimum), no smaller than that minimum
+        if "picks_max" in r and not (isinstance(r["picks_max"], int) and not isinstance(r["picks_max"], bool) and PICKS_MAX[0] <= r["picks_max"] <= PICKS_MAX[1]
+                                     and w is not None and r["picks_max"] >= w["findings"]):
+            raise SystemExit(f"{r['name']}: picks_max {r['picks_max']!r}; a whole number from {PICKS_MAX[0]} to {PICKS_MAX[1]}, on a recipe with a findings minimum no larger")
+        # a recipe answers one of RELATIONS; only a blocks-only recipe picked by the rows' shape alone (one total, SHAPE_ONLY) answers
+        # none, and then it states none
+        shape_only = r.get("blocks_only") is True and SHAPE_ONLY in r["eats"]
+        if not (r.get("relation") in RELATIONS or (shape_only and "relation" not in r)):
+            raise SystemExit(f"{r['name']}: relation {r.get('relation')!r}; one of {RELATIONS}, the one its page answers"
+                             f" (none only for a blocks-only recipe that eats {SHAPE_ONLY})")
         if r.get("blocks_only", False) not in (True, False) or (r.get("blocks_only") and "blocks" in r["eats"]):
             raise SystemExit(f"{r['name']}: blocks_only {r.get('blocks_only')!r}; true or false, and a page over the blocks is no block")
+        wants_checked(r)
         if r.get("window", []) not in ([], ["t0", "t1"]):
             raise SystemExit(f"{r['name']}: window {r['window']!r}; the one window is ['t0', 't1']")
         if r.get("window") and "change_focus" not in r["picks"]:
@@ -277,6 +445,8 @@ def recipes(nodes, groups):
                 raise SystemExit(f"{r['name']}: same_measure {pair!r}; a pair is two of its own layers")
         if r.get("strip", False) not in (True, False) or r.get("strip", False) != (r["name"] in run.STRIP_SLOT):
             raise SystemExit(f"{r['name']}: strip {r.get('strip')!r}; its page {'places' if r['name'] in run.STRIP_SLOT else 'has no slot for'} the strip (run.STRIP_SLOT)")
+        if r.get("opening", False) not in (True, False) or r.get("opening", False) != (r["name"] in run.OPENING_SLOT):
+            raise SystemExit(f"{r['name']}: opening {r.get('opening')!r}; its page {'places' if r['name'] in run.OPENING_SLOT else 'has no slot for'} an opening picture (run.OPENING_SLOT)")
         if r.get("main") != run.MAIN.get(r["name"]) or ("main" in r and r["main"] not in r["layers"]):
             raise SystemExit(f"{r['name']}: main {r.get('main')!r}; its page's main layer is {run.MAIN.get(r['name'])!r} (run.MAIN), one of its layers")
         out.append(r)
