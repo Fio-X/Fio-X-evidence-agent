@@ -132,14 +132,25 @@ esac
 chmodSync(join(STUB_DIR, "python-stub.sh"), 0o755);
 process.env.NEWSROOM_PYTHON_BIN = join(STUB_DIR, "python-stub.sh");
 
+// One module instance per environment: the copy is imported again only when some NEWSROOM_* variable differs from every
+// earlier import (343 cells; the run folder and the QA mode, set per cell, are not part of the key). Each cell still calls the extension's default export, so the
+// per-registration state lives in a fresh closure; the module-level state the cells now share is the constant caches
+// (contract text, the World Bank rank table, name lists), the tool maps that every registration overwrites by name, the
+// inline-claim queue (released in finally) and maps keyed by the artifact root (each cell has its own root).
 let loadN = 0;
+const modules = new Map(); // NEWSROOM_* snapshot -> module
+// Left out of the key: set per cell, read only at call time (the run folder inside the tool functions, the QA mode by the
+// python stub), so a module imported under another value behaves the same. Every other NEWSROOM_* variable is in the key.
+const CALL_TIME_ENV = new Set(["NEWSROOM_ARTIFACT_DIR", "NEWSROOM_TEST_QA_MODE"]);
 async function registerFor(cfg, { phase, profile } = {}) {
   for (const k of ENV_KEYS) delete process.env[k];
   process.env.NEWSROOM_TOOL_PROFILE = profile ?? cfg.profile ?? "full";
   if (phase) process.env.NEWSROOM_PHASE = phase;
   for (const [k, v] of Object.entries(cfg.env)) process.env[k] = v;
   const tools = new Map();
-  const mod = await import(`${pathToFileURL(COPY).href}?v=${++loadN}`);
+  const envKey = JSON.stringify(Object.entries(process.env).filter(([k]) => k.startsWith("NEWSROOM_") && !CALL_TIME_ENV.has(k)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  let mod = modules.get(envKey);
+  if (!mod) modules.set(envKey, (mod = await import(`${pathToFileURL(COPY).href}?v=${++loadN}`)));
   mod.default(new Proxy({}, { get: (_, key) => (key === "registerTool" ? (tool) => tools.set(tool.name, tool) : () => {}) }));
   return tools;
 }
@@ -1031,6 +1042,7 @@ for (const d of disagreements) { failures += 1; console.log(`  DISAGREE case ${d
 console.log(`  audit files changed by refused calls (allowed): ${[...auditSeen].join(", ") || "none"}`);
 console.log(`  allowed audit logs: ${ALLOWED_AUDIT.map(String).join(", ")}`);
 console.log(`  duckdb: ${spawnSync(process.env.NEWSROOM_DUCKDB_BIN || "duckdb", ["--version"], { encoding: "utf8" }).stdout?.trim() || "not found"}`);
+console.log(`  module imports: ${loadN} (one per distinct NEWSROOM_* environment)`);
 console.log(`\nspeed-switch gates: ${failures ? `${failures} problem(s) -- FAIL` : "PASS"} in ${((Date.now() - T0) / 1000).toFixed(1)} s`);
-if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ results, disagreements, seconds: (Date.now() - T0) / 1000, auditSeen: [...auditSeen] }, null, 1));
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ results, disagreements, seconds: (Date.now() - T0) / 1000, imports: loadN, auditSeen: [...auditSeen] }, null, 1));
 process.exit(failures ? 1 : 0);

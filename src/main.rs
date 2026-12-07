@@ -29,6 +29,10 @@ mod llm;
 mod model_fake;
 mod model_timing;
 mod next_companion;
+#[cfg_attr(not(test), allow(dead_code))]
+// numbers quoted from archived documents: the check and its tests only, no page reads it yet
+mod next_docquote;
+mod next_docsources;
 #[cfg(test)]
 mod next_drive;
 #[allow(dead_code)]
@@ -55,6 +59,7 @@ mod next_render;
 mod next_run;
 mod next_sayings;
 mod next_serve;
+mod next_targets;
 mod next_tree;
 mod next_tree_gen;
 mod next_visual;

@@ -573,6 +573,141 @@ const CHANGE: &str = "change";
 const CHANGE_WORDS: [(&str, &[&str]); 2] =
     [("up", &["line.note.up"]), ("down", &["line.note.down"])];
 
+/// Two relations a note states of two value facts by their quantity (12-01, the composition page's notes: a part against the
+/// rest of the whole, the first against the second, a value against the mean), each judged by its own rule (quantity_holds), kept
+/// apart from RELATIONS as CHANGE is (an h1 may hold their words bare: a title of "times" or "gap" states no relation):
+///   times  the element prints the quotient data-a / data-b (data-b not 0), and its words hold the times word;
+///   diff   it prints the difference data-a - data-b, and its words hold one of the difference words.
+const TIMES: &str = "times";
+const DIFF: &str = "diff";
+const QUANTITY_WORDS: [(&str, &[&str]); 2] = [
+    ("times", &["cmp.times"]),
+    (
+        "diff",
+        &[
+            "cmp.diff.gap",
+            "cmp.diff.more",
+            "cmp.diff.less",
+            "cmp.diff.higher",
+            "cmp.diff.lower",
+        ],
+    ),
+];
+
+/// quantity_holds: an element with data-cmp "times" or "diff" (QUANTITY_WORDS) names two facts the request defines, data-a and
+/// data-b, whose computed values (layer 1's, from the data rows by their definitions) give the quotient a / b or the difference
+/// a - b; the element prints a ledger entry of another fact whose computed value is that quantity (to PARTS_NOISE, relative),
+/// at least one of the two's own codes (operand_codes) by its name row and no other code of that row (a note stands beside one of
+/// them: an end note at its bar), and the relation's words outside its printed sources. data-b at 0 refuses a quotient. A note
+/// that names one of two coded operands stands at the other's row: its data-at (the code of the bar it sits on, the leaf's
+/// mark) is the unnamed one's code, else both are named (68 12-01 04:1x: a multiple beside a bar that is not its operand reads as
+/// that bar's). One line per finding.
+#[allow(clippy::too_many_arguments)]
+fn quantity_holds(
+    shown: &str,
+    body: &str,
+    rel: &str,
+    (a, b): (Option<&str>, Option<&str>),
+    at: Option<&str>,
+    ledger: &BTreeMap<String, String>,
+    spec: &Spec,
+    facts: &[Fact],
+) -> Vec<String> {
+    let (Some(ka), Some(kb)) = (
+        a.and_then(|a| fact_key(a, spec)),
+        b.and_then(|b| fact_key(b, spec)),
+    ) else {
+        return vec![format!(
+            "{shown:?}: data-cmp {rel:?} with no data-a and data-b the request defines"
+        )];
+    };
+    let value = |k: &str| facts.iter().find(|f| f.key == k).map(|f| f.v);
+    let (Some(va), Some(vb)) = (value(ka), value(kb)) else {
+        return vec![format!("{shown:?}: {ka} or {kb} has no computed value")];
+    };
+    if rel == TIMES && vb == 0.0 {
+        return vec![format!("{shown:?}: {kb} is 0, no quotient of it")];
+    }
+    let want = if rel == TIMES { va / vb } else { va - vb };
+    let mut off = Vec::new();
+    let seen = printed(body);
+    // a printed entry of another fact whose computed value is that quantity (to float noise: layer 1 works both out from the
+    // same rows); its text is the number check's
+    let reads = |src: &str| {
+        let base = src.strip_prefix("fact:").and_then(|k| k.split('.').next());
+        base.is_some_and(|k| k != ka && k != kb)
+            && ledger.contains_key(src)
+            && base
+                .and_then(value)
+                .is_some_and(|v| (v - want).abs() <= PARTS_NOISE * want.abs().max(1.0))
+    };
+    if !seen.iter().any(|p| reads(p)) {
+        off.push(format!(
+            "{shown:?}: it prints no entry that reads {rel} of {ka} and {kb} ({want})"
+        ));
+    }
+    // the names: a note stands beside one of the two (an end note at its bar, whose row's name labels it), so it names at least
+    // one of the codes the two have; and no other code of the name rows it names them by (a number set against a third member)
+    let codes = match operand_codes(ka, kb, spec) {
+        Ok(codes) => codes,
+        Err(why) => {
+            off.push(format!("{shown:?}: {why}"));
+            return off;
+        }
+    };
+    let named: Vec<(&str, &str)> = seen
+        .iter()
+        .filter(|p| p.starts_with(LABEL_SRC))
+        .filter_map(|p| p.rsplit_once(':'))
+        .collect();
+    let rows: Vec<&str> = named
+        .iter()
+        .filter(|(_, c)| codes.iter().any(|x| x == c))
+        .map(|(row, _)| *row)
+        .collect();
+    if !codes.is_empty() && rows.is_empty() {
+        off.push(format!(
+            "{shown:?}: it names neither of the codes {codes:?} of {ka} and {kb}"
+        ));
+    }
+    if let Some((_, c)) = named
+        .iter()
+        .find(|(row, c)| rows.contains(row) && !codes.iter().any(|x| x == c))
+    {
+        off.push(format!(
+            "{shown:?}: it names {c}, a code of neither {ka} nor {kb}"
+        ));
+    }
+    // one of two coded operands unnamed: the note stands at that one's row (data-at), the bar naming it
+    let unnamed: Vec<&String> = codes
+        .iter()
+        .filter(|c| !named.iter().any(|(row, n)| rows.contains(row) && n == c))
+        .collect();
+    if codes.len() == 2 && unnamed.len() == 1 && at != Some(unnamed[0].as_str()) {
+        off.push(match at {
+            None => format!(
+                "{shown:?}: it names one of {codes:?} and stands at no row (data-at): it names both"
+            ),
+            Some(row) => format!(
+                "{shown:?}: it leaves {} unnamed but stands at {row}'s row, not at {}'s",
+                unnamed[0], unnamed[0]
+            ),
+        });
+    }
+    let table = word_table();
+    let said = text_outside(body, "data-src");
+    let words = QUANTITY_WORDS
+        .iter()
+        .filter(|(r, _)| *r == rel)
+        .flat_map(|(_, keys)| keys.iter())
+        .filter_map(|k| table[*k].as_str())
+        .filter(|w| !w.is_empty());
+    if !words.into_iter().any(|w| said.contains(w)) {
+        off.push(format!("{shown:?}: its words state no {rel} comparison"));
+    }
+    off
+}
+
 /// The words of a change's direction ("up" or "down"): each of its word-table phrases as the words between its slots
 /// ({base}, {v}: printed sources, left out of the text the check reads), non-empty, in their order.
 fn change_words(dir: &str) -> Vec<Vec<String>> {
@@ -1451,6 +1586,57 @@ fn member_code(key: &str, spec: &Spec) -> Option<String> {
         .map(str::to_string)
 }
 
+/// The member codes of a quantity note's two operands (quantity_holds): a share family's code where an operand is a share of
+/// one (share_family); else, where both operands read a filter, each one's value on the one dimension their two filters differ
+/// on, where it is one code (a mean's list of codes names no member). A story page's value facts read {the fixed dimensions,
+/// by: code} (findings.py filt), so a filter's first value is a fixed dimension such as freq, never the member: member_code's
+/// reading would make both codes that one ("A") and refuse every such note. Two filters that differ on no dimension or on more
+/// than one refuse: the note's two operands then have no one member each. An operand with no filter (a fact of facts) has no
+/// code.
+fn operand_codes(ka: &str, kb: &str, spec: &Spec) -> Result<Vec<String>, String> {
+    let share = |k: &str| {
+        share_family(k, spec)
+            .into_iter()
+            .find(|(x, _)| *x == k)
+            .map(|(_, c)| c)
+    };
+    let filter = |k: &str| {
+        spec.facts
+            .iter()
+            .find(|(x, _)| x == k)
+            .and_then(|(_, q)| q["filter"].as_object())
+    };
+    let (sa, sb) = (share(ka), share(kb));
+    if sa.is_some() && sb.is_some() {
+        return Ok([sa, sb].into_iter().flatten().collect());
+    }
+    let (Some(fa), Some(fb)) = (filter(ka), filter(kb)) else {
+        return Ok([sa, sb].into_iter().flatten().collect());
+    };
+    let mut dims: Vec<&String> = fa
+        .keys()
+        .chain(fb.keys())
+        .filter(|d| fa.get(*d) != fb.get(*d))
+        .collect();
+    dims.sort();
+    dims.dedup();
+    let [dim] = dims.as_slice() else {
+        return Err(format!(
+            "the filters of {ka} and {kb} differ on {} dimensions ({dims:?}), not on one: no one member each",
+            dims.len()
+        ));
+    };
+    let code = |f: &serde_json::Map<String, Value>| {
+        f.get(dim.as_str())
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    };
+    Ok([sa.or_else(|| code(fa)), sb.or_else(|| code(fb))]
+        .into_iter()
+        .flatten()
+        .collect())
+}
+
 /// The fact key a ledger src prints (`fact:<k>.n`, `fact:<k>.r` its display part, or `fact:<k>`), when `k` is a fact the
 /// request defines.
 fn fact_key<'a>(src: &str, spec: &'a Spec) -> Option<&'a str> {
@@ -1541,6 +1727,21 @@ pub fn check_relations(
         // a change of one series between two periods, judged by its own rule (change_holds), no set compared over
         if rel == CHANGE {
             off.extend(change_holds(&shown, body, e.attr("data-a"), spec, facts));
+            continue;
+        }
+        // a quotient or a difference of two facts, judged by its own rule (quantity_holds), no set compared over
+        if rel == TIMES || rel == DIFF {
+            let ab = (e.attr("data-a"), e.attr("data-b"));
+            off.extend(quantity_holds(
+                &shown,
+                body,
+                rel,
+                ab,
+                e.attr("data-at"),
+                ledger,
+                spec,
+                facts,
+            ));
             continue;
         }
         let srcs: Vec<&str> = std::iter::once(e.attr("data-a"))
@@ -1864,6 +2065,98 @@ pub fn check_accent_named(html: &str) -> Vec<String> {
         .collect()
 }
 
+/// question_lead (user 12-03 22:40: the h1 may be a question or a label, the finding goes in the lead, program-checked and
+/// no looser than on other pages): on a page whose first h1 asks (a question mark, full-width or ASCII, or a next_flow::QUESTION_WORDS
+/// word, jihu "almost" being none, as next_flow question_word reads a title), the dek (p.dek) states the finding in its first sentence
+/// (up to the first full-width full stop outside a tag, else the whole dek): it prints a number from the data (an element whose data-src is a
+/// fact, `fact:key` or a `.n`, `.r` part, not its time `.t` or `.t.y`; a name or a period is none) and its words outside the
+/// marked elements hold a comparison word (next_knowledge LEAD_COMPARE_ZH) once the compounds that compare nothing
+/// (COMPARE_FREE_ZH: zhanbi "share", zuijin "recent") are read as spaces. Where the lead marks its comparison (data-cmp) check_relations rechecks it; a lead
+/// that does not mark one (the story pages': their lead's template passed lead_gap at the text step) is held to the number and the word.
+/// The page-side counterpart of next_flow lead_gap, which holds the lead's template; ported, not called, since the visual
+/// group reaches another group's functions only through its command (rule one), and reads its constants as vocabulary.
+/// A label h1 is held the same (the approval names both): a colon label (a full-width colon or a :, as findings.py's
+/// story.column.h1_label "{measure}: {scope}" and h1_label_catch "{measure}: {X} is catching up with {Y}", or the run's block label
+/// "population: trend over the years") that prints no number from the data (no fact, as the lead's) and states no relation (no data-cmp or
+/// data-claim inside it: a headline the leaf made from a finding). A conclusion h1 (a number in it, a marked relation, or no
+/// colon: "oil is Germany's largest energy source") is out of scope. The colons are next_flow LABEL_COLONS, read as vocabulary, so the text
+/// step's colon_label calls the same titles labels. One line, the first gap, or none.
+pub fn check_question_lead(html: &str) -> Vec<String> {
+    let els = elements(html);
+    let Some(h1) = els.iter().find(|e| e.name == "h1") else {
+        return Vec::new();
+    };
+    let fact = |s: &str| s.starts_with("fact:") && !s.ends_with(".t") && !s.ends_with(".t.y");
+    let title = text_outside(&html[h1.inner.clone()], "\0");
+    let unasked = title.replace("\u{51e0}\u{4e4e}", ""); // jihu (almost) asks nothing
+    let asks = title.contains(['\u{ff1f}', '?'])
+        || crate::next_flow::QUESTION_WORDS
+            .iter()
+            .any(|w| unasked.contains(*w));
+    let labels = title.contains(crate::next_flow::LABEL_COLONS)
+        && !elements(&html[h1.inner.clone()])
+            .iter()
+            .filter_map(|e| e.attr("data-src"))
+            .any(fact)
+        && !els.iter().any(|e| {
+            (e.attr("data-cmp").is_some() || e.attr("data-claim").is_some())
+                && h1.inner.contains(&e.inner.start)
+        });
+    let kind = if asks {
+        "a question"
+    } else if labels {
+        "a label"
+    } else {
+        return Vec::new();
+    };
+    let Some(dek) = els.iter().find(|e| {
+        e.name == "p"
+            && e.attr("class")
+                .is_some_and(|c| c.split_whitespace().any(|w| w == "dek"))
+    }) else {
+        return vec![format!(
+            "h1: {kind}, and the page has no lead (p.dek) to state the finding"
+        )];
+    };
+    let lead = &html[dek.inner.clone()];
+    let (mut at, mut end) = (0, lead.len());
+    while at < lead.len() {
+        if lead[at..].starts_with('<') {
+            at += tag_end(&lead[at..]).map_or(lead.len() - at, |e| e + 1);
+            continue;
+        }
+        let next = lead[at..].find('<').map_or(lead.len(), |i| at + i);
+        if let Some(i) = lead[at..next].find('\u{3002}') {
+            end = at + i + '\u{3002}'.len_utf8();
+            break;
+        }
+        at = next;
+    }
+    let first = &lead[..end];
+    let marked = elements(first);
+    let words = |list: &'static str| {
+        list.split(|c: char| !c.is_alphanumeric() && c != '_')
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+    };
+    let said = words(crate::next_knowledge::COMPARE_FREE_ZH)
+        .into_iter()
+        .fold(text_outside(first, "data-src"), |t, free| {
+            t.replace(free, " ")
+        });
+    let gap = if !marked.iter().filter_map(|e| e.attr("data-src")).any(fact) {
+        " prints no number from the data (no fact in the first sentence)"
+    } else if !words(crate::next_knowledge::LEAD_COMPARE_ZH)
+        .iter()
+        .any(|w| said.contains(*w))
+    {
+        " holds no comparison word"
+    } else {
+        return Vec::new();
+    };
+    vec![format!("h1: {kind}, and its lead{gap}")]
+}
+
 /// The words a title's claim is read by (check_claims): a check vocabulary, never printed by the core. The leaf gets the
 /// same lists on its page line (claim_words), so it keeps the finding's headline before this check could refuse.
 ///   max   a claim's words hold one of these;
@@ -1964,7 +2257,8 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "facts::leaf_refs",
         ],
     ),
-    // every fact recomputed from the request rows by its declared query (ops value, share, change, ...)
+    // every fact recomputed from the request rows by its declared query (ops value, share, change, ...); a request constant
+    // held to the question's own characters, number and unit, its question the run's as layer 1 keeps it
     (
         "fact_recompute",
         "",
@@ -1976,6 +2270,10 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "facts::member_fmt",
             "facts::printed_value",
             "facts::minus_family",
+            "facts::year_of",
+            "facts::of_facts_over_years",
+            "facts::period_totals",
+            "facts::over_periods",
             "facts::select",
             "facts::word",
             "facts::members",
@@ -1992,9 +2290,18 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "facts::abs",
             "facts::gcd",
             "facts::eq",
+            "facts::request_const_value",
+            "facts::request_consts_asked",
+            "facts::request_span",
+            "facts::question_number",
+            "facts::question_zh_number",
+            "facts::question_number_alone",
+            "facts::question_unit_after",
+            "facts::question_unit_fits",
         ],
     ),
-    // every ledger entry recomputed and reprinted (its text, bare .n and display .r parts, ticks, periods, dates, names)
+    // every ledger entry recomputed and reprinted (its text, bare .n, display .r and width .w/.wu parts, ticks, periods, dates,
+    // names)
     (
         "ledger_recheck",
         "",
@@ -2003,6 +2310,7 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "facts::read_entry",
             "facts::reads_back",
             "facts::leaf_ledger",
+            "facts::value_year",
             "facts::who",
             "facts::text",
             "facts::scaled",
@@ -2013,13 +2321,37 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "facts::tlabel",
             "facts::num",
             "facts::display",
+            "facts::width_parts",
+            "facts::adds_up",
+            "facts::fact_query",
+            "facts::group_of",
+            "facts::whole",
+            "facts::big_suffix",
             "facts::ticks",
+            "facts::tick0",
             "facts::periods",
             "facts::months",
             "facts::halves",
             "facts::date_parts",
             "facts::wording_segs",
+            "facts::scene_recheck",
+            "facts::scene_drawn_off",
+            "facts::query_time",
+            "facts::scene_columns_off",
+            "facts::scene_lit_off",
+            "facts::declared_off",
+            "facts::lit_tally_off",
+            "facts::lit_proportion_off",
+            "facts::request_const_text",
+            "facts::request_plain",
         ],
+    ),
+    // units_bound: each fact printed in one unit on a page (its format's, or its display group's width parts'), and each
+    // data row its keys read (two keys of one row print one number)
+    (
+        "units_bound",
+        "",
+        &["ledger::check_units_bound", "facts::data_row"],
     ),
     // relation_holds: data-cmp max, next, gt over the set the request's definitions give, each named by its code's row
     (
@@ -2043,6 +2375,12 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "ledger::change_words",
             "ledger::says_in_order",
         ],
+    ),
+    // data-cmp times, diff: the quotient or the difference of two facts, each judged from the facts as computed
+    (
+        "quantity",
+        "next_ledger::QUANTITY_WORDS",
+        &["ledger::quantity_holds", "ledger::operand_codes"],
     ),
     // design-1119-notes-relations 2.1: the parts of one whole (shares over its total row) and the rest no part holds
     ("share_parts", "", &["ledger::share_parts"]),
@@ -2081,6 +2419,8 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
         ],
     ),
     ("accent_named", "", &["ledger::check_accent_named"]),
+    // question_lead (user 12-03 22:40): a question or a colon-label h1's lead states the finding (a fact, a comparison word, data-cmp)
+    ("question_lead", "", &["ledger::check_question_lead"]),
     // names_drawn (planted errors 11-13): the h1 and the dek name places only by their name rows, places the page draws
     (
         "names_drawn",
@@ -2110,6 +2450,9 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "tree_gen::no_word",
             "tree_gen::codes_in",
             "tree_gen::filter_codes",
+            "tree_gen::reads_absent",
+            "tree_gen::present_candidates",
+            "tree_gen::path_held",
         ],
     ),
     (
@@ -2177,6 +2520,7 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
         &[
             "tree::recipe_roles",
             "tree::reference_legend_gaps",
+            "tree::leaf_recipe_gaps",
             "tree::reference_legend",
             "tree::element_at",
             "tree::pieces",
@@ -2289,6 +2633,7 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
         "next_tree::FIELD_KINDS",
         &[
             "tree::rows_frame_problem",
+            "tree::refs_problem",
             "tree::circle_bound_problems",
             "tree::circles_registry_problems",
             "tree::load_registry",
@@ -2366,6 +2711,7 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "tree::signed_room",
             "tree::rows_frame",
             "tree::signed_bars",
+            "tree::ref_x",
             "tree::merc",
             "tree::fit",
             "tree::project",
@@ -2476,14 +2822,18 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
     // the registry's checks put on the page tree, per page and per external node
     ("tree_gen.registry_checks", "", &["tree_gen::checks_of"]),
     // a declaration the generator computes, else refused: the page input paths and knobs it reads, its dec_rule,
-    // fmt_change, rows rule, line segments and frame headings, its numbers, the select its items follow
+    // fmt_change, rows rule, line segments and frame headings, its numbers, the select its items follow, its concentration
+    // (the top n's share of the whole as facts the ledger recomputes, only over code sets a select of the page holds)
     (
         "tree_gen.declaration",
         "",
         &[
+            "tree_gen::concentration_of",
+            "facts::concentration_facts",
             "tree_gen::sub",
             "tree_gen::declares",
             "tree_gen::held_decimals",
+            "tree_gen::in_filter",
             "tree_gen::dec_of",
             "tree_gen::change_fmt",
             "tree_gen::printed_raise",
@@ -2518,7 +2868,8 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
         ],
     ),
     // the page's finding (node finding): the first case that holds over the core's selects, no finding on a tie, an unnamed
-    // code or a fact the page lacks; declared again over the finished fill at draw, its facts, reads, words and accent held
+    // code or a fact the page lacks; declared again over the finished fill at draw, its facts, reads, words and accent held;
+    // a threshold question's finding (members past the number it gives) in its place, held the same way
     (
         "tree_gen.finding",
         "",
@@ -2526,6 +2877,8 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
             "tree_gen::finding_declared",
             "tree_gen::walk",
             "tree_gen::finding_recheck",
+            "tree_gen::threshold_declared",
+            "tree_gen::threshold_recheck",
             "ledger::ratio_free_unit",
         ],
     ),
@@ -2579,6 +2932,21 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
     ),
     // an illustration strip is line art in the page's colours only, as wide as asked
     ("leaf.strip", "", &["leaf::strip_faults", "leaf::strip"]),
+    // the opening picture and the further pictures its reply gives, each one a hero's shapes only, as wide as asked
+    (
+        "leaf.hero",
+        "",
+        &[
+            "leaf::hero_faults",
+            "leaf::hero",
+            "leaf::hero_all",
+            "leaf::hero_reply",
+            "leaf::hero_drawn",
+            "leaf::ask_coded",
+        ],
+    ),
+    // the story findings child answers in time and does not refuse; what it declares is checked as any fact (next_facts)
+    ("leaf.story", "", &["leaf::story"]),
     // the bake changes no text and no mark of the page
     ("leaf.bake_keeps_text", "", &["leaf::bake", "leaf::read"]),
     // the whole page as written: no placeholder left, no month read from two periods, the ready script Rust's alone
@@ -2600,8 +2968,13 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
         &["leaf::places_answered", "leaf::entry_places"],
     ),
     // a page for a country group says the member basis its request keeps (knowledge group words), year and count from its
-    // entries, the count at that year and over the members only
-    ("leaf.member_basis", "", &["leaf::basis_said"]),
+    // entries, the count at that year and over the members only; a member left out for asking the first or the last n held
+    // to a value no better than any drawn (cut_said)
+    (
+        "leaf.member_basis",
+        "",
+        &["leaf::basis_said", "leaf::cut_said"],
+    ),
     // the group command (next_visual.rs): each external layer prints the geometry the core placed
     (
         "visual.drawn_check",
@@ -2624,8 +2997,20 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
         "",
         &["visual::one_mark_per_period"],
     ),
+    // a leaf line declared with conditions (lines_when) prints only where they hold over the computed facts (CONDITIONS,
+    // recomputed by the core, shares read as the page prints pct); a line held back is a dropped ledger entry
+    (
+        "visual.lines_held",
+        "next_tree::CONDITIONS",
+        &["visual::lines_held"],
+    ),
     // the strip's piece set in the page palette's colours
     ("visual.strip_palette", "", &["visual::illus_strip"]),
+    (
+        "visual.hero_pieces",
+        "",
+        &["visual::illus_hero", "visual::pick_set"],
+    ),
     // the map label points the binary embeds: each on the globe, else the table is refused
     ("visual.label_points", "", &["visual::label_points"]),
     // a fill of a registered recipe: no stray knob, every named row a name row with a text, every map point a table's
@@ -2681,7 +3066,15 @@ pub const CHECK_REGISTRY: &[(&str, &str, &[&str])] = &[
 /// declarations and expansions the checks then hold, child processes, and the chart matcher's ranking.
 #[allow(dead_code)] // read by its test and by scripts/reuse_rate.py
 pub const CHECK_HELPERS: &[&str] = &[
+    // the parts table's total code, which tree_gen reads for a sankey's measure name row (no check)
+    "tree::total_code",
+    "visual::default_set",
+    "visual::measure_family",
+    // layer 1's record of the opening picture it placed, kept with the page's knobs (no check)
+    "visual::drawn_record",
     "tree_gen::page_scale",
+    "tree_gen::code_ok",
+    "tree_gen::tree_tables",
     "ledger::name_src",
     "ledger::point_entry",
     "ledger::dropped_entry",
@@ -2749,6 +3142,7 @@ pub const CHECK_HELPERS: &[&str] = &[
     "leaf::sampled",
     "leaf::node",
     "leaf::python",
+    "leaf::drawn_as", // the scene names of the pieces the page was given, passed on as the child said them: no check
     "leaf::leaves",
     "leaf::word",
     "leaf::words",
@@ -3093,6 +3487,103 @@ pub fn check_claims(
     off
 }
 
+/// units_bound: one number, one unit on a page. Each `fact:` entry the page prints (data-src) is in the unit of the form it
+/// prints, read from the page's ledger alone: a fact's text (`fact:<k>`), its bare number (`.n`) and its display part (`.r`)
+/// in its format's unit (what `fact:<k>` prints after `fact:<k>.n`), its width parts in the words (`.w`, `.wu`, next_facts
+/// width_parts) in its words' display group's (what `.wu` prints after `.w`: a large-number unit, or the format's own) and its
+/// width parts in the pictures (`.p`, `.pu`) in its pictures' group's (what `.pu` prints after `.p`). A fact printed in two units
+/// (129.0 wan GWh in a headline, 1,290,450.0 under a picture's GWh) refuses: a reader takes the two for two numbers. A
+/// period, a tick or any other part is no form of the number and is not read, nor is a form whose unit the ledger does not
+/// give (check_numbers holds every printed entry to the ledger). One line per fact; empty when each fact keeps one unit. A
+/// page with no width part has every fact in its format's unit, so this check reads more only where a display group stands.
+/// Two keys that read one data row (`row_of`, next_facts::data_row: a headline's fact and a picture's fact declared apart, or
+/// a family's member and a single value at its code) print one number too: a row printed in two units refuses with one line
+/// a row, unless one key alone prints every one of those units (its own line says it).
+pub fn check_units_bound(
+    html: &str,
+    ledger: &BTreeMap<String, String>,
+    row_of: impl Fn(&str) -> Option<String>,
+) -> Vec<String> {
+    const AT: &str = "data-src=\"";
+    let tail = |whole: String, bare: String| -> Option<String> {
+        let (w, b) = (ledger.get(&whole)?, ledger.get(&bare)?);
+        w.strip_prefix(b.as_str()).map(|u| u.trim().to_string())
+    };
+    // fact key -> unit -> the first src printing it in that unit
+    let mut units: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for src in html
+        .match_indices(AT)
+        .filter_map(|(i, _)| html[i + AT.len()..].split('"').next())
+    {
+        let Some(rest) = src.strip_prefix(crate::next_facts::FACT_SRC) else {
+            continue;
+        };
+        let part = [".wu", ".w", ".pu", ".p", ".n", ".r"]
+            .into_iter()
+            .find(|p| rest.ends_with(p) && ledger.contains_key(&src[..src.len() - p.len()]));
+        // the side a width part is of: its tails (number alone, with its group's unit)
+        let (key, wide) = match part {
+            Some(p) if p.starts_with(".w") => (&rest[..rest.len() - p.len()], Some((".w", ".wu"))),
+            Some(p) if p.starts_with(".p") => (&rest[..rest.len() - p.len()], Some((".p", ".pu"))),
+            Some(p) => (&rest[..rest.len() - p.len()], None),
+            // a fact's text: its key has a bare number beside it
+            None if ledger.contains_key(&format!("{src}.n")) => (rest, None),
+            None => continue,
+        };
+        let fact = format!("{}{key}", crate::next_facts::FACT_SRC);
+        let unit = match wide {
+            Some((bare, with_unit)) => tail(format!("{fact}{with_unit}"), format!("{fact}{bare}")),
+            None => tail(fact.clone(), format!("{fact}.n")),
+        };
+        if let Some(u) = unit {
+            units
+                .entry(key.to_string())
+                .or_default()
+                .entry(u)
+                .or_insert_with(|| src.to_string());
+        }
+    }
+    // data row -> unit -> the first src printing it in that unit, over every key of the row
+    let mut rows: BTreeMap<String, (BTreeMap<String, String>, Vec<&String>)> = BTreeMap::new();
+    for (key, by) in &units {
+        let Some(row) = row_of(key.as_str()) else {
+            continue;
+        };
+        let (at, keys) = rows.entry(row).or_default();
+        keys.push(key);
+        for (u, src) in by {
+            at.entry(u.clone()).or_insert_with(|| src.clone());
+        }
+    }
+    let mut off: Vec<String> = units
+        .iter()
+        .filter(|(_, by)| by.len() > 1)
+        .map(|(key, by)| {
+            let said: Vec<String> = by.iter().map(|(u, src)| format!("{src} in {u:?}")).collect();
+            format!(
+                "units: the fact {key} prints in {} units on one page ({}); one number takes one unit",
+                by.len(),
+                said.join(", ")
+            )
+        })
+        .collect();
+    for (row, (at, keys)) in rows {
+        if at.len() < 2 || keys.iter().any(|k| units[*k].len() == at.len()) {
+            continue;
+        }
+        let said: Vec<String> = at
+            .iter()
+            .map(|(u, src)| format!("{src} in {u:?}"))
+            .collect();
+        off.push(format!(
+            "units: the data row {row} prints in {} units on one page ({}); one number takes one unit",
+            at.len(),
+            said.join(", ")
+        ));
+    }
+    off
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3113,6 +3604,144 @@ mod tests {
         assert!(!h1_states_relation(
             "<p class=\"dek\"><span data-cmp=\"next\">x</span></p>"
         ));
+    }
+
+    const ASKS: &str = "<h1>德国能源从哪来、到哪去？</h1>";
+
+    /// question_lead (user 12-03 22:40): a question h1's lead refuses without a fact, without a comparison word (zhanbi "share" is
+    /// none), and a page with no lead at all.
+    #[test]
+    fn a_question_h1_refuses_a_lead_that_states_no_finding() {
+        let off = |dek: &str| check_question_lead(&format!("{ASKS}<p class=\"dek\">{dek}</p>"));
+        assert!(
+            off("从来源到去向，看最大的流量。").iter().any(|f| f
+                == "h1: a question, and its lead prints no number from the data (no fact in the first sentence)"),
+            "no fact: {:?}",
+            off("从来源到去向，看最大的流量。")
+        );
+        let bare = r#"<span data-cmp="next" data-a="fact:a" data-b="fact:b"><span data-src="fact:a">60,699</span> 千吨油当量</span>。"#;
+        assert!(
+            off(bare)
+                .iter()
+                .any(|f| f.contains("holds no comparison word")),
+            "no comparison word: {:?}",
+            off(bare)
+        );
+        let lead_less = check_question_lead(&format!("{ASKS}<svg><text>x</text></svg>"));
+        assert!(
+            lead_less
+                .iter()
+                .any(|f| f
+                    == "h1: a question, and the page has no lead (p.dek) to state the finding"),
+            "no lead: {lead_less:?}"
+        );
+        let share = r#"<span data-cmp="next" data-a="fact:a" data-b="fact:b"><span data-src="fact:a">3</span> 的占比</span>。"#;
+        assert!(
+            off(share)
+                .iter()
+                .any(|f| f.contains("holds no comparison word")),
+            "占比 compares nothing: {:?}",
+            off(share)
+        );
+    }
+
+    /// question_lead: a question h1 over a lead whose first sentence prints a fact, compares and marks it passes; a
+    /// conclusion h1 is out of scope, whatever its dek.
+    #[test]
+    fn a_question_h1_passes_over_a_lead_that_states_the_finding() {
+        let stated = r#"<p class="dek"><span data-cmp="next" data-a="fact:a" data-b="fact:b"><span data-src="name:zh_names:siec:O4000XBIO">石油</span> <b class="n"><span data-src="fact:a">60,699</span></b> 千吨油当量，比第二名高（<span data-src="fact:b">45,028</span>），是它的 1.3 倍</span>。</p>"#;
+        let off = check_question_lead(&format!("{ASKS}{stated}"));
+        assert!(off.is_empty(), "stated: {off:?}");
+        // This case once passed as out of scope. The approval (12-03 22:40) names the question and the label h1 alike: the
+        // finding goes in the lead. A colon label over a dek that prints no fact now refuses.
+        let label =
+            check_question_lead("<h1>德国能源：来源与去向</h1><p class=\"dek\">从来源到去向。</p>");
+        assert_eq!(
+            label,
+            ["h1: a label, and its lead prints no number from the data (no fact in the first sentence)"],
+            "label: {label:?}"
+        );
+        let conclusion = check_question_lead(
+            "<h1>石油是德国最大的能源来源</h1><p class=\"dek\">从来源到去向。</p>",
+        );
+        assert!(conclusion.is_empty(), "conclusion: {conclusion:?}");
+        // a story page's lead marks no comparison (its template passed the text step's lead_gap): the number and the word are what it is held to
+        let unmarked = check_question_lead(&format!(
+            "{ASKS}<p class=\"dek\"><span data-src=\"fact:a\">60,699</span> 比第二名高。</p>"
+        ));
+        assert!(unmarked.is_empty(), "unmarked: {unmarked:?}");
+    }
+
+    /// question_lead (user 12-03 22:40, the question and the label alike): a colon-label h1 refuses a lead whose first
+    /// sentence prints no fact, one that prints a fact and compares nothing, a fact only after the first sentence, and a
+    /// page with no lead; it passes a lead whose first sentence prints a fact, compares and marks it. A colon h1 that
+    /// prints a number or marks a relation states its conclusion and stays out of scope.
+    #[test]
+    fn a_label_h1_is_held_to_the_lead_as_a_question_h1_is() {
+        const LABEL: &str = "<h1>德国能源：来源与去向</h1>";
+        const CATCH: &str = r#"<h1>老年人口：<span data-src="name:zh_names:iso2:CN">中国</span>在追<span data-src="name:zh_names:iso2:US">美国</span></h1>"#;
+        let with =
+            |h1: &str, dek: &str| check_question_lead(&format!("{h1}<p class=\"dek\">{dek}</p>"));
+        let no_fact = with(CATCH, "老年人口占比一路走高。");
+        assert_eq!(
+            no_fact,
+            ["h1: a label, and its lead prints no number from the data (no fact in the first sentence)"],
+            "no fact: {no_fact:?}"
+        );
+        let no_word = with(
+            LABEL,
+            r#"<span data-src="name:zh_names:siec:O4000XBIO">石油</span> <b class="n"><span data-src="fact:a">60,699</span></b> 千吨油当量。"#,
+        );
+        assert_eq!(
+            no_word,
+            ["h1: a label, and its lead holds no comparison word"],
+            "no comparison word: {no_word:?}"
+        );
+        let late = with(
+            LABEL,
+            r#"从来源到去向。<span data-src="fact:a">60,699</span> 比第二名高。"#,
+        );
+        assert!(
+            late.iter()
+                .any(|f| f.contains("prints no number from the data")),
+            "the finding after the first sentence: {late:?}"
+        );
+        let time_only = with(
+            LABEL,
+            r#"<span data-src="fact:a.t">2023</span> 年比上年高。"#,
+        );
+        assert!(
+            time_only
+                .iter()
+                .any(|f| f.contains("prints no number from the data")),
+            "a year is no fact: {time_only:?}"
+        );
+        let lead_less = check_question_lead(&format!("{LABEL}<svg><text>x</text></svg>"));
+        assert_eq!(
+            lead_less,
+            ["h1: a label, and the page has no lead (p.dek) to state the finding"],
+            "no lead: {lead_less:?}"
+        );
+        // passes: a fact, a comparison word and the data-cmp mark in the first sentence
+        let stated = r#"<span data-cmp="next" data-a="fact:a" data-b="fact:b"><span data-src="name:zh_names:siec:O4000XBIO">石油</span> <b class="n"><span data-src="fact:a">60,699</span></b> 千吨油当量，比第二名高（<span data-src="fact:b">45,028</span>）</span>。其余见下图。"#;
+        let ok = with(LABEL, stated);
+        assert!(ok.is_empty(), "label stated: {ok:?}");
+        let gap = r#"<span data-cmp="gap" data-a="fact:cn" data-b="fact:us">两国差距从 <b class="n"><span data-src="fact:gap0">5.1</span></b> 个百分点缩到 <span data-src="fact:gap1">2.3</span> 个</span>。"#;
+        let ok = with(CATCH, gap);
+        assert!(ok.is_empty(), "catch label stated: {ok:?}");
+        let ascii = with("<h1>German energy: sources and uses</h1>", "从来源到去向。");
+        assert_eq!(ascii.len(), 1, "an ASCII colon labels too: {ascii:?}");
+        // out of scope: a colon h1 that prints a number, or marks its relation, states its conclusion
+        let numbered = with(
+            r#"<h1>老年人口：中国 <b class="n"><span data-src="fact:cn">14.9</span></b>%，最高</h1>"#,
+            "从来源到去向。",
+        );
+        assert!(numbered.is_empty(), "numbered: {numbered:?}");
+        let marked = with(
+            r#"<h1>可再生能源：<span data-claim="max" data-a="fact:val.SE">瑞典居首</span></h1>"#,
+            "从来源到去向。",
+        );
+        assert!(marked.is_empty(), "marked: {marked:?}");
     }
 
     fn num(src: &str, value: f64, text: &str) -> Num {
@@ -3702,6 +4331,281 @@ mod tests {
             "<h1>印度人口增长率</h1><svg><g data-notes=\"line\"><text x=\"1\" y=\"2\" data-cmp=\"change\" data-a=\"fact:lead.n\">\
              <tspan data-src=\"name:zh_names:geo:{code}\">印度</tspan> {filled}</text></g></svg>"
         )
+    }
+
+    /// Two members' values (DE 60, FR 30: shares of one whole, as a composition page's parts), their quotient `k` (op times)
+    /// and difference `d` (op minus), each computed as layer 1 does; `kv` and `dv` the values the quotient and the difference
+    /// facts hold (a wrong one stands for a fact worked out from other rows).
+    fn quantity_request(kv: f64, dv: f64, vb: f64) -> (Spec, Vec<Fact>, BTreeMap<String, String>) {
+        let read = |c: &str| json!({"op": "value", "table": "nrg", "time": "2024", "filter": {"geo": c}, "fmt": "gwh"});
+        let spec = spec_of(vec![
+            ("a", read("DE")),
+            ("b", read("FR")),
+            ("k", json!({"op": "times", "a": "a", "b": "b", "fmt": "x"})),
+            (
+                "d",
+                json!({"op": "minus", "a": "a", "b": "b", "fmt": "gwh"}),
+            ),
+        ]);
+        let facts = vec![
+            plain_fact("a", "value", 60.0, "gwh"),
+            plain_fact("b", "value", vb, "gwh"),
+            plain_fact("k", "times", kv, "x"),
+            plain_fact("d", "minus", dv, "gwh"),
+        ];
+        let ledger = [
+            ("fact:k.n", "2.0"),
+            ("fact:d.w", "30"),
+            ("fact:a.w", "60"),
+            ("fact:b.w", "30"),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        (spec, facts, ledger)
+    }
+
+    /// A note of the two members: `rel`, its operands' order, the entry it prints and the words around it (`{}` the entry).
+    fn quantity_note(rel: &str, a: &str, b: &str, entry: &str, words: &str) -> String {
+        let name = |c: &str| format!("<tspan data-src=\"name:zh_names:geo:{c}\">{c}</tspan>");
+        let said = words.replace(
+            "{}",
+            &format!("<tspan font-weight=\"700\" data-src=\"{entry}\">2.0</tspan>"),
+        );
+        format!(
+            "<h1>t</h1><svg><g data-notes=\"x\"><text x=\"1\" y=\"2\" data-cmp=\"{rel}\" data-a=\"fact:{a}\" data-b=\"fact:{b}\">\
+             {}{}{said}</text></g></svg>",
+            name("DE"),
+            name("FR")
+        )
+    }
+
+    #[test]
+    fn a_times_or_diff_note_holds_where_its_entry_is_the_two_facts_quotient_or_difference() {
+        let words = |k: &str| word_table()[k].as_str().unwrap().to_string();
+        let times = words("cmp.times");
+        let (spec, facts, ledger) = quantity_request(2.0, 30.0, 30.0);
+        let ok = |html: &str| check_relations(html, &ledger, &spec, &facts, &[]);
+        assert_eq!(
+            ok(&quantity_note(
+                "times",
+                "a",
+                "b",
+                "fact:k.n",
+                &format!(" {{}} {times}")
+            )),
+            Vec::<String>::new()
+        );
+        for w in ["cmp.diff.more", "cmp.diff.higher", "cmp.diff.gap"] {
+            assert_eq!(
+                ok(&quantity_note(
+                    "diff",
+                    "a",
+                    "b",
+                    "fact:d.w",
+                    &format!("{} {{}}", words(w))
+                )),
+                Vec::<String>::new(),
+                "{w}"
+            );
+        }
+        // the operands as part entries (.n), as a leaf names them
+        assert_eq!(
+            ok(&quantity_note(
+                "times",
+                "a.n",
+                "b.n",
+                "fact:k.n",
+                &format!(" {{}} {times}")
+            )),
+            Vec::<String>::new()
+        );
+        // the four relations before it are untouched: a times note's words are no relation word of an h1
+        assert!(!relation_words("max").contains(&times));
+    }
+
+    /// The two members' values as a story page declares them (findings.py filt: the fixed dimensions, then the member's), each
+    /// filter's first value a fixed dimension (freq "A"), and the quotient `k`; `b_filter` the second operand's filter.
+    fn quantity_request_dims(b_filter: Value) -> (Spec, Vec<Fact>, BTreeMap<String, String>) {
+        let read = |f: Value| json!({"op": "value", "table": "nrg", "time": "2024", "filter": f, "fmt": "gwh"});
+        let spec = spec_of(vec![
+            ("a", read(json!({"freq": "A", "unit": "PC", "geo": "DE"}))),
+            ("b", read(b_filter)),
+            ("k", json!({"op": "times", "a": "a", "b": "b", "fmt": "x"})),
+        ]);
+        let facts = vec![
+            plain_fact("a", "value", 60.0, "gwh"),
+            plain_fact("b", "value", 30.0, "gwh"),
+            plain_fact("k", "times", 2.0, "x"),
+        ];
+        let ledger = [("fact:k.n", "2.0"), ("fact:a.w", "60"), ("fact:b.w", "30")]
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        (spec, facts, ledger)
+    }
+
+    #[test]
+    fn a_times_note_reads_its_members_on_the_one_dimension_their_filters_differ_on() {
+        // (review 12-01) the members' codes are the values of the one dimension the two filters differ on (geo), not each
+        // filter's first value (freq "A" for both: "names neither of the codes [A, A]" refused every story page's end note)
+        let times = word_table()["cmp.times"].as_str().unwrap().to_string();
+        let note = quantity_note("times", "a", "b", "fact:k.n", &format!(" {{}} {times}"));
+        let check = |b: Value| {
+            let (spec, facts, ledger) = quantity_request_dims(b);
+            check_relations(&note, &ledger, &spec, &facts, &[])
+        };
+        assert_eq!(
+            check(json!({"freq": "A", "unit": "PC", "geo": "FR"})),
+            Vec::<String>::new()
+        );
+        // a filter's first value is no member: the old reading took freq's "A" for both
+        let (spec, _, _) = quantity_request_dims(json!({"freq": "A", "unit": "PC", "geo": "FR"}));
+        assert_eq!(member_code("a", &spec).as_deref(), Some("A"));
+        assert_eq!(
+            operand_codes("a", "b", &spec),
+            Ok(vec!["DE".to_string(), "FR".to_string()])
+        );
+        // two dimensions apart (geo and unit), or none (the same filter): no one member each, refused
+        for b in [
+            json!({"freq": "A", "unit": "GWH", "geo": "FR"}),
+            json!({"freq": "A", "unit": "PC", "geo": "DE"}),
+        ] {
+            let off = check(b.clone());
+            assert!(
+                off.iter()
+                    .any(|o| o.contains("not on one: no one member each")),
+                "{b}: {off:?}"
+            );
+        }
+        // a mean over a list of members against one member: the dimension they differ on is the member's, the mean has no code
+        let (spec, _, _) =
+            quantity_request_dims(json!({"freq": "A", "unit": "PC", "geo": ["DE", "FR", "IT"]}));
+        assert_eq!(operand_codes("a", "b", &spec), Ok(vec!["DE".to_string()]));
+    }
+
+    #[test]
+    fn a_times_or_diff_note_refuses_a_wrong_quantity_word_or_name_or_a_zero_divisor() {
+        let words = |k: &str| word_table()[k].as_str().unwrap().to_string();
+        let (times, more) = (words("cmp.times"), words("cmp.diff.more"));
+        let refused = |kv: f64, dv: f64, vb: f64, html: &str| {
+            let (spec, facts, ledger) = quantity_request(kv, dv, vb);
+            check_relations(html, &ledger, &spec, &facts, &[])
+        };
+        let note =
+            |rel: &str, a: &str, b: &str, entry: &str, w: &str| quantity_note(rel, a, b, entry, w);
+        let t = format!(" {{}} {times}");
+        // a wrong multiple: the quotient fact worked out from other rows (2.5 for 60 / 30)
+        let off = refused(2.5, 30.0, 30.0, &note("times", "a", "b", "fact:k.n", &t));
+        assert!(
+            off.iter()
+                .any(|o| o.contains("prints no entry that reads times")),
+            "{off:?}"
+        );
+        // the operands the other way round (b / a = 0.5)
+        assert!(
+            !refused(2.0, 30.0, 30.0, &note("times", "b", "a", "fact:k.n", &t)).is_empty(),
+            "b over a"
+        );
+        // a wrong word: a quotient with no times word, a difference with none of the difference words
+        let off = refused(2.0, 30.0, 30.0, &note("times", "a", "b", "fact:k.n", " {}"));
+        assert!(
+            off.iter().any(|o| o.contains("its words state no times")),
+            "{off:?}"
+        );
+        let off = refused(2.0, 30.0, 30.0, &note("diff", "a", "b", "fact:d.w", " {}"));
+        assert!(
+            off.iter().any(|o| o.contains("its words state no diff")),
+            "{off:?}"
+        );
+        // b at 0: no quotient (the times fact's value is whatever layer 1 left)
+        let off = refused(2.0, 60.0, 0.0, &note("times", "a", "b", "fact:k.n", &t));
+        assert!(
+            off.iter().any(|o| o.contains("is 0, no quotient")),
+            "{off:?}"
+        );
+        // a difference the other way round (b - a = -30, the printed fact holds +30)
+        assert!(
+            !refused(
+                2.0,
+                30.0,
+                30.0,
+                &note("diff", "b", "a", "fact:d.w", &format!("{more} {{}}"))
+            )
+            .is_empty(),
+            "b - a"
+        );
+        // the quantity's entry is one of its operands: no entry of another fact reads it
+        assert!(
+            !refused(
+                2.0,
+                30.0,
+                30.0,
+                &note("diff", "a", "b", "fact:b.w", &format!("{more} {{}}"))
+            )
+            .is_empty(),
+            "an operand"
+        );
+        // an operand the request does not define, or none given
+        assert!(
+            !refused(2.0, 30.0, 30.0, &note("times", "a", "zz", "fact:k.n", &t)).is_empty(),
+            "undefined b"
+        );
+        let no_b = note("times", "a", "b", "fact:k.n", &t).replace(" data-b=\"fact:b\"", "");
+        assert!(!refused(2.0, 30.0, 30.0, &no_b).is_empty(), "no data-b");
+        // names: one of the two is enough where the note stands at the other's bar (data-at its code); neither, or a third member
+        // of that row, refuses; one named with no data-at, or at a row that is not the unnamed one's, refuses (68 12-01 04:1x)
+        let (spec, facts, ledger) = quantity_request(2.0, 30.0, 30.0);
+        let fr = "<tspan data-src=\"name:zh_names:geo:FR\">FR</tspan>";
+        let de = "<tspan data-src=\"name:zh_names:geo:DE\">DE</tspan>";
+        let at = |html: &str, code: &str| {
+            html.replacen(" data-cmp=", &format!(" data-at=\"{code}\" data-cmp="), 1)
+        };
+        let only_de = note("times", "a", "b", "fact:k.n", &t).replace(fr, "");
+        assert_eq!(
+            check_relations(&at(&only_de, "FR"), &ledger, &spec, &facts, &[]),
+            Vec::<String>::new(),
+            "at FR's bar, FR unnamed"
+        );
+        let off = check_relations(&only_de, &ledger, &spec, &facts, &[]);
+        assert!(
+            off.iter()
+                .any(|o| o.contains("stands at no row (data-at): it names both")),
+            "{off:?}"
+        );
+        for row in ["DE", "PL"] {
+            let off = check_relations(&at(&only_de, row), &ledger, &spec, &facts, &[]);
+            assert!(
+                off.iter()
+                    .any(|o| o.contains(&format!("leaves FR unnamed but stands at {row}'s row"))),
+                "{row}: {off:?}"
+            );
+        }
+        // both named: wherever it stands
+        let both = note("times", "a", "b", "fact:k.n", &t);
+        assert_eq!(
+            check_relations(&both, &ledger, &spec, &facts, &[]),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            check_relations(&at(&both, "PL"), &ledger, &spec, &facts, &[]),
+            Vec::<String>::new()
+        );
+        let no_fr = at(&only_de, "FR");
+        let neither = no_fr.replace(de, "");
+        let off = check_relations(&neither, &ledger, &spec, &facts, &[]);
+        assert!(
+            off.iter().any(|o| o.contains("names neither of the codes")),
+            "{off:?}"
+        );
+        let third = note("times", "a", "b", "fact:k.n", &t)
+            .replace(fr, "<tspan data-src=\"name:zh_names:geo:PL\">PL</tspan>");
+        let off = check_relations(&third, &ledger, &spec, &facts, &[]);
+        assert!(
+            off.iter()
+                .any(|o| o.contains("names PL, a code of neither")),
+            "{off:?}"
+        );
     }
 
     #[test]
@@ -6817,5 +7721,176 @@ mod tests {
         );
         // the helper test above parses as the reuse script does: a fn in a comment, a string or a test item is no fn
         assert_eq!(non_test_fns("fn a() {}\n// fn b()\nconst S: &str = \"fn c()\";\n#[cfg(test)]\nmod t { fn d() {} }\nfn e<'x>(c: char) -> bool { c == '}' }\n"), ["a", "e"]);
+    }
+
+    /// units_bound: one fact prints in one unit on a page. Its text, bare number and display part are in its format's unit,
+    /// its width parts in its group's; a fact in a headline in a large-number unit and bare under a picture's unit refuses, a
+    /// group in its format's unit passes in any of its forms, and a page with no width part (every page before display
+    /// groups) has nothing to refuse. Periods, ticks and entries of no fact are not read.
+    #[test]
+    fn units_bound_holds_one_unit_a_fact() {
+        let ledger: BTreeMap<String, String> = [
+            ("fact:e", "1,290,450.0 吉瓦时"),
+            ("fact:e.n", "1,290,450.0"),
+            ("fact:e.r", "1,290,450"),
+            ("fact:e.w", "129.0"),
+            ("fact:e.wu", "129.0 万吉瓦时"),
+            ("fact:e.t.y", "2024"),
+            ("fact:a", "45,000.0 吉瓦时"),
+            ("fact:a.n", "45,000.0"),
+            ("fact:a.w", "45,000"),
+            ("fact:a.wu", "45,000 吉瓦时"),
+            ("fact:e.p", "1,290,450"),
+            ("fact:e.pu", "1,290,450 吉瓦时"),
+            ("fact:a.p", "45,000"),
+            ("fact:a.pu", "45,000 吉瓦时"),
+            ("fact:s", "12%"),
+            ("fact:s.n", "12"),
+            ("fact:fam.DE", "3.0 吉瓦时"),
+            ("fact:fam.DE.n", "3.0"),
+            ("fact:fam.DE.tick1", "1.0"),
+            ("period:t:2024", "2024"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let span = |src: &str| format!("<span data-src=\"{src}\">{}</span>", ledger[src]);
+        let page = |srcs: &[&str]| {
+            let spans: String = srcs.iter().copied().map(&span).collect();
+            format!("<h1>{spans}</h1>")
+        };
+        // in a large-number unit in the headline and bare under the picture's unit: two units
+        let off = check_units_bound(&page(&["fact:e.wu", "fact:e.n"]), &ledger, |_| None);
+        assert_eq!(off.len(), 1, "{off:?}");
+        assert!(
+            off[0].starts_with("units: the fact e prints in 2 units on one page")
+                && off[0].contains("fact:e.wu in \"万吉瓦时\"")
+                && off[0].contains("fact:e.n in \"吉瓦时\""),
+            "{off:?}"
+        );
+        assert_eq!(
+            check_units_bound(&page(&["fact:e.w", "fact:e.r"]), &ledger, |_| None).len(),
+            1
+        );
+        // a picture's width part is in its own group's unit: beside the words' wan it is a second unit
+        let off = check_units_bound(&page(&["fact:e.wu", "fact:e.p"]), &ledger, |_| None);
+        assert!(
+            off.len() == 1 && off[0].contains("fact:e.p in \"吉瓦时\""),
+            "{off:?}"
+        );
+        // its group's width parts alone, or a group in its format's unit in every form: one unit
+        for srcs in [
+            &["fact:e.w", "fact:e.wu", "fact:e.t.y"][..],
+            &[
+                "fact:a",
+                "fact:a.n",
+                "fact:a.w",
+                "fact:a.wu",
+                "fact:a.p",
+                "fact:a.pu",
+            ],
+            &["fact:e", "fact:e.p", "fact:e.pu"],
+            &["fact:e", "fact:e.n", "fact:e.r", "fact:s", "fact:s.n"],
+            &[
+                "fact:fam.DE",
+                "fact:fam.DE.n",
+                "fact:fam.DE.tick1",
+                "period:t:2024",
+            ],
+        ] {
+            assert_eq!(
+                check_units_bound(&page(srcs), &ledger, |_| None),
+                Vec::<String>::new(),
+                "{srcs:?}"
+            );
+        }
+    }
+
+    /// units_bound over data rows (q3 11-28: a headline's mv_a_de in wan GWh over a picture's a_de in GWh, one country's
+    /// value at one year): two keys of one data row (next_facts::data_row) print one number, so in two units they refuse
+    /// with one line naming the row; a family's member is the row of a single value at its code; keys of two rows, or one row
+    /// in one unit, pass; one key in two units is said once, by its own line.
+    #[test]
+    fn units_bound_holds_one_unit_a_data_row() {
+        let q = |geo: Value, time: &str| json!({"table": "nrg_bal_peh", "time": time, "fmt": "gwh", "filter": {"geo": geo, "siec": "TOTAL"}});
+        let mut fam = q(json!(["DE", "FR"]), "2015");
+        fam["each"] = json!("geo");
+        let spec = spec_of(vec![
+            ("mv_a_de", q(json!("DE"), "2015")),
+            ("a_de", q(json!("DE"), "2015")),
+            ("b_de", q(json!("DE"), "2024")),
+            ("lv", fam),
+            ("sum", q(json!(["DE", "FR"]), "2015")),
+        ]);
+        let row = |k: &str| crate::next_facts::data_row(&spec, k);
+        assert_eq!(
+            row("a_de").as_deref(),
+            Some("nrg_bal_peh 2015 geo=DE,siec=TOTAL")
+        );
+        assert_eq!(row("lv.DE"), row("a_de"));
+        assert_ne!(row("lv.FR"), row("a_de"));
+        assert_eq!((row("lv"), row("sum"), row("none")), (None, None, None));
+        let ledger: BTreeMap<String, String> = [
+            ("fact:mv_a_de", "648,308.0 吉瓦时"),
+            ("fact:mv_a_de.n", "648,308.0"),
+            ("fact:mv_a_de.w", "64.8"),
+            ("fact:mv_a_de.wu", "64.8 万吉瓦时"),
+            ("fact:a_de", "648,308.0 吉瓦时"),
+            ("fact:a_de.n", "648,308.0"),
+            ("fact:a_de.p", "648,308"),
+            ("fact:a_de.pu", "648,308 吉瓦时"),
+            ("fact:b_de", "514,009.0 吉瓦时"),
+            ("fact:b_de.n", "514,009.0"),
+            ("fact:lv.DE", "648,308.0 吉瓦时"),
+            ("fact:lv.DE.n", "648,308.0"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let page = |srcs: &[&str]| -> String {
+            srcs.iter()
+                .map(|s| format!("<span data-src=\"{s}\">{}</span>", ledger[*s]))
+                .collect()
+        };
+        // a headline's key in wan and a picture's key of the same row raw: one line naming the row
+        let off = check_units_bound(&page(&["fact:mv_a_de.w", "fact:a_de.p"]), &ledger, row);
+        assert_eq!(
+            off,
+            ["units: the data row nrg_bal_peh 2015 geo=DE,siec=TOTAL prints in 2 units on one page (fact:mv_a_de.w in \"万吉瓦时\", fact:a_de.p in \"吉瓦时\"); one number takes one unit"],
+            "{off:?}"
+        );
+        // with no row known, the two keys pass as before (the q3 page's escape)
+        assert!(
+            check_units_bound(&page(&["fact:mv_a_de.w", "fact:a_de.p"]), &ledger, |_| None)
+                .is_empty()
+        );
+        // a family's member against a single value at its code: one row
+        let off = check_units_bound(&page(&["fact:mv_a_de.w", "fact:lv.DE.n"]), &ledger, row);
+        assert!(
+            off.len() == 1 && off[0].contains("fact:lv.DE.n in \"吉瓦时\""),
+            "{off:?}"
+        );
+        // keys of two rows in two units, and one row in one unit: nothing to refuse
+        for srcs in [
+            &["fact:mv_a_de.w", "fact:b_de.n"][..],
+            &["fact:a_de.p", "fact:lv.DE.n", "fact:mv_a_de"],
+            &["fact:mv_a_de.w", "fact:mv_a_de.wu"],
+        ] {
+            assert_eq!(
+                check_units_bound(&page(srcs), &ledger, row),
+                Vec::<String>::new(),
+                "{srcs:?}"
+            );
+        }
+        // one key in two units is its own line only
+        let off = check_units_bound(
+            &page(&["fact:mv_a_de.w", "fact:mv_a_de.n", "fact:a_de.p"]),
+            &ledger,
+            row,
+        );
+        assert!(
+            off.len() == 1 && off[0].starts_with("units: the fact mv_a_de prints in 2 units"),
+            "{off:?}"
+        );
     }
 }

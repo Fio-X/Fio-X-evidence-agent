@@ -42,12 +42,37 @@ import rankbar
 import sankey
 import scmp
 import stacked100
+import story
 import line as line_leaf  # main() reads stdin into `line`
 import rank_lines
 import dumbbell
 import waterfall
 import waffle
 import stacked_area
+import gap_axis
+import winners_losers
+import event_chain
+import target_path
+import pair_bars
+import thesis_claims
+import risk_notes
+import small_multiples
+import member_map
+import change_dots
+import rank_slope
+import tile_map
+import unit_grid
+import glyph_row
+import dot_strip
+import nested_circles
+import rank_steps
+import scatter_diag
+import change_diverge
+import slope_open
+import dumbbell_open
+import tier_map_open
+import ladder_open
+import total_columns
 import section_head
 import wbkit
 from words import word
@@ -92,14 +117,17 @@ FOUND = {}
 CLAIM_WORDS = None
 
 
-def leaf_frame(Frame, f, key, fixed=None, by_hero=None):
+OVER = {}  # {layer: the words a story leaf drew over its picture}, read by story.story_page
+
+
+def leaf_frame(Frame, f, key, fixed=None, by_hero=None, by_page=None):
     """A chart leaf's own Frame over the hero's leaves.<key> (refusing a hero that names none), with the hero's style
     (`fixed` over it, then `by_hero`'s), and the series values read from the request's tables (wbkit.read_values)."""
     d = (f.h.get("leaves") or {}).get(key)
     if d is None: raise FX.Refused(f"the hero names no leaves.{key}")
     wbkit.read_values()
     st = dict(f.h.get("style", {}))
-    for node, kv in [*(fixed or {}).items(), *(by_hero(f.h) if by_hero else {}).items()]: st[node] = {**st.get(node, {}), **kv}
+    for node, kv in [*(fixed or {}).items(), *(by_hero(f.h) if by_hero else {}).items(), *(by_page(f) if by_page else {}).items()]: st[node] = {**st.get(node, {}), **kv}
     return Frame({"data": d, "style": st})
 
 
@@ -114,7 +142,7 @@ def leaf_records(fr, key):
                      r_min_lifted=len(fr.r_min_codes), r_min_codes=list(fr.r_min_codes))
 
 
-def leaf(Frame, cl, key, fixed=None, by_hero=None):
+def leaf(Frame, cl, key, fixed=None, by_hero=None, by_page=None, overlay=False):
     """A chart leaf (wbkit's style) as a layer of a recipe's frame: its own Frame over the hero's leaves.<key> as its data,
     with the hero's style (`fixed`, {node: {knob: value}}, over it: what the recipe's layout sets; then `by_hero`'s, the knobs
     the program reads off the hero itself, as the page's focus), and the series values read from the request's tables
@@ -122,7 +150,11 @@ def leaf(Frame, cl, key, fixed=None, by_hero=None):
     not place (its Frame.dropped, (id, why) each) does not stop the layer: it goes back in DROPPED, even when that is all it
     was given (the layer is drawn empty, and the page still goes out with every dropped item in its ledger)."""
     def draw(f, occ):
-        fr = leaf_frame(Frame, f, key, fixed, by_hero); out = cl(fr, occ)
+        fr = leaf_frame(Frame, f, key, fixed, by_hero, by_page)
+        if overlay: wbkit.OVERLAY = []   # a story page's leaf: its words with no ledger entry go over the picture as html (wbkit.OVERLAY)
+        try: out = cl(fr, occ)
+        finally:
+            if overlay: OVER[key], wbkit.OVERLAY = wbkit.OVERLAY, None
         leaf_records(fr, key)
         return out
     return draw, None
@@ -169,6 +201,11 @@ def bubble_key(f, occ):
 # at their own year, so the column recipe has none): px, about two note lines; the notes may stand anywhere in the bars'
 # picture off every name, bar and value (column.cl_bars_placed claims them), the band keeps room for the longest bar's.
 NOTE_BAND = 56
+# The room over the bars the same page gives its notes (the rows frame's y0, node-bindings.json bars_rows.above): px, one note
+# line at the largest note_size (22: its box 4 to 30 px, 1 px off the first bar's). Each row walls the picture off from its name to
+# its value, so the first bar's end is reached only past the second's value: when the two bars all but tie (11-22: 78.02 and 77.85
+# of ten, 24.33 and 24.24 of three), its value runs to the right edge as well and the first bar's note found no free place.
+NOTE_HEAD = 24
 
 
 def bar_notes(f, occ):
@@ -187,6 +224,62 @@ def notes_layer(f, occ):
     return MAP_NOTES(f, occ) if f.mv else bar_notes(f, occ)
 
 
+# The total block's leaf (total_columns.py lays it out from plain numbers and texts; it imports nothing of the kit): its knobs
+# registered as every leaf's, and its shell here, which reads the request for it. Each column is one period of the hero's
+# leaves.total_columns {"columns": [{"code": <period>, "text": <ledger src>}], "table", "filter", "unit"?}: its value (geometry
+# only) the sum of the request's series cells of the table at the filter and that period (one total row, or the parts a sum
+# reads), its printed text the ledger entry layer 1 computed again from the same rows.
+prod.KNOBS[total_columns.NODE] = dict(total_columns.KNOBS)
+
+
+def total_period(table, t):
+    """(marked, text) of a column's period from its ledger parts, as small_multiples prints its ends: a year its one entry
+    (period:<table>:<y>); a month or a half year the word table's date.ym or date.half around its two parts (period:<table>:<t>.y
+    with .m or .h), the words between them plain."""
+    if "-" not in t: return wbkit.ent(f"period:{table}:{t}")
+    key, second = ("date.half", "h") if "-S" in t else ("date.ym", "m")
+    inner, text = "", ""
+    for part in re.split(r"(\{\w+\})", wbkit.WD.WORDS[key]):
+        if part in ("{y}", "{" + second + "}"):
+            i, x = wbkit.ent(f"period:{table}:{t}.{part[1:-1]}"); inner += i; text += x
+        elif re.fullmatch(r"\{\w+\}", part): raise FX.Refused(f"total_columns: the word {key} holds {part}")
+        elif part: inner += total_columns.esc(part); text += part
+    return inner, text
+
+
+class TotalFrame:
+    def __init__(f, h):
+        d = h["data"]
+        k = lambda n: wbkit.knob(h, total_columns.NODE, n)
+        table, filt = d.get("table"), d.get("filter") or {}
+        if table not in (FX.TABLES or {}): raise FX.Refused(f"total_columns: the request holds no table {table}")
+        cols = []
+        for c in d.get("columns") or []:
+            period = str(c.get("code", ""))
+            cells = [FX.SRCS.get(id(r), "") for r in FX._rows(FX.TABLES, {"table": table, "filter": filt})]
+            cells = [src for src in cells if src.startswith("series:") and wbkit.period_of(src) == period]
+            if not cells: raise FX.Refused(f"total_columns: the request holds no cell of {table} at {period}")
+            if not c.get("text"): raise FX.Refused(f"total_columns: the column {period} prints no ledger entry")
+            inner, text = wbkit.ent(c["text"])
+            p_inner, p_text = total_period(table, period)
+            cols.append(dict(period=period, value=sum(wbkit.val(src) for src in cells), text=text, inner=inner,
+                             period_inner=p_inner, period_text=p_text, estimate=bool(c.get("estimate"))))
+        # the unit as the binding gives it (segments: the page's short unit's name row, words after it), each entry marked
+        unit = wbkit.segs(d["unit"], "total_columns unit") if d.get("unit") is not None else []
+        u_inner = "".join(wbkit.ent(src)[0] if src else total_columns.esc(t) for t, src in unit)
+        try:
+            f.lay = total_columns.layout(dict(columns=cols, unit="".join(t for t, _ in unit) or None, unit_inner=u_inner or None,
+                                              estimate_note=d.get("estimate_note")),
+                                         {n: k(n) for n in total_columns.KNOBS})
+        except total_columns.Refused as e:
+            raise FX.Refused(str(e))
+        f.W, f.H = total_columns.size_of(f.lay)
+
+
+def cl_total_columns(f, occ):
+    return total_columns.svg(f.lay)
+
+
 # The chart leaves a column page's frame holds beside its own layers, and which of them are svg.
 LEAF_LAYERS = dict(section_head=leaf(section_head.Frame, section_head.cl_section_head, "section_head"),
                    rankbar=leaf(rankbar.Frame, rankbar.cl_rankbar, "rankbar"),
@@ -200,25 +293,107 @@ LEAF_LAYERS = dict(section_head=leaf(section_head.Frame, section_head.cl_section
                    dumbbell=leaf(dumbbell.Frame, dumbbell.cl_dumbbell, "dumbbell"),
                    waterfall=leaf(waterfall.Frame, waterfall.cl_waterfall, "waterfall"),
                    waffle=leaf(waffle.Frame, waffle.cl_waffle, "waffle"),
-                   stacked_area=leaf(stacked_area.Frame, stacked_area.cl_stacked_area, "stacked_area"))
+                   stacked_area=leaf(stacked_area.Frame, stacked_area.cl_stacked_area, "stacked_area"),
+                   gap_axis=leaf(gap_axis.Frame, gap_axis.cl_gap_axis, "gap_axis"),
+                   winners_losers=leaf(winners_losers.Frame, winners_losers.cl_winners_losers, "winners_losers"),
+                   event_chain=leaf(event_chain.Frame, event_chain.cl_event_chain, "event_chain"),
+                   target_path=leaf(target_path.Frame, target_path.cl_target_path, "target_path"),
+                   pair_bars=leaf(pair_bars.Frame, pair_bars.cl_pair_bars, "pair_bars"),
+                   thesis_claims=leaf(thesis_claims.Frame, thesis_claims.cl_thesis_claims, "thesis_claims"),
+                   risk_notes=leaf(risk_notes.Frame, risk_notes.cl_risk_notes, "risk_notes"),
+                   small_multiples=leaf(small_multiples.Frame, small_multiples.cl_small_multiples, "small_multiples"),
+                   member_map=leaf(member_map.Frame, member_map.cl_member_map, "member_map"),
+                   change_dots=leaf(change_dots.Frame, change_dots.cl_change_dots, "change_dots"),
+                   rank_slope=leaf(rank_slope.Frame, rank_slope.cl_rank_slope, "rank_slope"),
+                   tile_map=leaf(tile_map.Frame, tile_map.cl_tile_map, "tile_map"),
+                   unit_grid=leaf(unit_grid.Frame, unit_grid.cl_unit_grid, "unit_grid"),
+                   glyph_row=leaf(glyph_row.Frame, glyph_row.cl_glyph_row, "glyph_row"),
+                   dot_strip=leaf(dot_strip.Frame, dot_strip.cl_dot_strip, "dot_strip"),
+                   nested_circles=leaf(nested_circles.Frame, nested_circles.cl_nested_circles, "nested_circles"),
+                   rank_steps=leaf(rank_steps.Frame, rank_steps.cl_rank_steps, "rank_steps"),
+                   scatter_diag=leaf(scatter_diag.Frame, scatter_diag.cl_scatter_diag, "scatter_diag"),
+                   change_diverge=leaf(change_diverge.Frame, change_diverge.cl_change_diverge, "change_diverge"),
+                   slope_open=leaf(slope_open.Frame, slope_open.cl_slope_open, "slope_open"),
+                   dumbbell_open=leaf(dumbbell_open.Frame, dumbbell_open.cl_dumbbell_open, "dumbbell_open"),
+                   tier_map_open=leaf(tier_map_open.Frame, tier_map_open.cl_tier_map_open, "tier_map_open"),
+                   ladder_open=leaf(ladder_open.Frame, ladder_open.cl_ladder_open, "ladder_open"),
+                   total_columns=leaf(TotalFrame, cl_total_columns, "total_columns"))
 LEAF_SVG = (section_head.SECTION_HEAD_SVG + rankbar.RANKBAR_SVG + bubbles.BUBBLES_SVG + leader_notes.LEADER_NOTES_SVG + sankey.SANKEY_SVG
             + stacked100.STACKED100_SVG + line_leaf.LINE_SVG + rank_lines.RANK_LINES_SVG
             + dumbbell.DUMBBELL_SVG + waterfall.WATERFALL_SVG + waffle.WAFFLE_SVG
-            + stacked_area.STACKED_AREA_SVG)
+            + stacked_area.STACKED_AREA_SVG
+            + gap_axis.GAP_AXIS_SVG
+            + winners_losers.WINNERS_LOSERS_SVG
+            + event_chain.EVENT_CHAIN_SVG
+            + target_path.TARGET_PATH_SVG
+            + pair_bars.PAIR_BARS_SVG
+            + thesis_claims.THESIS_CLAIMS_SVG
+            + risk_notes.RISK_NOTES_SVG
+            + small_multiples.SMALL_MULTIPLES_SVG
+            + member_map.MEMBER_MAP_SVG
+            + change_dots.CHANGE_DOTS_SVG
+            + rank_slope.RANK_SLOPE_SVG
+            + tile_map.TILE_MAP_SVG
+            + unit_grid.UNIT_GRID_SVG
+            + glyph_row.GLYPH_ROW_SVG
+            + dot_strip.DOT_STRIP_SVG
+            + nested_circles.NESTED_CIRCLES_SVG
+            + rank_steps.RANK_STEPS_SVG
+            + scatter_diag.SCATTER_DIAG_SVG
+            + change_diverge.CHANGE_DIVERGE_SVG
+            + slope_open.SLOPE_OPEN_SVG
+            + dumbbell_open.DUMBBELL_OPEN_SVG
+            + tier_map_open.TIER_MAP_OPEN_SVG
+            + ladder_open.LADDER_OPEN_SVG
+            + [total_columns.NODE])
 
 
 # The page recipes this child draws: each one's layers (name -> (draw, reserve)) and which of them are svg.
 # The page recipes whose page places the illustration strip layer 1 gives it (column_page; the ring and scmp pages have no
 # slot and refuse one): knobs.py declares the slot on exactly these recipes, which layer 1 asks a strip for.
-STRIP_SLOT = ("column", "change", "ranked_bars", "change_bars")
+# The story pages (story.py): the long page of sections over a series (page_story) and the same page over a composition's parts
+# (composition_story, its sections the whole, the places by a part and its map: findings.py compose_parts); one layout, one set of leaves.
+STORY_KINDS = ("page_story", "composition_story", "page_short3", "page_named")
+STRIP_SLOT = ("page_story", "composition_story")  # 12-05: a strip (a row of people) only on the two event-style story pages; the short pages (one chart, or the three-section page_short3) get none
+OPENING_SLOT = ("page_story", "composition_story")  # page_short3 places no opening picture (not an event page); the pages that place an opening picture over their header (illus_hero; story.py)
 # The main layer of each page recipe the column frame draws, the picture the page is built around (column_page; knobs.py
 # copies it into the recipe as `main`): the bars, or a chart leaf of LEAF_LAYERS in their place, across the page.
-MAIN = dict(column="bars", change="bars", flow="sankey", composition_steps="waterfall", composition="stacked100", one_line="line", ranked_bars="bars", change_bars="bars", block_ranks="rank_lines")
+MAIN = dict(total_columns="total_columns", column="bars", change="bars", flow="sankey", composition_steps="waterfall", composition="stacked100", one_line="line", ranked_bars="bars", change_bars="bars", block_ranks="rank_lines")
 # The recipes a column page draws: column, change (its bars the places' change between two years, bars.measure), and flow
 # (a sankey across the page, its main).
 COLUMN_KINDS = tuple(MAIN)
+# The leaves a story page's sections draw (story.STORY_LAYERS), as (Frame, layer function) pairs; rankbar apart (it also reads the hero).
+STORY_SRC = dict(thesis_claims=(thesis_claims.Frame, thesis_claims.cl_thesis_claims), risk_notes=(risk_notes.Frame, risk_notes.cl_risk_notes),
+                 gap_axis=(gap_axis.Frame, gap_axis.cl_gap_axis), event_chain=(event_chain.Frame, event_chain.cl_event_chain),
+                 target_path=(target_path.Frame, target_path.cl_target_path), winners_losers=(winners_losers.Frame, winners_losers.cl_winners_losers),
+                 pair_bars=(pair_bars.Frame, pair_bars.cl_pair_bars), small_multiples=(small_multiples.Frame, small_multiples.cl_small_multiples),
+                 member_map=(member_map.Frame, member_map.cl_member_map), change_dots=(change_dots.Frame, change_dots.cl_change_dots),
+                 rank_slope=(rank_slope.Frame, rank_slope.cl_rank_slope), tile_map=(tile_map.Frame, tile_map.cl_tile_map),
+                 unit_grid=(unit_grid.Frame, unit_grid.cl_unit_grid),
+                 glyph_row=(glyph_row.Frame, glyph_row.cl_glyph_row),
+                 nest_area=(glyph_row.NestFrame, glyph_row.cl_nest_area),
+                 nested_circles=(nested_circles.Frame, nested_circles.cl_nested_circles),
+                 rank_steps=(rank_steps.Frame, rank_steps.cl_rank_steps),
+                 scatter_diag=(scatter_diag.Frame, scatter_diag.cl_scatter_diag),
+                 change_diverge=(change_diverge.Frame, change_diverge.cl_change_diverge),
+                 slope_open=(slope_open.Frame, slope_open.cl_slope_open),
+                 dumbbell_open=(dumbbell_open.Frame, dumbbell_open.cl_dumbbell_open),
+                 tier_map_open=(tier_map_open.Frame, tier_map_open.cl_tier_map_open),
+                 ladder_open=(ladder_open.Frame, ladder_open.cl_ladder_open),
+                 dot_strip=(dot_strip.Frame, dot_strip.cl_dot_strip), line=(line_leaf.Frame, line_leaf.cl_line),
+                 gap_ribbon=(line_leaf.RibbonFrame, line_leaf.cl_gap_ribbon),
+                 stacked100=(stacked100.Frame, stacked100.cl_stacked100), part_whole=(stacked100.WholeFrame, stacked100.cl_stacked100),
+                 sankey=(sankey.Frame, sankey.cl_sankey))
 KINDS = dict(ring=(scmp.RING_LAYERS, scmp.RING_SVG), **{k: ({**column.COLUMN_LAYERS, **LEAF_LAYERS}, column.COLUMN_SVG + LEAF_SVG) for k in COLUMN_KINDS},
-             scmp=(scmp.SCMP_LAYERS, scmp.SCMP_SVG))
+             scmp=(scmp.SCMP_LAYERS, scmp.SCMP_SVG),
+             # a story page: its sections' leaves (story.py), each a layer of the recipe
+             **{kind: ({"bignums": (story.cl_bignums, None),
+                        # every leaf over the page's own settings: story.FIXED (the type scale, the text blocks' width) and, for a titled section,
+                        # the picture width its place on the page gives (story.width_of)
+                        **{n: leaf(*STORY_SRC[n], n, fixed=story.FIXED, by_page=story.width_of, overlay=True) for n in STORY_SRC},
+                        # the rank bar draws the row its data names in the accent (story.rank_style)
+                        "rankbar": leaf(rankbar.Frame, rankbar.cl_rankbar, "rankbar", fixed=story.FIXED, by_hero=story.rank_style, by_page=story.width_of, overlay=True)},
+                       list(story.SVG_LAYERS)) for kind in STORY_KINDS})
 
 
 def bubbles_frame(f):
@@ -236,7 +411,7 @@ def bubbles_placed(f, occ, g):
 
 # The layers a leaf draws from the geometry the core placed and checked (knobs.placed[layer], src/next_tree.rs node_draw),
 # by layer: the ones a page recipe may bind external. The bars draw level or change bars by the panel's measure.
-PLACED_LAYERS = dict(bars=lambda f, occ, g: column.cl_change_bars_placed(f, g) if f.change else column.cl_bars_placed(f, occ, g),
+PLACED_LAYERS = dict(bars=lambda f, occ, g: column.cl_change_bars_placed(f, occ, g) if f.change else column.cl_bars_placed(f, occ, g),
                      bubbles=bubbles_placed)
 # What a layer drawn from placed geometry reads of its own input (P4a-2): run before refusing a missing geometry, so a
 # layer whose input is off refuses in its own words, as before it was external. The bars read the panel's (ColumnFrame).
@@ -283,6 +458,7 @@ class Panel:
         p.node = req.get("node")
         if p.node not in KINDS: raise FX.Refused(f"no page recipe {p.node}; e.g. one of {'|'.join(KINDS)}")
         k = req["knobs"]; spec = k["spec"]; FX.TABLES = tables(req["rows"]); geo.NE = k.get("shapes"); prod.NAMES = k.get("labels") or {}
+        prod.NAMED = k.get("named") if isinstance(k.get("named"), dict) else {}
         p.raw = [r for r in req["rows"] if isinstance(r.get("dims"), dict)]  # B11: the request's series rows, a claim's values
         FX.MEMBERS = list(k["members"]) if k.get("members") else None
         FX.LEDGER = {r["src"]: r["text"] for r in req["rows"] if "text" in r} or None; FX.SEGS = k.get("segs")
@@ -291,6 +467,8 @@ class Panel:
         spec["fmts"]["bcm0"] = {"scale": 0.01, "dec": 0}  # as scmp.page sets it
         c = prod.Ctx(spec); h = spec["hero"]
         p.c, p.spec, p.occ = c, spec, prod.Occ()
+        if p.node in STORY_KINDS:
+            p.f = story.Frame(c, spec); return
         if p.node in COLUMN_KINDS:
             p.f = column.ColumnFrame(c, h, map_view(h), MAIN[p.node])
             if MAIN[p.node] != "bars":
@@ -298,13 +476,14 @@ class Panel:
                 p.f.sized(*main_size(p.f, MAIN[p.node]))
             # the room under the map the bubbles' key may stand in (bubbles.key_room); the map's svg grows into it only when the key does
             if p.f.mv: p.f.H = max(p.f.H, p.f.mv.H + bubbles.key_room(p.f))
-            elif MAIN[p.node] == "bars" and "leader_notes" in (h.get("leaves") or {}): p.f.bh += NOTE_BAND; p.f.H = max(p.f.H, p.f.bh)
+            elif MAIN[p.node] == "bars" and "leader_notes" in (h.get("leaves") or {}):
+                p.f.top += NOTE_HEAD; p.f.bh += NOTE_HEAD + NOTE_BAND; p.f.H = max(p.f.H, p.f.bh)  # the core lays the rows from top + y0
             return
         if k.get("shapes") is None: raise FX.Refused(f"the {p.node} page's request gives no shapes")
         if p.node == "scmp":
             p.f = scmp.SquareFrame(c, h); return
         if prod.knob(h, "frame", "gap_dir") == "auto": h = {**h, "_gapdir": scmp.empty_corner(c, h)}
-        if scmp.title_in(h): h = {**h, "_title": scmp.page_head(c, spec)}
+        if scmp.title_in(h): h = {**h, "_title": scmp.focus_numbers(spec, scmp.page_head(c, spec))}
         # each layer tagged (data-layer) unless a preview asks for it bare: the page phase places and checks tagged layers
         p.f = scmp.RingFrame(c, h); p.f.wrap, p.f.mapout, p.f.ret = k.get("wrap", True), {}, {}
 
@@ -404,11 +583,12 @@ def drawn(svg):
 NOT_LEAF = ("top", "band", "strip", "row", "bignums")
 
 
-def page(panel, got, sizes=None):
+def page(panel, got, sizes=None, left_out=None, drawn_as=None, anchors=None):
     """The whole page around the layers the panel drew (`got`, layer -> svg or html), as scmp.page lays it out; a column
     page as column_page lays it out, with the pieces another child drew (`sizes`, layer -> [w, h]) among its layers."""
     if panel.node in COLUMN_KINDS: return column_page(panel, got, sizes or {})
     if panel.node == "scmp": return scmp_page(panel, got)
+    if panel.node in STORY_KINDS: return story.story_page(panel, got, sizes or {}, placeholders, DREW, OVER, left_out or {}, drawn_as or {}, anchors or {})
     f, spec = panel.f, panel.spec; tin = bool(f.h.get("_title"))
     # the events layer only for a page with sourced events (a ring of a table's months alone has none to hang)
     pic = [n for n in scmp.RING_SVG if not (n == "inset" and tin) and (n != "events" or spec.get("events"))]
@@ -424,7 +604,7 @@ def page(panel, got, sizes=None):
     ins = re.sub(r"^<(\w+)", r'<\1 data-layer="inset"', ins, count=1)
     hero = hooked(scmp.ring_shell(f, "".join(tag("g", n) for n in pic), tag("div", "legend"), tag("div", "callouts"), ins, True), panel.c, spec)
     if isinstance(hero, list): return {"refused": hero}
-    html = scmp.shell(panel.c, spec, ("" if tin else scmp.page_head(panel.c, spec)) + hero)
+    html = scmp.shell(panel.c, spec, ("" if tin else scmp.focus_numbers(spec, scmp.page_head(panel.c, spec))) + hero)
     left = placeholders(html)
     return {"refused": [f"page: the page still holds the placeholder {k}" for k in left]} if left else {"html": html}
 
@@ -460,10 +640,12 @@ def column_page(panel, got, sizes):
     main = f'<g data-layer="{f.main}">{got[f.main]}</g>' + (f'<g data-layer="leader_notes">{got["leader_notes"]}</g>' if at_bars else "")
     hero = hooked(column.column_shell(f, main, unit, pic, f.main), panel.c, said, column_hooks(f.main))
     if isinstance(hero, list): return {"refused": hero}
-    strip = column.strip_shell(got["illus_strip"], *wh) if "illus_strip" in got else ""
+    conc = column.conc_sections(panel.c, spec)
+    strip = conc + (column.strip_shell(got["illus_strip"], *wh) if "illus_strip" in got else "")
     head = scmp.page_head(panel.c, spec, box=box, wide=box is None)
     if dek is not None: head = re.sub(r'<p class="dek">.*?</p>', lambda m: f'<p class="dek">{dek}</p>', head, count=1, flags=re.S)
-    html = scmp.shell(panel.c, spec, head + hero + strip, column.CSS)
+    head = scmp.focus_numbers(spec, head)
+    html = scmp.shell(panel.c, spec, head + hero + strip, column.CSS + (column.CONC_CSS if conc else ""))
     left = placeholders(html)
     return {"refused": [f"page: the page still holds the placeholder {k}" for k in left]} if left else {"html": html}
 
@@ -471,7 +653,8 @@ def column_page(panel, got, sizes):
 def headline(spec, found, svg, raw=(), words=None):
     """The page's title from its main leaf's finding (P5, wbkit.two_sided), as layer 1's title_and_kicker does with a
     headline: the finding's headline is the title, the title the text step gave the kicker (the kicker kept when that title
-    holds a digit or a placeholder, which a chart label cannot). Refuses when the main picture's accent marks (data-code
+    holds a digit or a placeholder, which a chart label cannot); the headline always says how far its subject is above the
+    second (wbkit.two_sided), on one line where it fits and two where not (11-28). Refuses when the main picture's accent marks (data-code
     in the accent) are not exactly the finding's subject, or the headline does not name the subject by its name row."""
     acc = set(re.findall(r'fill="var\(--accent\)"[^>]*data-code="([^"]+)"', svg))
     if acc != {found["subject"]}: return spec, [f"page: the accent marks {sorted(acc)}, the headline's subject is {found['subject']}"]
@@ -484,6 +667,7 @@ def headline(spec, found, svg, raw=(), words=None):
         return {**spec, "title": claim, "_dek": dek}, None  # _dek: the page's dek html, column_page takes it out
     old = str(spec.get("title") or "")
     kick = old if old.strip() and not re.search(r"[{}0-9\uff10-\uff19]", old) else spec.get("kicker")
+    # (12-05, user: a flow page's h1 states its conclusion again; a question stays only for pages with no single conclusion) the finding's headline is the h1, as before 12-04
     rel, a, b = found["cmp"]  # the set it ranks in is the page check's to derive; a next names the second it is above
     mark = f'<span data-cmp="{rel}" data-a="{wbkit.esc(a)}"' + (f' data-b="{wbkit.esc(b)}"' if rel != "max" else "") + ">"
     return {**spec, "title": mark + wbkit.finding_html(found["headline"], "span") + "</span>", "kicker": kick}, None
@@ -579,7 +763,7 @@ def scmp_page(panel, got):
     hero = hooked(scmp.scmp_shell(f, f'<g data-layer="map">{got["map"]}</g>', f'<div data-layer="notes">{got["notes"]}</div>', unit), c, spec, SCMP_HOOKS)
     if isinstance(hero, list): return {"refused": hero}
     strip = scmp.strip_shell(f, f'<g data-layer="strip">{got["strip"]}</g>') if f.st else ""
-    html = scmp.shell(c, spec, scmp.page_head(c, spec, box=box) + hero + strip, scmp.SCMP_CSS)
+    html = scmp.shell(c, spec, scmp.focus_numbers(spec, scmp.page_head(c, spec, box=box)) + hero + strip, scmp.SCMP_CSS)
     left = placeholders(html)
     return {"refused": [f"page: the page still holds the placeholder {k}" for k in left]} if left else {"html": html}
 
@@ -626,8 +810,34 @@ def hooked(hero, c, spec, hooks=HOOKS):
     # the chart's description is the title as read aloud: its names bare (the gate reads the described text up to its first
     # mark, next_gate text_gaps), its numbers still marked
     desc = re.sub(r'<span data-src="name:[^"]*">([^<]*)</span>', r"\1", c.t(spec["title"]))
+    # a title that opens on a number (a threshold page's "N of M exceed ..." title) would leave the described text nothing before its
+    # first mark: the description then opens with the chart's name, as a story block's does (story.lead.join), so a reader
+    # hears what the chart is before its numbers
+    if desc.lstrip().startswith("<"): desc = label + prod.esc(word("story.lead.join")) + desc
     for a, b in hooks: hero = hero.replace(a, b.replace("{label}", label).replace("{desc}", desc), 1)
     return hero
+
+
+def story_size(panel, layers):
+    """A story page's panel is the page itself: each section's leaf drawn once to measure it (as a column page's main leaf is, main_size),
+    the page laid out (story.layout: every section's box on the page), and the panel told as wide as the page and as high as the layout.
+    A leaf that refuses refuses the size line, naming its layer in the leaf's own words; a leaf that fails, or leaves no record of the size
+    it drew, refuses it too, naming its layer. Then no layout is made and no height is told: layer 1 stops at the size line (next_leaf),
+    never drawing the layers unplaced at the page's origin."""
+    story.PAGE_LAYOUT = None
+    spec = panel.f.spec; drew, html_h = {}, {}
+    for _, _, layer, *_ in story.sections(spec):
+        DREW.pop(layer, None)   # a record left by an earlier line is none of this draw's
+        try:
+            out = layers[layer][0](panel.f, prod.Occ())
+            if layer in story.HTML_BLOCKS: html_h[layer] = story.bignums_height(out)
+            elif layer not in DREW: raise FX.Refused("the leaf left no record of the size it drew")
+            else: drew[layer] = DREW[layer]
+        except FX.Refused as e: return {"refused": [f"size: {layer}: {e}"]}
+        except Exception as e: return {"refused": [f"size: {layer}: the layer failed: {type(e).__name__} {e}"]}
+        finally: DROPPED.clear()
+    story.PAGE_LAYOUT = story.layout(spec, panel.c, drew, html_h)
+    return {"w": panel.f.W, "h": story.PAGE_LAYOUT["H"]}
 
 
 def main():
@@ -646,17 +856,25 @@ def main():
         if req.get("phase") == "page" and not (panel or off):
             print(json.dumps({"refused": ["page: the page line came before any layer line"]}), flush=True); continue
         if not (panel or off):
-            try: panel = Panel(req)
+            try:
+                panel = Panel(req)
+                wbkit.WD.set_accent_set(story.PAL.name_of((req.get("knobs") or {}).get("spec") or {}))   # the words that name the accent colour say this page's set's
             except FX.Refused as e: off = e  # the frame lays the map out to find its empty corner: every layer of the panel refuses
             except Exception as e: off = FX.Refused(f"the panel failed: {type(e).__name__} {e}")  # said, not a child that exits
         name = req.get("layer")
-        if req.get("phase") == "size": out = {"refused": [f"size: {off}"]} if off else {"w": panel.f.W, "h": panel.f.H}
+        if req.get("phase") == "size":
+            if off: out = {"refused": [f"size: {off}"]}
+            elif node in STORY_KINDS:
+                try: out = story_size(panel, layers)
+                except FX.Refused as e: out = {"refused": [f"size: {e}"]}
+                except Exception as e: out = {"refused": [f"size: the layout failed: {type(e).__name__} {e}"]}  # said, as a layer line says it
+            else: out = {"w": panel.f.W, "h": panel.f.H}
         elif req.get("phase") == "page":
             global CLAIM_WORDS
             CLAIM_WORDS = req.get("claim_words")
             if off: out = {"refused": [f"page: {off}"]}
             else:
-                try: out = page(panel, req.get("layers") or {}, req.get("sizes") or {})
+                try: out = page(panel, req.get("layers") or {}, req.get("sizes") or {}, req.get("left_out") or {}, req.get("drawn_as") or {}, req.get("anchors") or {})
                 except FX.Refused as e: out = {"refused": [f"page: {e}"]}
         elif name not in layers: out = {"error": f"no {node} layer {name}"}
         elif off: out = {"refused": [f"{name}: {off}"]}
@@ -673,8 +891,17 @@ def main():
                 out = {"svg" if name in svgs else "html": s}
                 if DROPPED: out["dropped"] = list(DROPPED)
                 out.update(SCALE)
+                ph = None
+                if name in svgs and node in STORY_KINDS and story.PAGE_LAYOUT:  # the layer's svg stands where its picture is on the page: the layout's translate
+                    sec = {l: i for i, _, l, *_ in story.sections(panel.f.spec)}.get(name)
+                    if sec is not None:
+                        b = story.PAGE_LAYOUT["boxes"][sec]; ph = (round(b["x"] + b["fx"], 1), round(b["y"] + b["fy"], 1))
+                        out["svg"] = s = f'<g transform="translate({ph[0]},{ph[1]})">{s}</g>'
                 if name in svgs:  # what it drew, read back as layer 1 reads it, for its checks
                     out["texts"], bad = drawn(s)
+                    # a story leaf's words with no ledger entry, drawn over the picture as html: told to layer 1 in the texts' own terms
+                    # (the picture's pixels, the baseline), so it checks them for overlap and out-of-panel as it does the texts
+                    if name in OVER: out["words"] = [dict(text=w["text"], x=w["x"] + (ph or (0, 0))[0], y=w["y"] + (ph or (0, 0))[1], size=w["size"], anchor=w["anchor"], baseline="", rot=0.0) for w in OVER[name]]
                     if bad: out = {"refused": [f"{name}: {b}" for b in bad]}
                 if name == "map": out["sub"] = panel.f.mapout  # the map's own layers, for the layer-by-layer parity check
             except FX.Refused as e: out = {"refused": [f"{name}: {e}"]}

@@ -63,6 +63,9 @@ export const OUT_OF_RUN_FOLDER = {
   "runtime/pi/page_ocr.mjs::renameSync(partial, binary);#1": "moves the compiled page reader into place in that same cache folder",
   "runtime/pi/pdf_extract.mjs::await writeFile(tempPath, bytes);#1": "PDF bytes copied to a random file in the OS temp dir for pdftotext; deleted after use; never inside a run folder",
   "runtime/pi/pdf_extract.mjs::try { await unlink(tempPath); } catch {}#1": "deletes that same OS temp file",
+  "runtime/pi/newsroom.ts::await writeFile(temp, bytes, { flag: \"wx\" });#1": "temp file of a fetch cache entry, in the day folder of the fetch cache: fetchCacheDir refuses a folder inside the run folder or holding it, so this never lands in a run folder",
+  "runtime/pi/newsroom.ts::await link(temp, path);#1": "publishes that temp file as the fetch cache entry (never replacing one), in the fetch cache: fetchCacheDir refuses a folder inside the run folder or holding it, so this never lands in a run folder",
+  "runtime/pi/newsroom.ts::await unlink(temp).catch(() => {});#1": "removes that same temp file of the fetch cache: fetchCacheDir refuses a folder inside the run folder or holding it, so this never lands in a run folder",
 };
 // Sites that fit neither rule: found, not excused. Key as above; the value says what the site does and why it matters.
 export const KNOWN_GAPS = {
@@ -125,6 +128,7 @@ export const MKDIR_SITES = {
   "runtime/pi/shadow.mjs::await mkdir(dirname(absolute), { recursive: true });#1": "parent folder of a registered write: the registration (recordBoundaryWrite, write_if_absent) follows on the next line",
   "runtime/web/publication_request.mjs::const spec=JSON.parse(fs.readFileSync(reqPath,'utf8'));fs.mkdirSync(outdir,{recursive:true});const {#1": "child process (not the tool's own process): makes the output folder of the publication request it was started with; the files it writes are the declared outputs of the caller",
   "runtime/web/render_request.mjs::const req=JSON.parse(fs.readFileSync(reqPath,'utf8')); const outdir=req.output_dir; fs.mkdirSync(out#1": "child process (not the tool's own process): makes the output folder of the render request it was started with; the files it writes are the declared outputs of the caller",
+  "runtime/pi/newsroom.ts::await mkdir(dirname(data), { recursive: true });#1": "day folder of the fetch cache: fetchCacheDir refuses a folder inside the run folder or holding it, so this never lands in a run folder",
 };
 
 /** files: Map(repo path -> source text). Returns every raw write site, with its registration distance (null when none above it in the file). */

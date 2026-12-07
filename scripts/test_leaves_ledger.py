@@ -312,6 +312,15 @@ def child(lines):
     return [json.loads(l) for l in out.splitlines()]
 
 
+def UNPUNCT(html):
+    """(bytes now, bytes before 11-28) of the CJK marks change on a page's css: the two @font-face rules of "PJ Punct" (read off
+    the page, one per weight), the font first in --serif, and the body's text-spacing-trim."""
+    faces = re.findall(r'@font-face\{font-family:"PJ Punct";[^}]*\}\n', html)
+    assert len(faces) == 2, faces
+    return [(f, "") for f in faces] + [('--serif:"PJ Punct","Songti SC"', '--serif:"Songti SC"'),
+                                       ("font:16px/24px var(--sans);text-spacing-trim:trim-start}", "font:16px/24px var(--sans)}")]
+
+
 class Column(unittest.TestCase):
     def test_placed_level_bars_with_a_value_below_0_put_the_axis_at_the_zero_line(self):
         # 11-07: the axis the placed bars draw is the zero line the bars node hangs them from, not the first bar's left edge
@@ -350,6 +359,32 @@ class Column(unittest.TestCase):
         self.assertIn('<span data-src="period:sdg:2025">2025</span>', html)
         self.assertEqual(run.placeholders(html), [])
 
+    def test_the_change_page_reads_its_bars_as_they_are_drawn(self):
+        # (11-30) the hero's reading line says how the change bars run: a rise right of the zero line, a fall left, the two ends the
+        # table's periods (ledger entries, never a year of its own); bars that all moved one way say only that a longer bar moved
+        # more. Both shapes drawn, the words read against the geometry: each bar's side of the zero line is its change's sign
+        for ends, both in (((("SE", "60.0", "65.4"), ("DE", "31.0", "30.25"), ("BE", "10.1", "14.9")), True),
+                           ((("SE", "60.0", "65.4"), ("DE", "29.0", "30.25"), ("BE", "10.1", "14.9")), False)):
+            with self.subTest(both=both):
+                lines = change_request(ends)
+                got = child(lines)[1:]
+                page = child(lines + [json.dumps({"phase": "page", "layers": {"bars": got[0].get("svg") or got[0].get("html")}})])[-1]["html"]
+                how = re.search(r'<div class="crd" data-part="how_to_read">(.*?)</div>', page, re.S)[1]
+                self.assertNotIn("怎么读", how)   # (12-01) no tag word before the reading line
+                self.assertIn('<span data-src="period:sdg:2015">2015</span>', how)
+                self.assertIn('<span data-src="period:sdg:2025">2025</span>', how)
+                self.assertEqual("零线右边是升、左边是降" in how, both, how)
+                self.assertEqual("变化幅度" in how, not both, how)   # (12-03) a legend line: bar length = the size of the change
+                svg = re.search(r'<svg class="bars[^"]*".*?</svg>', page, re.S)[0]
+                z = float(re.search(r'<line x1="([\d.]+)" x2="\1"', svg)[1])
+                rects = [(float(x), float(w)) for x, w in re.findall(r'<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"', svg)]
+                chg = sorted(((g, float(b) - float(a)) for g, a, b in ends), key=lambda e: -e[1])   # the rows' order (ranked: the largest change first)
+                self.assertEqual(len(rects), len(chg))
+                for (x, w), (g, v) in zip(rects, chg):
+                    if v > 0: self.assertGreaterEqual(x, z - 0.1, g)        # a rise runs right of the zero line
+                    else: self.assertLessEqual(x + w, z + 0.1, g)          # a fall runs left of it
+                self.assertEqual(any(v < 0 for _, v in chg) and any(v > 0 for _, v in chg), both)
+
     def test_the_column_and_change_pages_are_byte_for_byte_the_bars_pages_they_were(self):
         """The column frame's main layer is its recipe's (run.MAIN), the bars on a column and a change page: their html is the
         page built before the frame took a declared main layer (the sha256 of this page's html at that commit, the same
@@ -357,7 +392,27 @@ class Column(unittest.TestCase):
         bars' page did not move when the frame stopped requiring them. Since B3 (11-04) the column page's style carries the
         noted grey's legend swatch rule, the only bytes that moved: without that rule the page is the one it was. Since review
         11-08 (SCMP P25) the legend line and both its rules are gone: the sha256s below are the pages without them (a page
-        holds no "ak" class), the rest as before."""
+        holds no "ak" class), the rest as before. Since 11-22 the change page draws no map: its unit line names the two ends
+        (column.span_years) where it named the bars' years and the map's, the only bytes that moved on it. Since 11-22 the
+        title rule carries text-wrap: pretty (a wrapped title leaves no lone character), the only bytes that moved on both.
+        Since 11-24 only the first big number is in the accent (knob bignums.accent_n, default 1): the css gains one rule
+        (.bn[data-hot] .bv b.n) and the first cell carries data-hot, the only bytes that moved on the column page (on the change
+        page, which has no big numbers, the css rule is the only change). Since 11-27 every page's css keeps a name span on one
+        line (prod.CSS: a name the name table gives never breaks inside): that one rule is the only bytes that moved on both, and
+        without it each page is the one it was (the sha256s below are taken with it dropped). Since 11-28 the serif's CJK marks
+        are set in PingFang SC (tokens.css: the two "PJ Punct" @font-face rules, "PJ Punct" first in --serif) and the body trims
+        a line-starting mark (text-spacing-trim): those bytes are the only ones that moved on both, and with them taken back
+        (UNPUNCT) each page is the one it was. Since 11-28 a year after a Chinese character stands a space from it (words.CJK_NUMBER:
+        column.change_years "{a} [year word] to {b}"): that space on the change page is the only byte that moved, and with it taken back the
+        page is the one it was. Since 11-30 the hero says how to read its bars and what their red means, two lines under the unit
+        line (column.reading: .crd and .keyline, with their css): with those taken back each page is the one it was. Since 11-30
+        the page's --bar is the light category grey #d3d3d3 (scmp.py, one set of greys a page; it was #d6d6d6): with it taken back
+        each page is the one it was.
+        Since 11-30 no text of a page is under 14 px: the bars' labels (bars.size 13 -> 14, which moves
+        their rows and bar lengths), the unit line (.cu 12 -> 14 px) and the source line (scmp.SOURCE_PX 13 -> 14); the pages'
+        words are the same characters, so the sha256s are re-taken from the pages as they are now (as on 11-08). The how and key lines and the grey are taken back on top of that."""
+        READ_CSS = (".hero.column{display:flex;flex-direction:column}.hero.column .crd,.hero.column .keyline{order:2}.hero.column .crd{font:400 14px/1.6 var(--sans);color:var(--t-sec);margin-top:10px}.hero.column .crd b{font-weight:700;"
+                    "color:var(--t-title);margin-right:16px}.hero.column .keyline{font:400 14px/1.6 var(--sans);color:var(--t-body);margin-top:4px}")
         def sha(lines, names, drop=""):
             got = child(lines)[1:]
             self.assertFalse([g for g in got if "refused" in g], got)
@@ -366,12 +421,31 @@ class Column(unittest.TestCase):
             if drop:
                 self.assertEqual(html.count(drop), 1)
                 html = html.replace(drop, "")
+            for new, old in UNPUNCT(html):
+                self.assertEqual(html.count(new), 1, new)
+                html = html.replace(new, old)
+            html = html.replace("</span> 年至 <span", "</span> 年至<span")
+            html = html.replace("color:var(--accent-text,var(--accent))", "color:var(--accent)")   # (12-03) the accent as type is its text variant, 4.5:1; the page was pinned before it
+            self.assertEqual(html.count("--bar:#d3d3d3;"), 1)
+            html = html.replace("--bar:#d3d3d3;", "--bar:#d6d6d6;")
+            # (12-05) a page with no closing sentence ends in the dark band with its source line alone: the pinned page is the page before the band
+            import scmp
+            self.assertEqual(html.count(scmp.CLOSE_CSS), 1)
+            html = html.replace(scmp.CLOSE_CSS, "")
+            self.assertEqual(len(re.findall(r'<div class="close bare">(<footer>.*?</footer>)</div>', html, flags=re.S)), 1)
+            html = re.sub(r'<div class="close bare">(<footer>.*?</footer>)</div>', r"\1", html, count=1, flags=re.S)
+            self.assertEqual(html.count(READ_CSS), 1)
+            html = html.replace(READ_CSS, "")
+            self.assertEqual(len(re.findall(r'<div class="crd" data-part="how_to_read">', html)), 1)
+            html = re.sub(r'<div class="crd" data-part="how_to_read">.*?</div>(<div class="keyline" data-part="legend_key">.*?</div>)?', "", html, count=1, flags=re.S)
             return hashlib.sha256(html.encode("utf-8")).hexdigest()
+        # (12-06) re-taken once: each bar gained data-code (the mark contract, scripts/test_mark_contract.py), three attributes a page; with
+        # those taken out the old and the new page are equal
         # every page compared byte for byte (user 11-08: the sha256s re-taken from the pages as they are now), and none holds the
         # legend line or its rules
-        for lines, names, want in ((column_request(), ["bignums", "bars"], "7fa9a0cb359730981de3ad58d834d9ec9222264a5ace23d43709d5bbb57fcc39"),
-                                   (change_request(), ["bars"], "ada3c647c65d177e4ac322538541fbb132e0bfa55c4f3eb05aa38ade6e7146ff")):
-            self.assertEqual(sha(lines, names), want, names)
+        for lines, names, want in ((column_request(), ["bignums", "bars"], "a3f1cce179ecf3eaed358bd00a37c62fc39adf79efd8c4f750e471fb5b0da11d"),
+                                   (change_request(), ["bars"], "fc8b85f582265d2f8c1a2c9907fbc1b7e0ef2355f367ca09a8c92229b6246fc1")):
+            self.assertEqual(sha(lines, names, drop='span[data-src^="name:"]{white-space:nowrap}\n'), want, names)
             got = child(lines)[1:]
             html = child(lines + [json.dumps({"phase": "page", "layers": {n: g.get("svg") or g.get("html") for n, g in zip(names, got)}})])[-1]["html"]
             self.assertNotIn('class="ak', html)
@@ -405,7 +479,7 @@ class Column(unittest.TestCase):
         self.assertNotIn("refused", child(column_request((("SE", "65.4"), ("BE", "-1")), None)[:1])[0])
         lines = column_request()
         bad = json.loads(lines[0]); bad["node"] = "pie"
-        self.assertEqual(child([json.dumps(bad)])[0]["refused"], ["size: no page recipe pie; e.g. one of ring|column|change|flow|composition_steps|composition|one_line|ranked_bars|change_bars|block_ranks|scmp"])
+        self.assertEqual(child([json.dumps(bad)])[0]["refused"], ["size: no page recipe pie; e.g. one of ring|total_columns|column|change|flow|composition_steps|composition|one_line|ranked_bars|change_bars|block_ranks|scmp|page_story|composition_story|page_short3|page_named"])
         page = child(lines[:2] + [json.dumps({"phase": "page", "layers": {"bignums": "x"}})])[2]
         self.assertEqual(page["refused"], ["page: no layer bars"])
 
@@ -661,6 +735,98 @@ class Column(unittest.TestCase):
             self.assertEqual(run.scmp.SquareFrame(None, {"data": data, "notes": notes}).notes, [])
         finally:
             FX.LEDGER = None
+
+
+class WidthParts(unittest.TestCase):
+    """A fact in a display group prints its group's width parts (next_facts width_parts), on each side its own (GROUP_SIDES): the words
+    (FX.said: a sentence, a note) its text as fact:<k>.wu and its bare number as fact:<k>.w where the unit stays the same, a {key}
+    placeholder the .w entry and the group's own unit (a large-number unit included); a picture (FX.wide) the same with .pu and .p. A bare
+    number of a group in a large-number unit, a fact in no group, and a fact with no group on that side print as before."""
+
+    LED = {"fact:a": "1,290,450.0 吉瓦时", "fact:a.n": "1,290,450.0", "fact:a.w": "1,290,450", "fact:a.wu": "1,290,450 吉瓦时",
+           "fact:a.p": "1,290,450", "fact:a.pu": "1,290,450 吉瓦时",
+           "fact:b": "45,000.0 吉瓦时", "fact:b.n": "45,000.0", "fact:b.w": "45,000", "fact:b.wu": "45,000 吉瓦时",
+           "fact:e": "1,290,450.0 吉瓦时", "fact:e.n": "1,290,450.0", "fact:e.w": "129.0", "fact:e.wu": "129.0 万吉瓦时",
+           "fact:f": "450,000.0 吉瓦时", "fact:f.n": "450,000.0", "fact:f.w": "45.0", "fact:f.wu": "45.0 万吉瓦时",
+           "fact:j": "1,290,450.3 吉瓦时", "fact:j.n": "1,290,450.3"}
+    SPEC = {"fmts": {"g": {"scale": 1, "dec": 1, "suffix": " 吉瓦时"}, "time": {}}}
+    F = {k: {"v": 1.0, "fmt": "g"} for k in "abefj"}
+
+    def tearDown(self):
+        FX.LEDGER = None
+
+    def test_the_entries_a_leaf_prints(self):
+        FX.LEDGER = dict(self.LED)
+        srcs = ("fact:a", "fact:a.n", "fact:b", "fact:b.n", "fact:e", "fact:e.n", "fact:j", "fact:j.n", "fact:a.t.y", "period:t:2024")
+        self.assertEqual([FX.said(s) for s in srcs],
+                         ["fact:a.wu", "fact:a.w", "fact:b.wu", "fact:b.w", "fact:e.wu", "fact:e.n", "fact:j", "fact:j.n", "fact:a.t.y", "period:t:2024"])
+        # a picture prints its own group's parts: b has a width in the words only, so the picture prints it at its format's
+        self.assertEqual([FX.wide(s) for s in srcs],
+                         ["fact:a.pu", "fact:a.p", "fact:b", "fact:b.n", "fact:e", "fact:e.n", "fact:j", "fact:j.n", "fact:a.t.y", "period:t:2024"])
+        self.assertEqual(FX.entry("fact:a.n", "tspan", None), '<tspan data-src="fact:a.p">1,290,450</tspan>')
+        self.assertEqual(FX.entry(FX.said("fact:b.n"), "tspan", None), '<tspan data-src="fact:b.w">45,000</tspan>')   # said's src prints as it is
+        self.assertEqual(FX.text(FX.said("fact:e")), "129.0 万吉瓦时")
+        self.assertEqual(FX.text("fact:e.n"), "1,290,450.0")   # a bare number under a unit written apart keeps its own unit
+        self.assertEqual(FX.from_ledger("a", {"op": "spread", "fmt": "g"})["v"], 1290450.0)
+        import wbkit
+        self.assertEqual((wbkit.shown("fact:a.n"), wbkit.shown("fact:b.n"), wbkit.shown("fact:e.n")), ("fact:a.p", "fact:b.n", "fact:e.n"))
+        FX.LEDGER = None
+        self.assertEqual((FX.wide("fact:a.n"), FX.said("fact:a.n")), ("fact:a.n", "fact:a.n"))
+
+    def test_a_placeholder_prints_the_group_s_width_and_unit(self):
+        FX.LEDGER = dict(self.LED)
+        self.assertEqual(FX.fill(self.SPEC, self.F, "{a}"), '<b class="n"><span data-src="fact:a.w">1,290,450</span> 吉瓦时</b>')
+        self.assertEqual(FX.fill(self.SPEC, self.F, "{e}"), '<b class="n"><span data-src="fact:e.w">129.0</span> 万吉瓦时</b>')
+        self.assertEqual(FX.fill(self.SPEC, self.F, "{j}"), '<b class="n"><span data-src="fact:j.n">1,290,450.3</span> 吉瓦时</b>')
+        # {key.n} is the words' too: the words' bare part where it is in the same unit, never the picture's
+        self.assertEqual(FX.fill(self.SPEC, self.F, "{b.n}"), '<b class="n" data-src="fact:b.w">45,000</b>')
+        self.assertEqual(FX.fill(self.SPEC, self.F, "{e.n}"), '<b class="n" data-src="fact:e.n">1,290,450.0</b>')
+        # a run of one unit writes it after its last number: ten-thousand gigawatt-hours is one unit, gigawatt-hours another
+        self.assertEqual(FX.unit_runs(self.SPEC, self.F, "从 {e} 到 {f}"), [True, False])
+        self.assertEqual(FX.unit_runs(self.SPEC, self.F, "从 {a} 到 {b}"), [True, False])
+        self.assertEqual(FX.unit_runs(self.SPEC, self.F, "从 {a} 到 {e}"), [False, False])
+        got = FX.fill(self.SPEC, self.F, "从 {e} 到 {f}")
+        self.assertEqual(re.sub(r"<[^>]+>", "", got), "从 129.0 到 45.0 万吉瓦时")
+
+    def test_no_space_between_a_unit_that_is_words_and_the_ideograph_after_it(self):
+        """q2 "of a total 242,424 kilotonnes of oil equivalent", q3 "of a total 2,772,717 gigawatt-hours" (11-29): the word table's space after a number stands between two
+        ideographs where the number ends in its unit's words, and goes; a number that ends in a digit, a percent sign or a Latin unit
+        keeps it (a digit beside an ideograph, clreq 3.2.2), and so does a number whose unit a run leaves off."""
+        plain = lambda h: re.sub(r"<[^>]+>", "", h)
+        FX.LEDGER = dict(self.LED)
+        self.assertEqual(FX.fill(self.SPEC, self.F, "合计 {a} 中，"), '合计 <b class="n"><span data-src="fact:a.w">1,290,450</span> 吉瓦时</b>中，')
+        self.assertEqual(plain(FX.fill(self.SPEC, self.F, "合计 {e} 中，")), "合计 129.0 万吉瓦时中，")   # a large-number unit
+        self.assertEqual(plain(FX.fill(self.SPEC, self.F, "从 {e} 到 {f} 中")), "从 129.0 到 45.0 万吉瓦时中")   # off: 129.0 keeps its space
+        self.assertEqual(plain(FX.fill(self.SPEC, self.F, "{b.n} 个")), "45,000 个")   # a bare number
+        self.assertEqual(plain(FX.fill(self.SPEC, self.F, "{a}，")), "1,290,450 吉瓦时，")
+        FX.LEDGER = None   # without a ledger, the format's own suffix
+        spec = {"fmts": {"kt": {"scale": 1, "dec": 0, "suffix": " 千吨油当量"}, "co": {"scale": 1, "dec": 1, "suffix": " 吨二氧化碳当量/人"},
+                         "x": {"scale": 1, "dec": 1, "suffix": ""}, "mw": {"scale": 1, "dec": 0, "suffix": " MW"}, "time": {}}}
+        F = {"t": {"v": 242424.0, "fmt": "kt"}, "c": {"v": 14.4, "fmt": "co"}, "k": {"v": 3.4, "fmt": "x"}, "s": {"v": 0.28, "fmt": "pct"},
+             "m": {"v": 120.0, "fmt": "mw"}, "n": {"v": 24.0, "fmt": "n"}}
+        self.assertEqual(plain(FX.fill(spec, F, "去向合计 {t} 中，")), "去向合计 242,424 千吨油当量中，")
+        self.assertEqual(plain(FX.fill(spec, F, "人均 {c} 的水平")), "人均 14.4 吨二氧化碳当量/人的水平")
+        self.assertEqual(plain(FX.fill(spec, F, "合计 {t} 、")), "合计 242,424 千吨油当量、")   # a CJK mark after it
+        self.assertEqual(plain(FX.fill(spec, F, "是它的 {k} 倍")), "是它的 3.4 倍")         # a multiple ends in a digit
+        self.assertEqual(plain(FX.fill(spec, F, "占 {s} 的")), "占 28% 的")                 # a percent sign keeps the space
+        self.assertEqual(plain(FX.fill(spec, F, "装机 {m} 的")), "装机 120 MW 的")         # a Latin unit
+        self.assertEqual(plain(FX.fill(spec, F, "{n} 个成员")), "24 个成员")
+        self.assertEqual(plain(FX.fill(spec, F, "合计 {t} Total")), "合计 242,424 千吨油当量 Total")   # Latin after it
+
+    def test_the_large_units_are_layer_one_s(self):
+        """The offline pages' mirror of next_facts width_parts (scripts/test_story_findings.py) holds the units next_facts.rs declares."""
+        import test_story_findings as SF
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "next_facts.rs"), encoding="utf-8") as fh:
+            src = fh.read()
+        units = re.search(r"pub const BIG_UNITS: \[\(&str, f64, f64, usize\); 2\] =\s*\[(.*?)\];", src, re.S)[1]
+        got = [(w, float(a), float(b), int(p)) for w, a, b, p in re.findall(r'\("(.)",\s*([0-9e.]+),\s*([0-9e.]+),\s*([0-9]+)\)', units)]
+        self.assertEqual(got, SF.BIG_UNITS)
+        words = re.search(r"pub const MAGNITUDE_WORDS: \[char; 5\] = \[(.*?)\];", src)[1]
+        self.assertEqual("".join(re.findall(r"'(.)'", words)), SF.MAGNITUDE_WORDS)
+        si = re.search(r"pub const SI_PREFIXED: \[&str; 5\] = \[(.*?)\];", src)[1]
+        self.assertEqual(tuple(re.findall(r'"([^"]+)"', si)), SF.SI_PREFIXED)
+        self.assertEqual([SF.big_suffix(u, "万") for u in (" 吉瓦时", "", " 千瓦时", "%", " 个百分点", " 千吨油当量", " 百万立方米", " 万人")],
+                         [" 万吉瓦时", " 万", " 万千瓦时", None, None, None, None, None])
 
 
 if __name__ == "__main__":

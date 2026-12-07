@@ -13,11 +13,11 @@
     },
     {
      "name": "size",
-     "default": 13,
+     "default": 14,
      "min": 9,
      "max": 18,
      "step": 0.5,
-     "what": "font size of the names and values"
+     "what": "font size of the names and values (14: the page's text floor, 11-30)"
     },
     {
      "name": "top",
@@ -163,9 +163,9 @@
      "name": "width",
      "default": 560,
      "min": 240,
-     "max": 720,
+     "max": 1140,
      "step": 10,
-     "what": "width of the big numbers' box beside the title"
+     "what": "width of the big numbers' box beside the title (a story page spans its page)"
     },
     {
      "name": "cols",
@@ -174,6 +174,14 @@
      "max": 3,
      "step": 1,
      "what": "cells in a row"
+    },
+    {
+     "name": "accent_n",
+     "default": 1,
+     "min": 0,
+     "max": 3,
+     "step": 1,
+     "what": "how many of the numbers, from the first, are in the accent; the others are in ink (one focal point)"
     }
    ],
    "eats": [
@@ -455,6 +463,182 @@
    ],
    "eats": []
   },
+  "change_diverge": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 320,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "row",
+     "default": 18,
+     "min": 14,
+     "max": 40,
+     "step": 1,
+     "what": "distance between two label rows in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 4.5,
+     "min": 2.5,
+     "max": 8,
+     "step": 0.5,
+     "what": "dot radius px"
+    },
+    {
+     "name": "labels",
+     "default": "on",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "name the accent members on leaders (off: they are drawn in their colour with no label)"
+    }
+   ],
+   "eats": [
+    "years_2",
+    "one_unit"
+   ]
+  },
+  "change_dots": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "row",
+     "default": 22,
+     "min": 18,
+     "max": 48,
+     "step": 1,
+     "what": "distance between two rows in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 4.5,
+     "min": 3,
+     "max": 8,
+     "step": 0.5,
+     "what": "dot radius px"
+    },
+    {
+     "name": "line_w",
+     "default": 3,
+     "min": 1.5,
+     "max": 6,
+     "step": 0.5,
+     "what": "connector width px"
+    },
+    {
+     "name": "sort",
+     "default": "change",
+     "options": [
+      "change",
+      "given"
+     ],
+     "what": "row order: the change from the start to the end, largest rise first, or as given"
+    },
+    {
+     "name": "legend_example",
+     "default": "off",
+     "options": [
+      "off",
+      "on"
+     ],
+     "what": "on: the chart's one reading line (what a line's length and a dot left of its ring mean) over a key row: the ring followed by the start period, the dot by the end period"
+    },
+    {
+     "name": "ring_when_close",
+     "default": 0,
+     "min": 0,
+     "max": 24,
+     "step": 1,
+     "what": "a row whose two dots lie closer than this many px (at most two dot radii) is one filled dot inside a thin ring, no line, its end value once (0 = off)"
+    },
+    {
+     "name": "end_notes",
+     "default": "off",
+     "options": [
+      "off",
+      "on"
+     ],
+     "what": "on: the data's notes of the two extreme rows stand in a column right of the plot, each on a dashed leader from the row's last value"
+    },
+    {
+     "name": "highlight_one",
+     "default": "data",
+     "options": [
+      "data",
+      "auto"
+     ],
+     "what": "data: the accent rows the data names; auto: only the row of the largest change in the accent, every other row grey"
+    },
+    {
+     "name": "note_w",
+     "default": 240,
+     "min": 160,
+     "max": 420,
+     "step": 10,
+     "what": "width of the end notes' column in px (read when end_notes is on)"
+    },
+    {
+     "name": "row_guides",
+     "default": "off",
+     "options": [
+      "off",
+      "on"
+     ],
+     "what": "on: a faint dotted guide on each row from its name to its first value, so a name far from its dots stays tied to them"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
+  },
   "cities": {
    "reserve": false,
    "knobs": [
@@ -509,6 +693,121 @@
      ],
      "what": "color"
     }
+   ]
+  },
+  "dot_strip": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "row",
+     "default": 40,
+     "min": 24,
+     "max": 80,
+     "step": 1,
+     "what": "distance between the two period rows, or two group rows, in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 4.5,
+     "min": 2.5,
+     "max": 7,
+     "step": 0.5,
+     "what": "dot radius px"
+    },
+    {
+     "name": "periods",
+     "default": 1,
+     "min": 1,
+     "max": 2,
+     "step": 1,
+     "what": "period rows drawn: 1 the later period only, 2 the earlier period as a second row above it"
+    },
+    {
+     "name": "ghost_period",
+     "default": "on",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "with two period rows: on draws the earlier dots hollow, each joined to its later dot by a thin line; off draws them grey with no join"
+    },
+    {
+     "name": "refs",
+     "default": "all",
+     "options": [
+      "all",
+      "target",
+      "mean",
+      "none"
+     ],
+     "what": "the reference marks drawn: every one the data gives, the target only, the members' average only, or none"
+    },
+    {
+     "name": "lead_set",
+     "default": "both",
+     "options": [
+      "top",
+      "bottom",
+      "both",
+      "given"
+     ],
+     "what": "the dots named on leaders: the k highest, the k lowest, both, or the data's lead list"
+    },
+    {
+     "name": "lead_k",
+     "default": 3,
+     "min": 1,
+     "max": 6,
+     "step": 1,
+     "what": "k of lead_set top, bottom and both"
+    },
+    {
+     "name": "leader_side",
+     "default": "auto",
+     "options": [
+      "auto",
+      "left",
+      "right",
+      "alternate"
+     ],
+     "what": "the side of its leader a label stands on: auto left on the axis's upper half and right on its lower half, or always left, always right, or turn about"
+    },
+    {
+     "name": "levels",
+     "default": 4,
+     "min": 1,
+     "max": 8,
+     "step": 1,
+     "what": "label tiers tried on each side of the strip before refusing"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
    ]
   },
   "dumbbell": {
@@ -577,6 +876,87 @@
     "two_ends"
    ]
   },
+  "dumbbell_open": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 700,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "row",
+     "default": 52,
+     "min": 34,
+     "max": 80,
+     "step": 1,
+     "what": "distance between two rows in px (the first screen)"
+    },
+    {
+     "name": "note_w",
+     "default": 330,
+     "min": 240,
+     "max": 480,
+     "step": 10,
+     "what": "width of the right margin that holds the notes in px"
+    },
+    {
+     "name": "focus_w",
+     "default": 8,
+     "min": 3,
+     "max": 12,
+     "step": 0.5,
+     "what": "a focus line's width in px"
+    },
+    {
+     "name": "grey_w",
+     "default": 3,
+     "min": 1,
+     "max": 5,
+     "step": 0.5,
+     "what": "a grey line's width in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 11,
+     "min": 5,
+     "max": 15,
+     "step": 0.5,
+     "what": "radius px of a focus row's dots"
+    },
+    {
+     "name": "big_size",
+     "default": 46,
+     "min": 32,
+     "max": 64,
+     "step": 1,
+     "what": "size px of the first focus note's number"
+    },
+    {
+     "name": "small_size",
+     "default": 32,
+     "min": 20,
+     "max": 46,
+     "step": 1,
+     "what": "size px of the other note's number"
+    },
+    {
+     "name": "label_size",
+     "default": 14,
+     "min": 11,
+     "max": 20,
+     "step": 1,
+     "what": "size px of a grey row's last value"
+    }
+   ],
+   "eats": [
+    "years_2",
+    "one_unit"
+   ]
+  },
   "edge": {
    "reserve": false,
    "knobs": [
@@ -607,6 +987,82 @@
      "what": "arrow color"
     }
    ]
+  },
+  "event_chain": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "panel_title_size",
+     "default": 14,
+     "min": 11,
+     "max": 18,
+     "step": 0.5,
+     "what": "a panel's name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "plot_h",
+     "default": 110,
+     "min": 60,
+     "max": 240,
+     "step": 5,
+     "what": "a panel's plot height in px"
+    },
+    {
+     "name": "gap",
+     "default": 44,
+     "min": 28,
+     "max": 96,
+     "step": 2,
+     "what": "space between two panels in px (the band's)"
+    },
+    {
+     "name": "min_panel",
+     "default": 150,
+     "min": 110,
+     "max": 300,
+     "step": 10,
+     "what": "the narrowest panel drawn; a narrower board refuses"
+    },
+    {
+     "name": "line_w",
+     "default": 2.5,
+     "min": 1.5,
+     "max": 4,
+     "step": 0.5,
+     "what": "a line panel's line width in px"
+    },
+    {
+     "name": "highlight",
+     "default": "",
+     "codes": true,
+     "what": "code of the panel drawn in the accent; none = the first panel"
+    }
+   ],
+   "eats": []
   },
   "events": {
    "reserve": false,
@@ -737,6 +1193,228 @@
      "step": 2,
      "what": "estimated callout height (used to pick the gap)"
     }
+   ]
+  },
+  "gap_axis": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "big_size",
+     "default": 22,
+     "min": 14,
+     "max": 32,
+     "step": 1,
+     "what": "size px of the now and target values"
+    },
+    {
+     "name": "dot_r",
+     "default": 5,
+     "min": 3,
+     "max": 8,
+     "step": 0.5,
+     "what": "a mark's dot radius px (now and target are drawn larger)"
+    },
+    {
+     "name": "band_h",
+     "default": 14,
+     "min": 8,
+     "max": 24,
+     "step": 1,
+     "what": "height px of the band and of the gap box on the axis"
+    },
+    {
+     "name": "levels",
+     "default": 3,
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "what": "label rows tried on each side of the axis before refusing"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
+  },
+  "gap_ribbon": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "plot_h",
+     "default": 300,
+     "min": 160,
+     "max": 600,
+     "step": 10,
+     "what": "plot height in px"
+    },
+    {
+     "name": "line_w",
+     "default": 2.5,
+     "min": 1.5,
+     "max": 4,
+     "step": 0.5,
+     "what": "the leading line's width in px"
+    },
+    {
+     "name": "context_w",
+     "default": 1.5,
+     "min": 0.8,
+     "max": 2.5,
+     "step": 0.1,
+     "what": "the other line's width in px"
+    },
+    {
+     "name": "fill_op",
+     "default": 0.5,
+     "min": 0.2,
+     "max": 0.9,
+     "step": 0.05,
+     "what": "opacity of the tint between the lines"
+    }
+   ],
+   "eats": [
+    "one_freq",
+    "one_unit"
+   ]
+  },
+  "glyph_row": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 360,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "shape",
+     "default": "circle",
+     "options": [
+      "circle",
+      "semicircle"
+     ],
+     "what": "the glyph: a circle, or a half disc standing on the base line"
+    },
+    {
+     "name": "max_d",
+     "default": 110,
+     "min": 40,
+     "max": 220,
+     "step": 2,
+     "what": "diameter px of the largest glyph (the largest value, or the reference when it is larger)"
+    },
+    {
+     "name": "accent_one",
+     "default": "",
+     "codes": true,
+     "what": "the one glyph in the accent: empty = the data's accent; max, min, none, or an item's code"
+    },
+    {
+     "name": "value_inside",
+     "default": "auto",
+     "options": [
+      "auto",
+      "inside",
+      "below"
+     ],
+     "what": "where a value prints: inside when it fits else below, always inside (refuses), always below"
+    },
+    {
+     "name": "gap",
+     "default": 16,
+     "min": 6,
+     "max": 48,
+     "step": 1,
+     "what": "space px between two glyphs' slots"
+    },
+    {
+     "name": "sort",
+     "default": "given",
+     "options": [
+      "given",
+      "value"
+     ],
+     "what": "item order: as given, or by value with the largest first"
+    },
+    {
+     "name": "align",
+     "default": "start",
+     "options": [
+      "start",
+      "center",
+      "fill"
+     ],
+     "what": "the row across the board: from the left edge, centred, or fill (three glyphs or more: the glyphs grown, their areas still the values', until the row spans the board with a gap of half the smallest glyph between two, within a height cap; else centred)"
+    }
+   ],
+   "eats": [
+    "one_unit"
    ]
   },
   "illus": {
@@ -875,6 +1553,87 @@
      ],
      "what": "placement: fixed side / find free space"
     }
+   ]
+  },
+  "ladder_open": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 700,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "row",
+     "default": 24,
+     "min": 18,
+     "max": 40,
+     "step": 1,
+     "what": "distance between two rows in px (the first screen)"
+    },
+    {
+     "name": "note_w",
+     "default": 300,
+     "min": 240,
+     "max": 420,
+     "step": 10,
+     "what": "width of the right margin that holds the notes in px"
+    },
+    {
+     "name": "focus_w",
+     "default": 3,
+     "min": 1.5,
+     "max": 6,
+     "step": 0.5,
+     "what": "a focus stem's width in px"
+    },
+    {
+     "name": "grey_w",
+     "default": 1.6,
+     "min": 1,
+     "max": 3,
+     "step": 0.2,
+     "what": "a grey stem's width in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 9,
+     "min": 5,
+     "max": 14,
+     "step": 0.5,
+     "what": "radius px of a focus row's dot"
+    },
+    {
+     "name": "big_size",
+     "default": 46,
+     "min": 32,
+     "max": 64,
+     "step": 1,
+     "what": "size px of the first focus note's number"
+    },
+    {
+     "name": "small_size",
+     "default": 32,
+     "min": 20,
+     "max": 46,
+     "step": 1,
+     "what": "size px of the other notes' numbers"
+    },
+    {
+     "name": "label_size",
+     "default": 14,
+     "min": 11,
+     "max": 20,
+     "step": 1,
+     "what": "size px of a grey row's name and value"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
    ]
   },
   "leader_notes": {
@@ -1054,6 +1813,115 @@
     "one_unit"
    ]
   },
+  "member_map": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "margin",
+     "default": 150,
+     "min": 100,
+     "max": 260,
+     "step": 10,
+     "what": "width of each call-out column in px"
+    },
+    {
+     "name": "simplify",
+     "default": 2,
+     "min": 1,
+     "max": 8,
+     "step": 1,
+     "what": "keep every n-th point of a coastline"
+    },
+    {
+     "name": "line_h",
+     "default": 40,
+     "min": 30,
+     "max": 70,
+     "step": 2,
+     "what": "distance between two call-outs in px"
+    },
+    {
+     "name": "max_h",
+     "default": 0.6,
+     "min": 0.3,
+     "max": 1.0,
+     "step": 0.05,
+     "what": "the map's tallest height as a share of the picture's width"
+    },
+    {
+     "name": "classes",
+     "default": "ramp",
+     "options": [
+      "ramp",
+      "cuts"
+     ],
+     "what": "colour: five equal steps of the accent, or three classes at two cuts (needs data.classes)"
+    },
+    {
+     "name": "legend_first",
+     "default": "off",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "with classes=cuts: one legend row tight above the map (each class's range and count) and each class's example called out, or one compact row"
+    },
+    {
+     "name": "small_marker",
+     "default": "off",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "a ringed circle at the point of a member whose country is too small to see its fill"
+    },
+    {
+     "name": "callout_ends",
+     "default": "off",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "call out only the highest and the lowest member"
+    },
+    {
+     "name": "marker_r",
+     "default": 4.2,
+     "min": 3,
+     "max": 7,
+     "step": 0.2,
+     "what": "radius of a small member's circle in px"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
+  },
   "minimaps": {
    "reserve": false,
    "knobs": []
@@ -1131,12 +1999,319 @@
     }
    ]
   },
+  "nest_area": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 360,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "shape",
+     "default": "square",
+     "options": [
+      "square",
+      "circle"
+     ],
+     "what": "the nested shape: squares sharing the bottom-left corner, or circles standing on one base line; the area is the value"
+    },
+    {
+     "name": "max_d",
+     "default": 140,
+     "min": 60,
+     "max": 260,
+     "step": 2,
+     "what": "side (diameter) px of the largest shape"
+    },
+    {
+     "name": "accent_one",
+     "default": "",
+     "codes": true,
+     "what": "the one shape in the accent: empty = the data's accent; max, min, none, or an item's code"
+    },
+    {
+     "name": "ratio_size",
+     "default": 24,
+     "min": 16,
+     "max": 40,
+     "step": 1,
+     "what": "the ratio's size px"
+    }
+   ],
+   "eats": [
+    "one_unit"
+   ]
+  },
+  "nested_circles": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 360,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "max_r",
+     "default": 80,
+     "min": 24,
+     "max": 160,
+     "step": 2,
+     "what": "radius px of the largest circle (the largest value of either measure)"
+    },
+    {
+     "name": "gap",
+     "default": 14,
+     "min": 4,
+     "max": 48,
+     "step": 1,
+     "what": "clear space px between two members' circles and labels"
+    },
+    {
+     "name": "ink",
+     "default": "grey_accent",
+     "options": [
+      "grey_accent",
+      "grey_ink",
+      "grey_grey"
+     ],
+     "what": "the two measures' colours: colour 1 grey and colour 2 the accent, or colour 2 the dark ink, or colour 2 a darker grey (a story page: red and ink stay the headline's)"
+    }
+   ],
+   "eats": [
+    "one_unit"
+   ]
+  },
   "notes": {
    "reserve": false,
    "knobs": [],
    "eats": [
     "hub_origin",
     "one_unit"
+   ]
+  },
+  "pair_bars": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 13,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "head_size",
+     "default": 15,
+     "min": 12,
+     "max": 20,
+     "step": 0.5,
+     "what": "the two places' names size px"
+    },
+    {
+     "name": "width",
+     "default": 880,
+     "min": 480,
+     "max": 1140,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "row",
+     "default": 56,
+     "min": 32,
+     "max": 80,
+     "step": 1,
+     "what": "distance between two rows in px"
+    },
+    {
+     "name": "bar_h",
+     "default": 24,
+     "min": 16,
+     "max": 36,
+     "step": 1,
+     "what": "a track's height in px"
+    },
+    {
+     "name": "gap",
+     "default": 40,
+     "min": 16,
+     "max": 80,
+     "step": 2,
+     "what": "space between the two columns in px"
+    },
+    {
+     "name": "highlight",
+     "default": "",
+     "codes": true,
+     "what": "code of the row whose ratio is bold; none = no row"
+    },
+    {
+     "name": "pair_by",
+     "default": "place",
+     "options": [
+      "place",
+      "period"
+     ],
+     "what": "place: two places side by side; period: one aggregate at two periods, two bars a row"
+    },
+    {
+     "name": "axis_max",
+     "default": "auto",
+     "options": [
+      "auto",
+      "top"
+     ],
+     "what": "period bars: scale ends at the longest bar, or one tick step past the axis fact's top tick"
+    },
+    {
+     "name": "end_bracket",
+     "default": "off",
+     "options": [
+      "off",
+      "on"
+     ],
+     "what": "period bars: a bracket between the two bar ends labelled with the printed difference"
+    },
+    {
+     "name": "bracket_min",
+     "default": 24,
+     "min": 0,
+     "max": 80,
+     "step": 2,
+     "what": "period bars with end_bracket on: two bar ends closer than this many px get no bracket (a tiny one reads as a stray letter); the difference stands right of the later bar's value instead (0 = always the bracket)"
+    }
+   ],
+   "eats": [
+    "one_unit"
+   ]
+  },
+  "part_whole": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "bar_h",
+     "default": 18,
+     "min": 12,
+     "max": 30,
+     "step": 1,
+     "what": "bar height in px"
+    },
+    {
+     "name": "pitch",
+     "default": 26,
+     "min": 18,
+     "max": 44,
+     "step": 1,
+     "what": "distance between two bars' tops in px"
+    },
+    {
+     "name": "label_pad",
+     "default": 4,
+     "min": 2,
+     "max": 10,
+     "step": 1,
+     "what": "px between an in-bar text and its segment's edges"
+    },
+    {
+     "name": "highlight",
+     "default": "",
+     "codes": true,
+     "what": "code of the part drawn first and in the accent; none = the first part"
+    },
+    {
+     "name": "values",
+     "default": "in_bar",
+     "options": [
+      "highlight_column",
+      "in_bar"
+     ],
+     "what": "the highlighted part's share in a column past the bars, or each share inside its segment"
+    },
+    {
+     "name": "tol",
+     "default": 1e-05,
+     "min": 0,
+     "max": 0.001,
+     "step": 1e-06,
+     "what": "conservation tolerance, as a share of a bar's total"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit",
+    "composition_groups"
    ]
   },
   "profile": {
@@ -1230,6 +2405,144 @@
     "one_place"
    ]
   },
+  "rank_slope": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "row",
+     "default": 20,
+     "min": 16,
+     "max": 40,
+     "step": 1,
+     "what": "distance between two rows in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 3,
+     "min": 2,
+     "max": 6,
+     "step": 0.5,
+     "what": "dot radius px"
+    },
+    {
+     "name": "line_w",
+     "default": 1.2,
+     "min": 0.8,
+     "max": 3,
+     "step": 0.1,
+     "what": "a plain line's width in px"
+    },
+    {
+     "name": "mark_w",
+     "default": 2.6,
+     "min": 1.5,
+     "max": 5,
+     "step": 0.1,
+     "what": "an accent line's width in px"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
+  },
+  "rank_steps": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "row",
+     "default": 20,
+     "min": 16,
+     "max": 40,
+     "step": 1,
+     "what": "distance between two rows in px"
+    },
+    {
+     "name": "step_w",
+     "default": 90,
+     "min": 40,
+     "max": 240,
+     "step": 2,
+     "what": "px of the horizontal run through one period"
+    },
+    {
+     "name": "line_w",
+     "default": 1.2,
+     "min": 0.8,
+     "max": 3,
+     "step": 0.1,
+     "what": "a plain line's width in px"
+    },
+    {
+     "name": "mark_w",
+     "default": 2.6,
+     "min": 1.5,
+     "max": 5,
+     "step": 0.1,
+     "what": "an accent line's width in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 3,
+     "min": 2,
+     "max": 6,
+     "step": 0.5,
+     "what": "radius px of the dot at a line's two ends"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
+  },
   "rankbar": {
    "reserve": false,
    "knobs": [
@@ -1266,6 +2579,22 @@
      "what": "rows kept (0 = all); the rest merge into the last other row (needs other_row)"
     },
     {
+     "name": "fold_over",
+     "default": 20,
+     "min": 0,
+     "max": 80,
+     "step": 1,
+     "what": "a rank of more rows than this folds when the spec gives omit words (0 = never)"
+    },
+    {
+     "name": "fold_to",
+     "default": 16,
+     "min": 8,
+     "max": 40,
+     "step": 1,
+     "what": "rows a folded rank keeps: the highest ones, the highlighted row and the lowest 5"
+    },
+    {
      "name": "sort",
      "default": "value",
      "options": [
@@ -1294,16 +2623,60 @@
      "name": "width",
      "default": 1140,
      "min": 240,
-     "max": 1400,
+     "max": 1140,
      "step": 10,
      "what": "picture width in px"
+    },
+    {
+     "name": "class_cuts",
+     "default": "off",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "colour the bars in three classes by data.classes' two cuts (three greys, the darkest warm; the highlighted rows alone in the accent)"
+    },
+    {
+     "name": "cut_lines",
+     "default": "off",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "the class cuts as vertical gridlines behind the bars (needs class_cuts on)"
+    },
+    {
+     "name": "cut_labels",
+     "default": "on",
+     "options": [
+      "on",
+      "off",
+      "classes"
+     ],
+     "what": "over each cut gridline: the tick's printed text (on), or the classes the lines part named at their sides (classes)"
+    },
+    {
+     "name": "end_notes",
+     "default": "off",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "data.end_notes: the highest row's note above the first bar, the lowest row's right of its value"
+    },
+    {
+     "name": "bar_scale",
+     "default": "auto",
+     "options": [
+      "auto",
+      "fixed_axis"
+     ],
+     "what": "auto: the highest bar fills the track; fixed_axis: 0 to the first tick step at or above the highest value (needs class_cuts on)"
     }
    ],
    "eats": [
     "annual",
-    "one_place",
-    "one_unit",
-    "last_year"
+    "one_unit"
    ]
   },
   "ring": {
@@ -1380,6 +2753,60 @@
    "eats": [
     "monthly_companion"
    ]
+  },
+  "risk_notes": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 14,
+     "min": 11,
+     "max": 18,
+     "step": 0.5,
+     "what": "item size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 18,
+     "min": 13,
+     "max": 26,
+     "step": 1,
+     "what": "title size px"
+    },
+    {
+     "name": "width",
+     "default": 640,
+     "min": 360,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "item_lines",
+     "default": 3,
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "what": "lines an item may take; more refuses"
+    },
+    {
+     "name": "item_gap",
+     "default": 8,
+     "min": 2,
+     "max": 20,
+     "step": 1,
+     "what": "space between two items in px"
+    },
+    {
+     "name": "bullet",
+     "default": 2.5,
+     "min": 1.5,
+     "max": 4,
+     "step": 0.5,
+     "what": "a bullet's radius in px"
+    }
+   ],
+   "eats": []
   },
   "route_names": {
    "reserve": false,
@@ -1489,11 +2916,11 @@
    "knobs": [
     {
      "name": "size",
-     "default": 12,
+     "default": 14,
      "min": 11,
      "max": 16,
      "step": 0.5,
-     "what": "label size px (11 is the page floor)"
+     "what": "label size px (14 the page's text floor since 11-30; 11 the knob's floor)"
     },
     {
      "name": "title_size",
@@ -1580,6 +3007,71 @@
     "one_unit"
    ]
   },
+  "scatter_diag": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 360,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "height",
+     "default": 520,
+     "min": 300,
+     "max": 900,
+     "step": 10,
+     "what": "the square plot's side in px (less when the board is narrower)"
+    },
+    {
+     "name": "dot_r",
+     "default": 3.5,
+     "min": 2,
+     "max": 7,
+     "step": 0.5,
+     "what": "a grey dot's radius px (a lead dot is half as large again)"
+    },
+    {
+     "name": "line_w",
+     "default": 1.2,
+     "min": 0.8,
+     "max": 3,
+     "step": 0.1,
+     "what": "the diagonal's width in px"
+    },
+    {
+     "name": "mark_w",
+     "default": 1,
+     "min": 0.6,
+     "max": 3,
+     "step": 0.1,
+     "what": "a leader's width in px"
+    }
+   ],
+   "eats": [
+    "years_2",
+    "one_unit"
+   ]
+  },
   "section_head": {
    "reserve": false,
    "knobs": [
@@ -1655,6 +3147,197 @@
   "slope": {
    "reserve": false,
    "knobs": []
+  },
+  "slope_open": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 700,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "plot_h",
+     "default": 420,
+     "min": 240,
+     "max": 640,
+     "step": 10,
+     "what": "height of the plot in px (the first screen)"
+    },
+    {
+     "name": "note_w",
+     "default": 330,
+     "min": 240,
+     "max": 480,
+     "step": 10,
+     "what": "width of the right margin that holds the notes in px"
+    },
+    {
+     "name": "focus_w",
+     "default": 7,
+     "min": 3,
+     "max": 10,
+     "step": 0.5,
+     "what": "a focus line's width in px"
+    },
+    {
+     "name": "grey_w",
+     "default": 2,
+     "min": 1,
+     "max": 4,
+     "step": 0.5,
+     "what": "a grey line's width in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 10,
+     "min": 5,
+     "max": 14,
+     "step": 0.5,
+     "what": "radius px of a focus line's dots"
+    },
+    {
+     "name": "big_size",
+     "default": 46,
+     "min": 32,
+     "max": 64,
+     "step": 1,
+     "what": "size px of the first focus note's number"
+    },
+    {
+     "name": "small_size",
+     "default": 32,
+     "min": 20,
+     "max": 46,
+     "step": 1,
+     "what": "size px of the other notes' numbers"
+    },
+    {
+     "name": "label_size",
+     "default": 18,
+     "min": 13,
+     "max": 24,
+     "step": 1,
+     "what": "size px of the start labels and the period names' small text"
+    }
+   ],
+   "eats": [
+    "years_2",
+    "one_unit"
+   ]
+  },
+  "small_multiples": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1140,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "cols",
+     "default": 0,
+     "min": 0,
+     "max": 6,
+     "step": 1,
+     "what": "cells in a row; 0 = the count 3 to 6 that leaves the fewest empty places in the last row (4 on a tie)"
+    },
+    {
+     "name": "plot_h",
+     "default": 64,
+     "min": 40,
+     "max": 160,
+     "step": 4,
+     "what": "a cell's plot height in px"
+    },
+    {
+     "name": "max_cells",
+     "default": 6,
+     "min": 6,
+     "max": 12,
+     "step": 1,
+     "what": "cells drawn, the first of the order (12-05: 6, the designer review: a grid of more reads as a wall of small print)"
+    },
+    {
+     "name": "sort",
+     "default": "value",
+     "options": [
+      "value",
+      "change",
+      "given"
+     ],
+     "what": "cell order: the last value high to low, the change over the span, or as given"
+    },
+    {
+     "name": "line_w",
+     "default": 1.8,
+     "min": 1,
+     "max": 3.5,
+     "step": 0.1,
+     "what": "a cell's line width in px"
+    },
+    {
+     "name": "gap",
+     "default": 22,
+     "min": 10,
+     "max": 48,
+     "step": 2,
+     "what": "space between two cells in px"
+    },
+    {
+     "name": "min_cell",
+     "default": 150,
+     "min": 110,
+     "max": 300,
+     "step": 10,
+     "what": "the narrowest cell drawn; a narrower board refuses"
+    },
+    {
+     "name": "ticks",
+     "default": "short",
+     "options": [
+      "short",
+      "line",
+      "none"
+     ],
+     "what": "a cell's scale marks: 14 px grey ticks at the left at the scale's foot, middle and top (no axis line), the old ink axis line at the foot, or none"
+    },
+    {
+     "name": "end_mark",
+     "default": "on",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "the end value bold and a dot at the line's end (the accent cells' dot larger, in the accent, with a white ring), or a plain end value and no dot"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
   },
   "stack_area": {
    "reserve": false,
@@ -1793,6 +3476,88 @@
    "reserve": false,
    "knobs": []
   },
+  "story_layout": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "layout",
+     "default": "side",
+     "options": [
+      "side",
+      "stack",
+      "column"
+     ],
+     "what": "titled sections: words beside the picture, over it, or (column) a single column: words COLUMN_WORDS px wide, the picture under them"
+    },
+    {
+     "name": "text_share",
+     "default": 0.34,
+     "min": 0.25,
+     "max": 0.5,
+     "step": 0.01,
+     "what": "share of the page's width the words' column takes beside a picture"
+    },
+    {
+     "name": "gutter",
+     "default": 36,
+     "min": 16,
+     "max": 64,
+     "step": 2,
+     "what": "space between the words and the picture, or between two paired pictures, in px"
+    },
+    {
+     "name": "pair",
+     "default": "on",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "two narrow pictures in a row"
+    },
+    {
+     "name": "notes",
+     "default": 2,
+     "min": 0,
+     "max": 3,
+     "step": 1,
+     "what": "short notes beside a chart's words: a bold number and what it is, a leader towards the picture"
+    },
+    {
+     "name": "note_size",
+     "default": 14,
+     "min": 12,
+     "max": 16,
+     "step": 2,
+     "what": "a note's words in px (its number 2 px larger)"
+    },
+    {
+     "name": "lead",
+     "default": 28,
+     "min": 12,
+     "max": 80,
+     "step": 4,
+     "what": "a note's leader towards the picture, in px"
+    },
+    {
+     "name": "legend",
+     "default": "on",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "the 'how to read this page' block under the thesis"
+    },
+    {
+     "name": "num_block",
+     "default": "off",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "(12-05, R15) the single column: a big number and its label between two charts, taken from the finding of the section above (at most BLOCK_MAX a page)"
+    }
+   ]
+  },
   "strip": {
    "reserve": false,
    "knobs": [
@@ -1825,13 +3590,497 @@
     "monthly_companion"
    ]
   },
+  "target_path": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "plot_h",
+     "default": 320,
+     "min": 160,
+     "max": 600,
+     "step": 10,
+     "what": "plot height in px"
+    },
+    {
+     "name": "end_size",
+     "default": 14,
+     "min": 11,
+     "max": 20,
+     "step": 0.5,
+     "what": "size px of the first and last value of the past line"
+    },
+    {
+     "name": "line_w",
+     "default": 3,
+     "min": 1.5,
+     "max": 5,
+     "step": 0.5,
+     "what": "the past line's width in px"
+    },
+    {
+     "name": "run_w",
+     "default": 1.6,
+     "min": 0.8,
+     "max": 3,
+     "step": 0.1,
+     "what": "a pace's dashed line width in px"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
+  },
   "text": {
    "reserve": false,
    "knobs": []
   },
+  "thesis_claims": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 15,
+     "min": 11,
+     "max": 20,
+     "step": 0.5,
+     "what": "lead and body size px (11 is the page floor)"
+    },
+    {
+     "name": "answer_size",
+     "default": 24,
+     "min": 16,
+     "max": 36,
+     "step": 1,
+     "what": "the answer's size px"
+    },
+    {
+     "name": "num_size",
+     "default": 30,
+     "min": 18,
+     "max": 48,
+     "step": 1,
+     "what": "a claim's number size px"
+    },
+    {
+     "name": "section_size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "the section pointer's size px"
+    },
+    {
+     "name": "width",
+     "default": 760,
+     "min": 400,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "answer_lines",
+     "default": 2,
+     "min": 1,
+     "max": 3,
+     "step": 1,
+     "what": "lines the answer may take; more refuses"
+    },
+    {
+     "name": "head_lines",
+     "default": 1,
+     "min": 1,
+     "max": 2,
+     "step": 1,
+     "what": "lines a lead may take; more refuses"
+    },
+    {
+     "name": "body_lines",
+     "default": 3,
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "what": "lines a body may take; more refuses"
+    },
+    {
+     "name": "pad",
+     "default": 14,
+     "min": 6,
+     "max": 28,
+     "step": 1,
+     "what": "space above and below a claim's texts, inside its block, in px"
+    },
+    {
+     "name": "accent_n",
+     "default": 1,
+     "min": 0,
+     "max": 4,
+     "step": 1,
+     "what": "how many claims, from the first, have their number in the accent; the others are in ink (one focal point)"
+    }
+   ],
+   "eats": []
+  },
+  "tier_map_open": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 700,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "plot_h",
+     "default": 520,
+     "min": 300,
+     "max": 640,
+     "step": 10,
+     "what": "height of the map in px (the first screen)"
+    },
+    {
+     "name": "note_w",
+     "default": 300,
+     "min": 240,
+     "max": 420,
+     "step": 10,
+     "what": "width of each note column in px"
+    },
+    {
+     "name": "outline_w",
+     "default": 3,
+     "min": 1.5,
+     "max": 6,
+     "step": 0.5,
+     "what": "a focus country's outline width in px"
+    },
+    {
+     "name": "dot_r",
+     "default": 6,
+     "min": 3,
+     "max": 10,
+     "step": 0.5,
+     "what": "radius px of a focus country's dot"
+    },
+    {
+     "name": "big_size",
+     "default": 46,
+     "min": 32,
+     "max": 64,
+     "step": 1,
+     "what": "size px of the first focus note's number"
+    },
+    {
+     "name": "small_size",
+     "default": 32,
+     "min": 20,
+     "max": 46,
+     "step": 1,
+     "what": "size px of the other notes' numbers and of the tier counts"
+    },
+    {
+     "name": "label_size",
+     "default": 15,
+     "min": 11,
+     "max": 22,
+     "step": 1,
+     "what": "size px of the tier names and the caption"
+    },
+    {
+     "name": "simplify",
+     "default": 2,
+     "min": 1,
+     "max": 8,
+     "step": 1,
+     "what": "keep every n-th point of a coastline"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
+  },
+  "tile_map": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 300,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "gap",
+     "default": 3,
+     "min": 1,
+     "max": 8,
+     "step": 1,
+     "what": "space between two tiles in px"
+    },
+    {
+     "name": "tile_h",
+     "default": 44,
+     "min": 36,
+     "max": 80,
+     "step": 2,
+     "what": "a tile's height in px"
+    },
+    {
+     "name": "max_w",
+     "default": 84,
+     "min": 60,
+     "max": 200,
+     "step": 2,
+     "what": "the widest a tile is drawn in px"
+    },
+    {
+     "name": "steps",
+     "default": 5,
+     "min": 3,
+     "max": 5,
+     "step": 2,
+     "what": "how many steps of the accent fill the tiles: five, or three (the first, the middle and the last of the five)"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
+  },
   "timeline": {
    "reserve": false,
    "knobs": []
+  },
+  "total_columns": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "bar_w",
+     "default": 44,
+     "min": 24,
+     "max": 96,
+     "step": 2,
+     "what": "column width in px"
+    },
+    {
+     "name": "gap",
+     "default": 18,
+     "min": 6,
+     "max": 48,
+     "step": 2,
+     "what": "space between two columns in px"
+    },
+    {
+     "name": "height",
+     "default": 220,
+     "min": 120,
+     "max": 400,
+     "step": 10,
+     "what": "tallest column's height in px"
+    },
+    {
+     "name": "size",
+     "default": 14,
+     "min": 14,
+     "max": 18,
+     "step": 1,
+     "what": "label size px (14 is the page floor)"
+    },
+    {
+     "name": "big_size",
+     "default": 58,
+     "min": 36,
+     "max": 72,
+     "step": 2,
+     "what": "the single number's size px (bignums' 58)"
+    },
+    {
+     "name": "end_bold",
+     "default": "on",
+     "options": [
+      "on",
+      "off"
+     ],
+     "what": "the latest column's value in bold"
+    },
+    {
+     "name": "break_ratio",
+     "default": 2,
+     "min": 1.5,
+     "max": 5,
+     "step": 0.5,
+     "what": "largest over smallest year step above which a break mark shows"
+    },
+    {
+     "name": "max_bars",
+     "default": 12,
+     "min": 2,
+     "max": 24,
+     "step": 1,
+     "what": "most columns drawn"
+    }
+   ],
+   "eats": [
+    "one_unit",
+    "one_total"
+   ]
+  },
+  "unit_grid": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 12,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name size px"
+    },
+    {
+     "name": "count_size",
+     "default": 24,
+     "min": 16,
+     "max": 40,
+     "step": 1,
+     "what": "the count's size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 300,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "cols",
+     "default": 9,
+     "min": 3,
+     "max": 30,
+     "step": 1,
+     "what": "glyphs in a row"
+    },
+    {
+     "name": "glyph",
+     "default": "cell",
+     "options": [
+      "cell",
+      "turbine"
+     ],
+     "what": "a member's glyph: a rounded square, or a small turbine, a tower and three blades (flag mode only)"
+    },
+    {
+     "name": "sort",
+     "default": "given",
+     "options": [
+      "given",
+      "value",
+      "flag_first"
+     ],
+     "what": "glyph order: as given, by value highest first, or the lit ones first (then by value)"
+    },
+    {
+     "name": "accent_when",
+     "default": "flag",
+     "options": [
+      "flag",
+      "none",
+      "grey"
+     ],
+     "what": "the lit glyphs in the accent, or in ink (no accent in the picture), or in the page's grey (a chart whose lit glyphs are not the page's object: findings.column_extra)"
+    },
+    {
+     "name": "cell",
+     "default": 40,
+     "min": 16,
+     "max": 80,
+     "step": 2,
+     "what": "a glyph's size in px"
+    },
+    {
+     "name": "gap",
+     "default": 16,
+     "min": 2,
+     "max": 48,
+     "step": 1,
+     "what": "space between two glyphs in px"
+    },
+    {
+     "name": "show_names",
+     "default": "auto",
+     "options": [
+      "auto",
+      "all",
+      "lit",
+      "none"
+     ],
+     "what": "names under every glyph when they all fit (auto; all refuses when not), only under the lit ones, or none (the count and the key say it)"
+    },
+    {
+     "name": "pair_gap",
+     "default": 16,
+     "min": 0,
+     "max": 96,
+     "step": 2,
+     "what": "a pair of grids: space px between the two half boards"
+    }
+   ],
+   "eats": [
+    "annual",
+    "one_unit"
+   ]
   },
   "waffle": {
    "reserve": false,
@@ -1960,6 +4209,64 @@
     "one_unit",
     "composition_groups"
    ]
+  },
+  "winners_losers": {
+   "reserve": false,
+   "knobs": [
+    {
+     "name": "size",
+     "default": 13,
+     "min": 11,
+     "max": 16,
+     "step": 0.5,
+     "what": "label size px (11 is the page floor)"
+    },
+    {
+     "name": "title_size",
+     "default": 16,
+     "min": 12,
+     "max": 22,
+     "step": 1,
+     "what": "chart name and column title size px"
+    },
+    {
+     "name": "value_size",
+     "default": 18,
+     "min": 12,
+     "max": 26,
+     "step": 1,
+     "what": "before and after value size px"
+    },
+    {
+     "name": "width",
+     "default": 1140,
+     "min": 480,
+     "max": 1400,
+     "step": 10,
+     "what": "picture width in px"
+    },
+    {
+     "name": "gutter",
+     "default": 48,
+     "min": 24,
+     "max": 96,
+     "step": 4,
+     "what": "space between the two columns in px"
+    },
+    {
+     "name": "accent",
+     "default": "up",
+     "options": [
+      "up",
+      "down",
+      "none"
+     ],
+     "what": "the column whose rule and after-values take the accent"
+    }
+   ],
+   "eats": [
+    "one_unit"
+   ]
   }
  },
  "groups": {
@@ -2011,7 +4318,31 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
   ],
   "change": [
    "bignums",
@@ -2028,7 +4359,31 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
   ],
   "flow": [
    "bignums",
@@ -2045,7 +4400,31 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
   ],
   "composition": [
    "bignums",
@@ -2062,7 +4441,31 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
   ],
   "ranked_bars": [
    "bignums",
@@ -2079,7 +4482,31 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
   ],
   "change_bars": [
    "bignums",
@@ -2096,7 +4523,31 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
   ],
   "block_ranks": [
    "bignums",
@@ -2113,7 +4564,31 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
   ],
   "composition_steps": [
    "bignums",
@@ -2130,7 +4605,72 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
+  ],
+  "total_columns": [
+   "bignums",
+   "bars",
+   "section_head",
+   "rankbar",
+   "bubbles",
+   "bubble_key",
+   "leader_notes",
+   "sankey",
+   "stacked100",
+   "line",
+   "rank_lines",
+   "dumbbell",
+   "waterfall",
+   "waffle",
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
   ],
   "one_line": [
    "bignums",
@@ -2147,7 +4687,163 @@
    "dumbbell",
    "waterfall",
    "waffle",
-   "stacked_area"
+   "stacked_area",
+   "gap_axis",
+   "winners_losers",
+   "event_chain",
+   "target_path",
+   "pair_bars",
+   "thesis_claims",
+   "risk_notes",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "dot_strip",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "total_columns"
+  ],
+  "page_story": [
+   "bignums",
+   "thesis_claims",
+   "risk_notes",
+   "gap_axis",
+   "event_chain",
+   "target_path",
+   "winners_losers",
+   "pair_bars",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "nest_area",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "dot_strip",
+   "line",
+   "gap_ribbon",
+   "stacked100",
+   "part_whole",
+   "sankey",
+   "rankbar"
+  ],
+  "page_short3": [
+   "bignums",
+   "thesis_claims",
+   "risk_notes",
+   "gap_axis",
+   "event_chain",
+   "target_path",
+   "winners_losers",
+   "pair_bars",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "nest_area",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "dot_strip",
+   "line",
+   "gap_ribbon",
+   "stacked100",
+   "part_whole",
+   "sankey",
+   "rankbar"
+  ],
+  "page_named": [
+   "bignums",
+   "thesis_claims",
+   "risk_notes",
+   "gap_axis",
+   "event_chain",
+   "target_path",
+   "winners_losers",
+   "pair_bars",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "nest_area",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "dot_strip",
+   "line",
+   "gap_ribbon",
+   "stacked100",
+   "part_whole",
+   "sankey",
+   "rankbar"
+  ],
+  "composition_story": [
+   "bignums",
+   "thesis_claims",
+   "risk_notes",
+   "gap_axis",
+   "event_chain",
+   "target_path",
+   "winners_losers",
+   "pair_bars",
+   "small_multiples",
+   "member_map",
+   "change_dots",
+   "rank_slope",
+   "tile_map",
+   "unit_grid",
+   "glyph_row",
+   "nest_area",
+   "nested_circles",
+   "rank_steps",
+   "scatter_diag",
+   "change_diverge",
+   "slope_open",
+   "dumbbell_open",
+   "tier_map_open",
+   "ladder_open",
+   "dot_strip",
+   "line",
+   "gap_ribbon",
+   "stacked100",
+   "part_whole",
+   "sankey",
+   "rankbar"
   ],
   "scmp": [
    "map",
@@ -2163,6 +4859,24 @@
   ]
  },
  "recipes": [
+  {
+   "name": "total_columns",
+   "layers": [
+    "total_columns"
+   ],
+   "eats": [
+    "one_unit",
+    "one_total"
+   ],
+   "charts": [],
+   "picks": [],
+   "exposes": [],
+   "main": "total_columns",
+   "blocks_only": true,
+   "external": [
+    "total_columns"
+   ]
+  },
   {
    "name": "scmp",
    "layers": [
@@ -2231,6 +4945,44 @@
    ]
   },
   {
+   "name": "composition_story",
+   "layers": [
+    "part_whole",
+    "stacked100",
+    "rankbar",
+    "small_multiples",
+    "line",
+    "winners_losers",
+    "change_dots",
+    "slope_open",
+    "dumbbell_open",
+    "tier_map_open",
+    "ladder_open",
+    "sankey"
+   ],
+   "eats": [
+    "annual",
+    "one_freq",
+    "one_unit",
+    "composition_groups",
+    "story_parts",
+    "has_target"
+   ],
+   "without": {
+    "condition": "has_target",
+    "members": 1,
+    "findings": 3,
+    "relations": [],
+    "why": "a composition has no target to run to: its story is the whole, how the places or the uses split it, the whole over the years and its parts ranked; three findings make the page"
+   },
+   "charts": [],
+   "picks": [],
+   "exposes": [],
+   "strip": true,
+   "opening": true,
+   "relation": "Composition"
+  },
+  {
    "name": "composition_steps",
    "layers": [
     "waterfall"
@@ -2271,6 +5023,186 @@
    ]
   },
   {
+   "name": "page_story",
+   "layers": [
+    "bignums",
+    "thesis_claims",
+    "gap_axis",
+    "event_chain",
+    "target_path",
+    "winners_losers",
+    "pair_bars",
+    "rankbar",
+    "small_multiples",
+    "member_map",
+    "change_dots",
+    "rank_slope",
+    "tile_map",
+    "unit_grid",
+    "glyph_row",
+    "nest_area",
+    "dot_strip",
+    "nested_circles",
+    "rank_steps",
+    "scatter_diag",
+    "change_diverge",
+    "slope_open",
+    "dumbbell_open",
+    "tier_map_open",
+    "ladder_open",
+    "risk_notes"
+   ],
+   "eats": [
+    "annual",
+    "years_2",
+    "one_place",
+    "one_unit",
+    "last_year",
+    "two_ends",
+    "has_target"
+   ],
+   "without": {
+    "condition": "has_target",
+    "members": 8,
+    "findings": 3,
+    "relations": [
+     "Ranking"
+    ],
+    "why": "with no target: three findings of different kinds make an arc, eight members at least say who lags; a table step that kept a ranking (who lags, how far apart) holds the same years, so the arcs read it too"
+   },
+   "charts": [],
+   "picks": [],
+   "exposes": [],
+   "strip": true,
+   "opening": true,
+   "relation": "Change"
+  },
+  {
+   "name": "page_short3",
+   "layers": [
+    "bignums",
+    "thesis_claims",
+    "gap_axis",
+    "event_chain",
+    "target_path",
+    "winners_losers",
+    "pair_bars",
+    "rankbar",
+    "small_multiples",
+    "member_map",
+    "change_dots",
+    "rank_slope",
+    "tile_map",
+    "unit_grid",
+    "glyph_row",
+    "nest_area",
+    "dot_strip",
+    "nested_circles",
+    "rank_steps",
+    "scatter_diag",
+    "change_diverge",
+    "slope_open",
+    "dumbbell_open",
+    "tier_map_open",
+    "ladder_open",
+    "risk_notes",
+    "line",
+    "gap_ribbon"
+   ],
+   "eats": [
+    "annual",
+    "years_2",
+    "one_place",
+    "one_unit",
+    "one_freq",
+    "last_year",
+    "two_ends",
+    "has_target"
+   ],
+   "without": {
+    "condition": "has_target",
+    "members": 2,
+    "members_max": 3,
+    "findings": 3,
+    "relations": [
+     "Ranking"
+    ],
+    "why": "a field of two or three members with no target: the rank of the last year, the members' lines over the years and the gap between the two ends first and last make three findings"
+   },
+   "wants": [
+    "all_places"
+   ],
+   "picks_max": 5,
+   "charts": [],
+   "picks": [],
+   "exposes": [],
+   "strip": false,
+   "opening": false,
+   "relation": "Change"
+  },
+  {
+   "name": "page_named",
+   "layers": [
+    "bignums",
+    "thesis_claims",
+    "gap_axis",
+    "event_chain",
+    "target_path",
+    "winners_losers",
+    "pair_bars",
+    "rankbar",
+    "small_multiples",
+    "member_map",
+    "change_dots",
+    "rank_slope",
+    "tile_map",
+    "unit_grid",
+    "glyph_row",
+    "nest_area",
+    "dot_strip",
+    "nested_circles",
+    "rank_steps",
+    "scatter_diag",
+    "change_diverge",
+    "slope_open",
+    "dumbbell_open",
+    "tier_map_open",
+    "ladder_open",
+    "risk_notes",
+    "line",
+    "gap_ribbon"
+   ],
+   "eats": [
+    "annual",
+    "years_2",
+    "one_place",
+    "one_unit",
+    "one_freq",
+    "last_year",
+    "two_ends",
+    "has_target"
+   ],
+   "without": {
+    "condition": "has_target",
+    "members": 8,
+    "findings": 3,
+    "relations": [
+     "Ranking"
+    ],
+    "why": "one named place with the table's other places fetched beside it: its rank among all and its comparison with their average, its own line over the years and its gap to the average first and last make three findings"
+   },
+   "wants": [
+    "all_places"
+   ],
+   "picks_max": 5,
+   "charts": [],
+   "picks": [],
+   "exposes": [],
+   "strip": false,
+   "opening": false,
+   "relation": "Change"
+  },
+  {
    "name": "one_line",
    "layers": [
     "line"
@@ -2300,8 +5232,6 @@
   {
    "name": "change",
    "layers": [
-    "bubbles",
-    "bubble_key",
     "bars",
     "leader_notes"
    ],
@@ -2324,16 +5254,10 @@
     "claim_marks"
    ],
    "exposes": [],
-   "strip": true,
    "main": "bars",
    "relation": "Change",
    "external": [
-    "bubbles",
     "bars",
-    "leader_notes"
-   ],
-   "points": [
-    "bubbles",
     "leader_notes"
    ],
    "short_notes": [
@@ -2366,7 +5290,6 @@
     "claim_marks"
    ],
    "exposes": [],
-   "strip": true,
    "main": "bars",
    "relation": "Change",
    "external": [
@@ -2394,14 +5317,10 @@
     "claim_marks"
    ],
    "exposes": [],
-   "strip": true,
    "main": "bars",
    "relation": "Ranking",
    "external": [
     "bars",
-    "leader_notes"
-   ],
-   "points": [
     "leader_notes"
    ],
    "short_notes": [
@@ -2430,7 +5349,6 @@
     "claim_marks"
    ],
    "exposes": [],
-   "strip": true,
    "main": "bars",
    "relation": "Ranking",
    "external": [

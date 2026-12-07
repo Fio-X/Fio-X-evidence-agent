@@ -54,7 +54,8 @@ pub const OPTIONS_MAX: usize = 8;
 pub const YEARS_KEY: &str = "years";
 pub const YEARS_OPTIONS: [&str; 2] = ["the latest year only", "the last ten years"];
 /// The years option an annual table takes when the question names none: the last ten years, so a page can set the earliest
-/// year beside the latest (the row caps below still cut it to the latest year when the fetch would hold too many rows).
+/// year beside the latest (the row caps below still cut it, a year at a time down to the latest, when the fetch would hold
+/// too many rows).
 pub const ANNUAL_YEARS: usize = 2;
 /// The earliest year a question may name: a four-digit number before it is no year of a table.
 pub const NAMED_FROM: i32 = 1950;
@@ -79,6 +80,43 @@ const MONTH_WORDS: [&str; 12] = [
     "这个月",
     "当月",
 ];
+/// The English words a search text may carry for a frequency (the words of FREQ_WORDS, plus their stems and "month").
+const FREQ_QUERY_WORDS: [&str; 12] = [
+    "monthly",
+    "month",
+    "months",
+    "quarterly",
+    "quarter",
+    "weekly",
+    "daily",
+    "half-yearly",
+    "semiannual",
+    "annual",
+    "yearly",
+    "year",
+];
+
+/// The search text without frequency words when the question asks for no months (`question_months`): a year question's
+/// search that says "monthly" reaches the monthly-only tables and not the annual ones the page can draw. A question that asks
+/// for months keeps its text; a text left with no word keeps itself.
+pub fn without_freq_words(query: &str, question: &str) -> String {
+    if question_months(question) {
+        return query.to_string();
+    }
+    let kept: Vec<&str> = query
+        .split_whitespace()
+        .filter(|w| !FREQ_QUERY_WORDS.contains(&w.to_ascii_lowercase().as_str()))
+        .collect();
+    if kept
+        .iter()
+        .any(|w| w.chars().any(|c| c.is_ascii_alphabetic()))
+    {
+        kept.join(" ")
+    } else {
+        query.to_string()
+    }
+}
+
 /// The words that ask for a part of a year, which months add up to and a year's figure cannot answer: a quarter ("一季度",
 /// "第三季度", "前三季度", "按季度"), a half ("上半年", "下半年", "近半年") or the year so far ("今年以来").
 const PART_YEAR_WORDS: [&str; 7] = [
@@ -94,7 +132,8 @@ const PART_YEAR_WORDS: [&str; 7] = [
 /// its total code, then the groups' registry names; English program words with no number.
 const PARTS_LINE_WORDS: [&str; 2] = ["each place's", "splits into the registered groups"];
 /// Codes kept when an open place dimension has more codes than a chart shows (newsroom_data_prepare narrow, rule "top"):
-/// the highest at the latest time, at most the chart's rows over the years.
+/// the highest at the latest time, as many over ten years as for one (the latest year's ranking keeps them all; a trend
+/// section picks its own lines from them), never more than a chart's rows.
 pub const NARROW_TOP: usize = 20;
 /// The one registry of how a World Bank table with every country open is narrowed (the options, their n, the rank-year
 /// share and the page wording), the same file newsroom.ts validates the narrow against.
@@ -263,6 +302,58 @@ pub fn group_inputs(table: &str, dim: &str) -> Result<Vec<(String, Vec<String>)>
     Ok(inputs)
 }
 
+/// Each group's input codes, in the groups' order (group_inputs).
+pub type GroupInputs = Vec<(String, Vec<String>)>;
+
+/// A leaf input the registry leaves out of a composition fetched at a slice (column "excluded_from", a code the slice fixes:
+/// Eurostat flags that cell "Z", not applicable), with its group, as the composition fetch's event names it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LeftOut {
+    pub group: String,
+    pub part: Part,
+}
+
+/// group_inputs at a slice: the codes a composition of `dim` of `table` fetches for each group when the fetch fixes the codes
+/// `fixed` of its other dimensions (nrg_bal GEP), less each leaf input registered as excluded from one of them, and those
+/// leaves with their groups. A leaf excluded with no source, or a group left with no input, is Err.
+pub fn group_inputs_at(
+    table: &str,
+    dim: &str,
+    fixed: &[String],
+) -> Result<(GroupInputs, Vec<LeftOut>), String> {
+    let registered = parts(table, dim);
+    let mut out = Vec::new();
+    let mut inputs = group_inputs(table, dim)?;
+    for (group, codes) in inputs.iter_mut() {
+        let (kept, left): (Vec<String>, Vec<String>) = codes.drain(..).partition(|c| {
+            !registered.iter().any(|p| {
+                p.code == *c
+                    && p.level == PART_LEVELS[2]
+                    && p.excluded_from.as_ref().is_some_and(|x| fixed.contains(x))
+            })
+        });
+        for code in left {
+            let part = registered.iter().find(|p| p.code == code).cloned();
+            let part = part
+                .filter(|p| p.excluded_source.is_some())
+                .ok_or_else(|| {
+                    format!("{PARTS_SOURCE}: {table} {dim} {code} is excluded with no source")
+                })?;
+            out.push(LeftOut {
+                group: group.clone(),
+                part,
+            });
+        }
+        if kept.is_empty() {
+            return Err(format!(
+                "{PARTS_SOURCE}: {table} {dim} group {group} has no input code at {fixed:?}"
+            ));
+        }
+        *codes = kept;
+    }
+    Ok((inputs, out))
+}
+
 /// The source and target dimensions of the flow estat-parts.tsv registers for `table` (its id without "@2"): the dimensions
 /// whose total row names them a FLOW_SIDES side. None when the file registers no flow, or only one side of it.
 pub fn flow_dims(table: &str) -> Option<(String, String)> {
@@ -281,6 +372,107 @@ pub fn flow_dims(table: &str) -> Option<(String, String)> {
 /// level only (an aggregate is never drawn beside its own parts: FC_OTH_E would count twice) and the leaves add up to the total.
 pub fn flow_parts(table: &str, dim: &str) -> Vec<Part> {
     leaves_under_total(table, dim)
+}
+
+/// The total code of dimension `dim` of `table` in estat-parts.tsv (its row of level total: nrg_bal's FC_E, siec's TOTAL),
+/// None when the file registers no total for it.
+pub fn total_code(table: &str, dim: &str) -> Option<String> {
+    parts(table, dim)
+        .into_iter()
+        .find(|p| p.level == PART_LEVELS[0])
+        .map(|p| p.code)
+}
+
+/// The data step's argument naming each dimension's whole among the asked codes (newsroom.ts `wholes`): no candidate
+/// conclusion ranks, gaps or divides a whole among its own parts (citizen TOTAL beside the citizens it adds up).
+pub const WHOLES_ARG: &str = "wholes";
+
+/// The codes among `asked` of dimension `dim` of Eurostat table `table` that stand for a whole of other asked codes, in `asked`
+/// order: a registered total code (TOTAL_CODES) or a code estat-parts.tsv registers for the table at level total, always; a code
+/// it registers at level aggregate only when one of its own parts (a code whose parents lead up to it) is asked too, since
+/// beside its parts it counts them twice, and without them it is one part among the others (q3's fuel groups). Empty unless two
+/// asked codes or more are no whole: a dimension fixed to its total, or to one part beside it, compares no parts.
+pub fn whole_codes(table: &str, dim: &str, asked: &[&str]) -> Vec<String> {
+    let registered = parts(table.strip_suffix("@2").unwrap_or(table), dim);
+    let parent = |code: &str| {
+        registered
+            .iter()
+            .find(|p| p.code == code)
+            .and_then(|p| p.parent.clone())
+    };
+    // an asked code with `code` among its parents (the file is a tree: at most as many steps as it has codes)
+    let part_asked = |code: &str| {
+        asked.iter().any(|c| {
+            let mut at = parent(c);
+            for _ in 0..registered.len() {
+                match at {
+                    Some(p) if p == code => return true,
+                    Some(p) => at = parent(&p),
+                    None => break,
+                }
+            }
+            false
+        })
+    };
+    let whole = |code: &str| {
+        TOTAL_CODES
+            .iter()
+            .any(|(d, total)| (*d == "*" || *d == dim) && *total == code)
+            || registered.iter().any(|p| {
+                p.code == code
+                    && (p.level == PART_LEVELS[0]
+                        || (p.level == PART_LEVELS[1] && part_asked(code)))
+            })
+    };
+    let mut wholes: Vec<String> = Vec::new();
+    for code in asked.iter().copied().filter(|c| whole(c)) {
+        if !wholes.iter().any(|w| w == code) {
+            wholes.push(code.to_string());
+        }
+    }
+    let parts_left = asked
+        .iter()
+        .filter(|c| !wholes.iter().any(|w| w == *c))
+        .count();
+    if parts_left >= 2 {
+        wholes
+    } else {
+        Vec::new()
+    }
+}
+
+/// Sets WHOLES_ARG on the arguments of a Eurostat fetch of `table`: each dimension they ask two codes or more of (a filter's
+/// codes, or every catalogue code of a dimension left open) with its whole_codes, in the table's dimension order. Nothing is
+/// set when there is none, for a World Bank table, or on a sum_input fetch (no candidate reads it). A picks call is the same
+/// arguments plus sheet and picks, so it carries the same wholes.
+pub fn insert_wholes(args: &mut Map<String, Value>, table: &TableMeta) {
+    if table.worldbank || args.contains_key("sum_input") {
+        return;
+    }
+    let filters = args
+        .get("filters")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for (dim, codes) in &table.dims {
+        let asked: Vec<&str> = match filters
+            .iter()
+            .find(|f| f["dimension"].as_str() == Some(dim.as_str()))
+        {
+            Some(f) => f["values"]
+                .as_array()
+                .map_or_else(Vec::new, |v| v.iter().filter_map(Value::as_str).collect()),
+            None => codes.iter().map(|(c, _)| c.as_str()).collect(),
+        };
+        let wholes = whole_codes(&table.id, dim, &asked);
+        if !wholes.is_empty() {
+            out.push(json!({"dimension": dim, "codes": wholes}));
+        }
+    }
+    if !out.is_empty() {
+        args.insert(WHOLES_ARG.into(), Value::Array(out));
+    }
 }
 
 /// The leaves of dimension `dim` of `table` whose parents lead up to its total, in file order (flow_parts,
@@ -565,6 +757,10 @@ pub struct Draft {
     /// Set by the flow before the pick: the years the question names (question_years), which an annual table's fetch takes
     /// before the program's own last ten years.
     pub named_years: Option<NamedYears>,
+    /// Set by the flow before the pick for a question held for a target year (the scope check's target_year, owner 11-22
+    /// 23:59): the target is set for the region as a whole, so a region's members are fetched with the region's own
+    /// aggregate (EU_AGGREGATE) when the table holds it. False for every other question.
+    pub with_whole: bool,
     /// Set by the flow before the pick: the ranking the question asks for in place of named places (the knowledge group's
     /// rank_asked). With `places_open` and a wb-rank-by.json option ranked by its reference, the program keeps that option's
     /// economies and the count the question writes (ranked_option): "t<n>.places" is not asked.
@@ -621,6 +817,11 @@ pub fn question_years(question: &str, this_year: i32) -> Option<NamedYears> {
     }
     years.dedup();
     let last = last_years(&chars);
+    // years all after this one (a target's year, as in "how far from the 2030 target") name no years a table holds: no window of the
+    // question's, the program's own (owner 11-22 23:59: only a target year gets this far, the scope check refuses others)
+    if years.iter().all(|y| y.0 > this_year) {
+        years.clear();
+    }
     if let (Some(a), Some(b)) = (
         years.iter().map(|y| y.0).min(),
         years.iter().map(|y| y.0).max(),
@@ -1082,6 +1283,7 @@ pub fn draft(table: TableMeta, texts: &[String], places: &[Place]) -> Draft {
         named_open,
         window: None,
         named_years: None,
+        with_whole: false,
         ranked: None,
         kept: Vec::new(),
     }
@@ -1484,7 +1686,12 @@ pub fn fill(
                 // A table of the EU as a whole (geo EU27_2020 only, the trade tables): the region is that one code.
                 vec![EU_AGGREGATE.to_string()]
             } else if region {
-                keep(&mut EU27.iter().copied())
+                let whole = [EU_AGGREGATE]
+                    .into_iter()
+                    .filter(|c| draft.with_whole && held(c));
+                let mut members = keep(&mut EU27.iter().copied());
+                members.extend(whole.map(str::to_string));
+                members
             } else if breakdown.is_some() {
                 geo.iter()
                     .map(|(c, _)| c)
@@ -1560,15 +1767,19 @@ pub fn fill(
     let mut years_cut = Value::Null;
     if rows_but_years * (end - start + 1) as u64 > limit && start < latest {
         // A summed table keeps the year before, which every series holds whole, not the latest months alone: those sum to no
-        // full year, so the fetch would hold nothing to chart.
-        let to = if summed.is_some() && asked != 2 {
+        // full year, so the fetch would hold nothing to chart. Any other keeps the most recent years the limit holds, one
+        // fewer at a time down to the latest year (World Bank: its latest span), and the event keeps how many are fetched.
+        let fit = (limit / rows_but_years.max(1)) as i32;
+        let year_before = summed.is_some() && asked != 2;
+        let to = if year_before {
             latest - 1
         } else {
-            latest
+            (end - fit + 1).clamp(start, latest)
         };
-        years_cut = json!({"from": {"start": start, "end": end}, "to": {"start": to, "end": if to < latest { to } else { end }},
-            "estimate": rows_but_years * (end - start + 1) as u64, "limit": limit});
-        if to < latest {
+        let kept = if year_before { 1 } else { end - to + 1 };
+        years_cut = json!({"from": {"start": start, "end": end}, "to": {"start": to, "end": if year_before { to } else { end }},
+            "years": kept, "estimate": rows_but_years * (end - start + 1) as u64, "limit": limit});
+        if year_before {
             end = to;
         }
         start = to;
@@ -1593,12 +1804,24 @@ pub fn fill(
         // The count the question writes, kept to the registry's cap and the chart's rows over the years; the page prints the
         // count the narrow record keeps, and the event keeps the count asked.
         let asked = fixed.and(draft.ranked.as_ref());
-        let kept_n = asked
-            .and_then(|r| r.n)
-            .unwrap_or(*cap)
-            .min(*cap)
-            .min(MAX_CHART_ROWS / years)
-            .max(1);
+        // A count the question writes is kept whole up to the chart's rows, not to the registry's cap (that is the count
+        // for a ranking with none written). The program's own default years (the last ten) shorten to fit it, never below
+        // the years the rank year is read from; years the question names or a window it asks stay as they are, and the
+        // count is then held to the rows they leave.
+        let years = match asked.and_then(|r| r.n) {
+            Some(want) if rule == "annual" && want.max(1) * years > MAX_CHART_ROWS => {
+                let reach = (end - latest + 1).max(1) as usize;
+                let fit = (MAX_CHART_ROWS / want.max(1)).max(reach).min(years);
+                start = end - fit as i32 + 1;
+                fit
+            }
+            _ => years,
+        };
+        let kept_n = match asked.and_then(|r| r.n) {
+            Some(want) => want.min(MAX_CHART_ROWS / years),
+            None => (*cap).min(MAX_CHART_ROWS / years),
+        }
+        .max(1);
         let from = if asked.is_some() { "question" } else { "pick" };
         let asked = asked.map(|r| json!({"phrase": r.phrase, "by": r.by, "n": r.n}));
         narrow = json!({"dimension": WB_PLACE_DIM, "rule": rank.rule, "by": rank.by, "n": kept_n,
@@ -1626,7 +1849,7 @@ pub fn fill(
                 .map(|(c, _)| c.as_str())
                 .filter(|c| !country_like(c) && Some(*c) != total)
                 .collect();
-            narrow = json!({"dimension": dim, "rule": "top", "n": NARROW_TOP.min(MAX_CHART_ROWS / years).max(1),
+            narrow = json!({"dimension": dim, "rule": "top", "n": NARROW_TOP.min(MAX_CHART_ROWS),
                 "exclude": exclude, "total": total, "from_codes": count, "estimate": count * years, "chart_rows": MAX_CHART_ROWS});
         }
     }
@@ -1655,6 +1878,7 @@ pub fn fill(
         }
         args.insert("narrow".into(), Value::Object(arg));
     }
+    insert_wholes(&mut args, table);
     let mut event = json!({
         "table": table.id, "args": args, "breakdown": breakdown, "open": open.map(|(d, _)| d),
         "years": match window {
@@ -1988,6 +2212,20 @@ pub fn overlaps(table: &str, dim: &str) -> Vec<Part> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn freq_words_leave_a_year_question_search() {
+        let q = "德国、法国、西班牙最近一年的失业率，谁最低？";
+        assert_eq!(
+            without_freq_words("unemployment rate by country monthly", q),
+            "unemployment rate by country"
+        );
+        assert_eq!(without_freq_words("monthly", q), "monthly");
+        assert_eq!(
+            without_freq_words("unemployment rate monthly", "德国月度失业率"),
+            "unemployment rate monthly"
+        );
+    }
+
     use super::*;
 
     /// Measurement, not a check (ignored): this build's year reading of each question of YEARS_CASES (qid<TAB>question
@@ -2980,8 +3218,8 @@ mod tests {
         assert_eq!(filter(&filled, "geo").unwrap(), ["EU27_2020"]);
         assert_eq!(
             one(&citizen, 2).args["narrow"]["n"],
-            8,
-            "ten years: at most 80 rows over the years"
+            20,
+            "ten years keep the same 20 codes: the ranking draws the latest year, a trend picks its lines"
         );
         assert!(
             !one(&citizen[..80], 1).args.contains_key("narrow"),
@@ -3046,6 +3284,47 @@ mod tests {
             (&json!("annual"), &json!(ANNUAL_YEARS))
         );
         assert_eq!(filled.event["open"], Value::Null);
+        // owner 11-22 23:59: a question held for a target year (set for the EU as a whole) fetches the members and the
+        // aggregate, at the program's own years: the target's year names no window
+        let whole = Draft {
+            with_whole: true,
+            named_years: question_years(
+                "欧盟可再生能源占比这些年怎么变的，离 2030 年目标还有多远",
+                2026,
+            ),
+            ..draft.clone()
+        };
+        assert_eq!(whole.named_years, None);
+        let filled = fill(
+            &whole,
+            1,
+            &picks(&[("t1.breakdown", 1), ("t1.nrg_bal", 1)]),
+            &[Place::Region],
+            2026,
+        )
+        .unwrap();
+        assert_eq!(
+            filter(&filled, "geo").unwrap(),
+            ["BE", "DE", "EL", "EU27_2020"]
+        );
+        assert_eq!(filled.args["years"], json!({"start": 2015, "end": 2024}));
+    }
+
+    /// Owner 11-22 23:59: years after this one alone name no window (a target's year); beside a past year they still end a
+    /// span, which the fill keeps to the table's last year.
+    #[test]
+    fn a_future_year_alone_names_no_years() {
+        for q in ["离 2030 年目标还有多远", "2030年和2050年的目标"] {
+            assert_eq!(question_years(q, 2026), None, "{q}");
+        }
+        assert_eq!(
+            question_years("近十年的变化，离 2030 年目标还有多远", 2026),
+            Some(NamedYears::Last(10))
+        );
+        assert_eq!(
+            question_years("2015 年以来离 2030 年目标还差多少", 2026),
+            Some(NamedYears::Span(2015, 2030))
+        );
     }
 
     #[test]
@@ -3267,14 +3546,49 @@ mod tests {
         assert_eq!(filled.args["provider"], "worldbank");
         assert_eq!(filled.args["dataset"], "EN.X");
         assert!(filled.args.get("filters").is_none());
-        // 2500 countries x 10 years is over 20 000 rows: the latest three years are asked instead.
-        assert_eq!(filled.args["years"], json!({"start": 2023, "end": 2025}));
+        // 2500 countries x 10 years is over 20 000 rows: the 8 latest years the limit holds are asked instead (was the
+        // latest three alone).
+        assert_eq!(filled.args["years"], json!({"start": 2018, "end": 2025}));
         assert_eq!(filled.event["years_cut"]["limit"], MAX_ROWS_WORLDBANK);
+        assert_eq!(filled.event["years_cut"]["years"], 8);
         assert_eq!(filled.event["open"], "country");
         assert_eq!(
             filled.args["narrow"],
             json!({"dimension": "country", "rule": "top", "n": 8, "exclude": []})
         );
+    }
+
+    /// The row limit cuts an annual table's last ten years one year at a time, not straight to the latest: 6 000 places x 10
+    /// years is over 50 000 rows, 8 years hold 48 000; 60 000 places do not fit even one year, so the latest year alone is
+    /// asked as before; 4 000 places keep the ten. The event keeps how many years are fetched (World Bank: the test above).
+    #[test]
+    fn the_row_limit_cuts_the_last_ten_years_one_year_at_a_time() {
+        let fill1 = |count: usize| {
+            let places: Vec<String> = (0..count).map(|i| format!("X{i:05}")).collect();
+            let places: Vec<&str> = places.iter().map(String::as_str).collect();
+            let table = eurostat("x_a", vec![dim("unit", &["NR"]), dim("geo", &places)]);
+            fill(&draft(table, &[], &[]), 1, &picks(&[]), &[], 2026).unwrap()
+        };
+        let filled = fill1(6_000);
+        assert_eq!(
+            filled.args["years"],
+            json!({"start": 2017, "end": 2024}),
+            "{}",
+            filled.event
+        );
+        assert_eq!(filled.event["years"]["rule"], "annual");
+        assert_eq!(
+            filled.event["years_cut"]["from"],
+            json!({"start": 2015, "end": 2024})
+        );
+        assert_eq!(filled.event["years_cut"]["years"], 8);
+        assert_eq!(filled.event["estimate"], 48_000);
+        let filled = fill1(60_000);
+        assert_eq!(filled.args["years"], json!({"start": 2024, "end": 2024}));
+        assert_eq!(filled.event["years_cut"]["years"], 1);
+        let filled = fill1(4_000);
+        assert_eq!(filled.args["years"], json!({"start": 2015, "end": 2024}));
+        assert_eq!(filled.event["years_cut"], Value::Null);
     }
 
     fn world_bank(economies: usize) -> TableMeta {
@@ -3314,6 +3628,9 @@ mod tests {
                 "{o:?}"
             );
             assert!(!o.zh_scope.chars().any(|c| c.is_ascii_digit()), "{o:?}");
+            // ranked by the table itself, the words name its quantity ({measure}, the table's short name or l5geo MEASURE_OTHER_ZH)
+            assert_eq!(o.by.is_none(), o.zh_scope.contains("{measure}"), "{o:?}");
+            assert_eq!(o.by.is_none(), o.zh_line.contains("{measure}"), "{o:?}");
             // A kicker and an eyebrow stand alone: no prefix comma.
             assert!(!o.zh_scope.ends_with(['，', ',']), "{o:?}");
             // Ranked by another indicator, the tool ranks only the economies with a value in both tables: the words say the
@@ -3471,10 +3788,31 @@ mod tests {
                 narrow(&five, &[("t1.places", 1)]).args["narrow"],
                 filled.args["narrow"]
             );
-            // asked ten: the registry's cap keeps eight, the event keeps the ten asked
+            // asked ten: all ten are kept, the registry's cap of eight is for a count not written; the program's ten
+            // years shorten to the eight the rows allow, one named year stays one
             let ten = narrow(&ranked("SP.POP.TOTL", Some(10), years), &[]);
-            assert_eq!(ten.args["narrow"]["n"], 8);
+            assert_eq!(ten.args["narrow"]["n"], 10, "{years:?}");
             assert_eq!(ten.event["narrow"]["asked"]["n"], 10);
+            let span = |f: &Filled| {
+                f.args["years"]["end"].as_i64().unwrap()
+                    - f.args["years"]["start"].as_i64().unwrap()
+                    + 1
+            };
+            let default_years = narrow(&five, &[]);
+            assert_eq!(span(&default_years), if years.is_none() { 10 } else { 1 });
+            assert_eq!(span(&ten), if years.is_none() { 8 } else { 1 }, "{years:?}");
+            // the rows hold what is kept times the years
+            assert!(
+                ten.args["narrow"]["n"].as_u64().unwrap() * span(&ten) as u64
+                    <= MAX_CHART_ROWS as u64
+            );
+            // a count past the chart's rows is held to them
+            let huge = narrow(&ranked("SP.POP.TOTL", Some(500), years), &[]);
+            assert!(
+                huge.args["narrow"]["n"].as_u64().unwrap() * span(&huge) as u64
+                    <= MAX_CHART_ROWS as u64
+            );
+            assert_eq!(huge.event["narrow"]["asked"]["n"], 500);
             // no count written (q4): the cap
             let some = narrow(&ranked("SP.POP.TOTL", None, years), &[]);
             assert_eq!(some.args["narrow"]["n"], 8);
@@ -3487,7 +3825,25 @@ mod tests {
             );
             let shape = predicted_shape(&five, 1, &picks(&[]), &[], 2026, &|_| None).unwrap();
             assert_eq!(shape.dims[0].members, 5);
+            let ten_draft = ranked("SP.POP.TOTL", Some(10), years);
+            let shape = predicted_shape(&ten_draft, 1, &picks(&[]), &[], 2026, &|_| None).unwrap();
+            assert_eq!(shape.dims[0].members, 10, "{years:?}");
+            assert!(shape.dims.iter().map(|d| d.members).product::<usize>() <= MAX_CHART_ROWS);
         }
+    }
+
+    /// Years the question names stay as they are: ten asked over a named ten-year span keeps the eight its rows allow.
+    #[test]
+    fn a_named_span_is_not_shortened_for_the_count_asked() {
+        let d = Draft {
+            ranked: asked("SP.POP.TOTL", Some(10)),
+            named_years: Some(NamedYears::Span(2015, 2024)),
+            ..draft(world_bank(217), &[], &[])
+        };
+        let filled = fill(&d, 1, &picks(&[]), &[], 2026).unwrap();
+        assert_eq!(filled.args["narrow"]["n"], 8);
+        assert_eq!(filled.args["years"]["start"], 2015);
+        assert_eq!(filled.args["years"]["end"], 2024);
     }
 
     /// Must fail: a ranking by a reference wb-rank-by.json does not register is not the program's (the item is asked as
@@ -3654,6 +4010,139 @@ mod tests {
                 dim("unit", &["KTOE", "GWH", "TJ"]),
             ],
         )
+    }
+
+    /// whole_codes: a registered total (TOTAL_CODES, estat-parts level total) always, an aggregate only beside one of its own
+    /// parts; nothing when fewer than two parts are left. Two data shapes: q6's by-month companion (citizen TOTAL beside the
+    /// cut's members) and q2's flow table (siec TOTAL beside its fuels, nrg_bal FC_E and FC_OTH_E beside their parts).
+    #[test]
+    fn whole_codes_are_totals_and_aggregates_beside_their_parts() {
+        let none: Vec<String> = Vec::new();
+        assert_eq!(
+            whole_codes("migr_asyappctzm", "citizen", &["SY", "AF", "TOTAL"]),
+            ["TOTAL"]
+        );
+        assert_eq!(
+            whole_codes("migr_asyappctzm", "sex", &["F", "T", "M"]),
+            ["T"]
+        );
+        assert_eq!(
+            whole_codes("nrg_bal_c", "siec", &["TOTAL", "C0000X0350-0370", "G3000"]),
+            ["TOTAL"]
+        );
+        assert_eq!(
+            whole_codes(
+                "nrg_bal_c",
+                "nrg_bal",
+                &["FC_TRA_E", "FC_E", "FC_OTH_E", "FC_OTH_HH_E"]
+            ),
+            ["FC_E", "FC_OTH_E"]
+        );
+        assert_eq!(
+            whole_codes(
+                "nrg_bal_c",
+                "nrg_bal",
+                &["FC_OTH_E", "FC_TRA_E", "FC_IND_E"]
+            ),
+            none,
+            "an aggregate without its parts is a part"
+        );
+        assert_eq!(
+            whole_codes("nrg_bal_peh", "siec", &["RA000", "RA100", "G3000"]),
+            ["RA000"]
+        );
+        assert_eq!(
+            whole_codes(
+                "nrg_bal_peh",
+                "siec",
+                &["C0000X0350-0370", "O4000XBIO", "RA000", "RA130"]
+            ),
+            none,
+            "q3's fuel groups: no group beside its own parts"
+        );
+        assert_eq!(
+            whole_codes("migr_asyappctzm", "citizen", &["TOTAL"]),
+            none,
+            "fixed to the total"
+        );
+        assert_eq!(
+            whole_codes("migr_asyappctzm", "citizen", &["TOTAL", "AF"]),
+            none,
+            "one part beside the total"
+        );
+        assert_eq!(whole_codes("nrg_bal_c", "unit", &["GWH", "KTOE"]), none);
+    }
+
+    /// insert_wholes: filters' codes and an open dimension's catalogue codes, in the table's dimension order; nothing for a World
+    /// Bank table, a sum_input fetch, or arguments asking no whole beside two parts.
+    #[test]
+    fn insert_wholes_names_each_dimension_whole_of_a_fetch() {
+        let codes = |cs: &[&str]| {
+            cs.iter()
+                .map(|c| (c.to_string(), String::new()))
+                .collect::<Vec<_>>()
+        };
+        let table = eurostat(
+            "nrg_bal_c",
+            vec![
+                ("freq".into(), codes(&["A"])),
+                ("nrg_bal".into(), codes(&["FC_E", "FC_IND_E", "FC_TRA_E"])),
+                ("siec".into(), codes(&["TOTAL", "G3000", "O4000XBIO"])),
+                ("unit".into(), codes(&["KTOE"])),
+            ],
+        );
+        let args = |v: Value| -> Map<String, Value> { serde_json::from_value(v).unwrap() };
+        let mut open = args(
+            json!({"dataset": "nrg_bal_c", "filters": [{"dimension": "freq", "values": ["A"]}, {"dimension": "unit", "values": ["KTOE"]},
+            {"dimension": "siec", "values": ["TOTAL", "G3000", "O4000XBIO"]}], "years": {"start": 2024, "end": 2024}}),
+        );
+        insert_wholes(&mut open, &table);
+        assert_eq!(
+            open[WHOLES_ARG],
+            json!([{"dimension": "nrg_bal", "codes": ["FC_E"]}, {"dimension": "siec", "codes": ["TOTAL"]}]),
+            "nrg_bal open (every catalogue code), siec by its filter"
+        );
+        let mut fixed = args(
+            json!({"dataset": "nrg_bal_c", "filters": [{"dimension": "nrg_bal", "values": ["FC_E"]}, {"dimension": "siec", "values": ["TOTAL"]}]}),
+        );
+        insert_wholes(&mut fixed, &table);
+        assert!(
+            !fixed.contains_key(WHOLES_ARG),
+            "every whole fixed: nothing to leave out"
+        );
+        let mut summed = open.clone();
+        summed.remove(WHOLES_ARG);
+        summed.insert(
+            "sum_input".into(),
+            json!({"main": "data/x.csv", "sheet": "k"}),
+        );
+        insert_wholes(&mut summed, &table);
+        assert!(
+            !summed.contains_key(WHOLES_ARG),
+            "a sum_input fetch makes no candidate"
+        );
+        let mut wb = open.clone();
+        wb.remove(WHOLES_ARG);
+        let mut bank = table.clone();
+        bank.worldbank = true;
+        insert_wholes(&mut wb, &bank);
+        assert!(!wb.contains_key(WHOLES_ARG));
+    }
+
+    /// total_code: the energy balance tables' dimension totals (the uses' whole story_uses_input names); none for a dimension
+    /// or table the file registers none of.
+    #[test]
+    fn total_code_gives_each_registered_dimension_total() {
+        for table in ["nrg_bal_c", "nrg_bal_s"] {
+            for (dim, want) in [
+                ("nrg_bal", Some("FC_E")),
+                ("siec", Some("TOTAL")),
+                ("geo", None),
+            ] {
+                assert_eq!(total_code(table, dim).as_deref(), want, "{table} {dim}");
+            }
+        }
+        assert_eq!(total_code("no_such_table", "nrg_bal"), None);
     }
 
     #[test]
@@ -3972,6 +4461,42 @@ mod tests {
         assert!(group_inputs("nrg_x", "siec").unwrap().is_empty());
     }
 
+    /// The registry leaves electricity (E7000) out of nrg_bal_peh's gross electricity production (excluded_from GEP, with the
+    /// published source that flags the cell "Z"): at the GEP slice other's inputs lack it and it is named with its group; at
+    /// any other slice (gross heat production, GHP, where the source holds a value) and with no slice it stays an input.
+    #[test]
+    fn electricity_is_no_input_of_gross_electricity_production_by_fuel() {
+        let e7000 = parts("nrg_bal_peh", "siec")
+            .into_iter()
+            .find(|p| p.code == "E7000")
+            .unwrap();
+        assert_eq!(e7000.excluded_from.as_deref(), Some("GEP"));
+        assert!(e7000
+            .excluded_source
+            .as_deref()
+            .is_some_and(|s| s.contains("KS-HB-20-001") && s.contains("\"Z\"")));
+        let other = |groups: &[(String, Vec<String>)]| {
+            groups.iter().find(|(g, _)| g == "other").unwrap().1.clone()
+        };
+        let (at_gep, left) = group_inputs_at("nrg_bal_peh", "siec", &["GEP".into()]).unwrap();
+        assert_eq!(
+            other(&at_gep),
+            ["RA130", "W6100_6220", "H8000", "X9900", "BA100"]
+        );
+        assert_eq!(
+            left.iter()
+                .map(|x| (x.group.as_str(), x.part.code.as_str()))
+                .collect::<Vec<_>>(),
+            [("other", "E7000")]
+        );
+        let whole = group_inputs("nrg_bal_peh", "siec").unwrap();
+        for fixed in [vec!["GHP".to_string()], vec![]] {
+            let (groups, left) = group_inputs_at("nrg_bal_peh", "siec", &fixed).unwrap();
+            assert_eq!((&groups, left.len()), (&whole, 0), "{fixed:?}");
+        }
+        assert!(other(&whole).contains(&"E7000".to_string()));
+    }
+
     /// q2 (德国能源从来源到各部门) as the 10-31 stand-in run answered the table pick: nrg_bal_s, t2.breakdown 2 (nrg_bal), t2.unit 1.
     /// The run's fill left nrg_bal open (92 codes), and newsroom_data_prepare stopped at needs_narrowing (92 rows, a chart shows
     /// 80); the program now fetches nrg_bal's registered parts and records where they came from. A siec split takes siec's.
@@ -4012,6 +4537,7 @@ mod tests {
                 {"dimension": "freq", "values": ["A"]}, {"dimension": "nrg_bal", "values": sectors},
                 {"dimension": "siec", "values": ["TOTAL"]}, {"dimension": "unit", "values": ["KTOE"]},
                 {"dimension": "geo", "values": ["DE"]}],
+                "wholes": [{"dimension": "nrg_bal", "codes": ["FC_E", "FC_OTH_E"]}],
                 "years": {"start": 2015, "end": 2024}})
             .as_object()
             .unwrap()

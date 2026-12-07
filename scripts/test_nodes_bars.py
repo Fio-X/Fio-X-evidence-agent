@@ -3,7 +3,9 @@
 column pages of the replay list (scripts/fixtures/p4a/column-bars.json, from their published bars layers) the node's reply to
 the core's request, printed as cl_bars prints it ('{:.1f}'), equals every number of the page (the axis, each name, bar x
 and width, value), the widths measured by the leaf's own rule (prod.tw) on the page's own strings and every number through
-one JSON round trip, as it travels. It refuses with no value above 0, and answers only the texts it was issued.
+one JSON round trip, as it travels. It refuses with no value above 0, and answers only the texts it was issued. A reference
+line it is issued (a mark with "ref", 11-28) leaves every bar as it was, stands at its value on the bars' scale from the
+rows' foot to their top, and its label stands on the line under the rows, centred on it or at the picture's edge.
 Run: python3 -I -B scripts/test_nodes_bars.py      exit 0 when all hold."""
 import json, os, sys
 
@@ -54,6 +56,25 @@ def main():
     few["texts"] = few["texts"][:1]
     if list(bars_node.reply(few)["texts"]) != ["bars/0/label"]:
         FAILS.append("answers texts it was not issued")
+    for page in pages[:3]:
+        req, plain = request(page), jrt(bars_node.reply(request(page)))
+        vals, r = page["values"], req["rows"]
+        hi = max(vals); bw = r["bw"] - r["lw"] - r["vw"]; z = r["x0"] + r["lw"]
+        foot = TOP + ROW * len(vals)
+        for v, w in ((sum(vals) / len(vals), 80.0), (vals[0] * 0.02, 120.0), (hi * 0.99, 120.0)):
+            ref = jrt({**req, "marks": req["marks"] + [{"id": "bars/ref/0", "shape": "line", "ref": 0, "value": v}],
+                       "texts": req["texts"] + [{"id": "bars/ref/0/ref_label", "w": w, "size": SIZE}]})
+            out = jrt(bars_node.reply(ref))
+            line, lab = out["marks"].get("bars/ref/0"), out["texts"].get("bars/ref/0/ref_label")
+            x = z + v / hi * bw
+            if {k: out["marks"][k] for k in plain["marks"]} != plain["marks"] or {k: out["texts"][k] for k in plain["texts"]} != plain["texts"]:
+                FAILS.append(f"{page['sha']}: a reference line moved the bars")
+            if line != {"shape": "line", "x1": x, "y1": foot, "x2": x, "y2": TOP}:
+                FAILS.append(f"{page['sha']}: reference line {line}, want x {x} from {foot} to {TOP}")
+            want = (x, "middle") if r["x0"] + w / 2 + 2 <= x <= r["x0"] + r["bw"] - w / 2 - 2 else \
+                ((r["x0"] + 2, "start") if x < r["x0"] + r["bw"] / 2 else (r["x0"] + r["bw"] - 2, "end"))
+            if lab != {"x": want[0], "y": foot + SIZE * 1.3, "anchor": want[1]}:
+                FAILS.append(f"{page['sha']}: reference label {lab}, want {want}")
     print(f"bars node: {len(pages)} column pages, {sum(len(p['values']) for p in pages)} bars; "
           + ("all print as the page" if not FAILS else f"{len(FAILS)} FAIL: {FAILS[:3]}"))
     return 1 if FAILS else 0

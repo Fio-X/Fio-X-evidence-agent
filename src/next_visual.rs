@@ -7,7 +7,8 @@
 
 use crate::next_facts::{compute, leaf_ledger, leaf_refs, stored_request, Fact, Row, Spec};
 use crate::next_leaf::{
-    bake_leaf_page, draw_page_given, leaves, Layer, Recipe, Record, Runner, Strip,
+    bake_leaf_page, draw_page_given, hero_all, leaves, Anchor, Band, HeroMiss, Layer, Recipe,
+    Record, Runner, Strip,
 };
 use crate::next_ledger::{check_numbers, dropped_entry, name_src, point_entry};
 use crate::next_nodes::{Kind, Style};
@@ -87,6 +88,9 @@ pub enum Request<'a> {
         html: &'a str,
         ledger: &'a BTreeMap<String, String>,
         refs: &'a [String],
+        /// The run's question as layer 1 keeps it (PAGE_STATE at completion), which each request constant of the page must
+        /// read (next_facts::request_consts_asked).
+        question: &'a str,
         facts: (&'a Spec, &'a [Row], &'a [Fact]),
         /// The knobs the page's layers were given (LeafDrawn knobs), whose page knobs (`spec.hero`) a reference layer's
         /// legend entries are read from.
@@ -103,6 +107,32 @@ pub enum Request<'a> {
     IllusStrip {
         tables: &'a [String],
         width: f64,
+        runtime: &'a Path,
+    },
+    /// The opening illustration for a page of these tables (its refs), `width` wide: the first piece set that names one of them
+    /// and holds a `hero` block gives the semantic tags of its parts, which the hero child (runtime/illus_hero/run_hero.py:
+    /// Blender's scene, then the painting) draws in the set's ground and accent. Blender or a package missing, or a child that
+    /// takes longer than the deadline, leaves the hero out and the page's strip (IllusStrip's own answer) stands in for it, with
+    /// the reason in the note. A request the child refuses is an error. Nothing is written. `lead` is the angle of the page's
+    /// lead finding (its first titled section's id, runtime/leaves_py/findings.py), which picks the picture's scene (node.json
+    /// stories: a path to a target, a ranking, the members as a map, events in order, ...); none, the set's panorama.
+    ///
+    /// `subject` is the lead finding's own rows (the findings child's `picture.subject`: members, a path, a series or groups
+    /// with the values read from the page's rows): with it the child composes the picture from them, in the topic of the
+    /// measure family the tables belong to (measure-families.json), the lit units recounted by the child from the rows. The
+    /// reply's `omitted` is the members it does not draw.
+    IllusHero {
+        tables: &'a [String],
+        lead: Option<&'a str>,
+        subject: Option<&'a Value>,
+        width: f64,
+        runtime: &'a Path,
+    },
+    /// The story findings over a story page's rows (the findings child under `runtime`, runtime/leaves_py/findings.py): with
+    /// mode "candidates" the scored findings, best first, with the ones left out and why; with mode "compose" and the picks,
+    /// the page's facts (declarations layer 1 computes and checks), sections and each section's leaf data. Nothing is written.
+    Story {
+        request: &'a Value,
         runtime: &'a Path,
     },
     /// What the flow's fill takes from a layer its recipe binds external (next_tree_gen::declare, P4a): the rows it draws,
@@ -123,7 +153,11 @@ pub enum Request<'a> {
 
 /// The illustration piece sets the second layer describes (runtime/leaves_js/pieces-<set>.json: its pieces, knobs and the
 /// tables it illustrates), in the order a page's tables are matched against them.
-const PIECE_SETS: &[&str] = &[include_str!("../runtime/leaves_js/pieces-energy.json")];
+const PIECE_SETS: &[&str] = &[
+    include_str!("../runtime/leaves_js/pieces-energy.json"),
+    include_str!("../runtime/leaves_js/pieces-people.json"),
+    include_str!("../runtime/leaves_js/pieces-economy.json"),
+];
 
 /// The leaf pages' palette (scmp.shell puts it on every page): a strip strokes in its ink and second pen by name, so the page
 /// colours it and no second copy of a colour is kept. The second pen (the request's "accent", each piece's one marked part)
@@ -132,14 +166,8 @@ const PAGE_TOKENS: &str = include_str!("../runtime/leaves_py/tokens.css");
 const STRIP_INK: &str = "--t-title";
 const STRIP_SECOND: &str = "--t-sec";
 
-/// The strip of a page of `tables` and why: none when no piece set names one of them; Err when the set does not parse, the
-/// palette lacks a colour, or the strip is refused or not taken.
-fn illus_strip(
-    tables: &[String],
-    width: f64,
-    runtime: &Path,
-) -> Result<(Option<Strip>, String), String> {
-    let mut picked = None;
+/// The first piece set of PIECE_SETS that names one of `tables`; none when no set does.
+fn pick_set(tables: &[String]) -> Result<Option<Value>, String> {
     for text in PIECE_SETS {
         let set: Value = serde_json::from_str(text)
             .map_err(|e| format!("illus: a piece set does not parse: {e}"))?;
@@ -149,11 +177,26 @@ fn illus_strip(
             .flatten()
             .any(|t| t.as_str().is_some_and(|t| tables.iter().any(|x| x == t)));
         if named {
-            picked = Some(set);
-            break;
+            return Ok(Some(set));
         }
     }
-    let Some(set) = picked else {
+    Ok(None)
+}
+
+/// The block a finding's picture is drawn from when no piece set names its tables: no parts (the etching needs none), the warm paper and the
+/// page accent, as every set's hero block gives them. The request carries `set: "default"` so the child names it in the scene it drew.
+fn default_set() -> Value {
+    json!({"set": "default", "hero": {"hero": "wind", "ground": "warm", "accent": "var(--accent)", "tables": {}}})
+}
+
+/// The strip of a page of `tables` and why: none when no piece set names one of them; Err when the set does not parse, the
+/// palette lacks a colour, or the strip is refused or not taken.
+fn illus_strip(
+    tables: &[String],
+    width: f64,
+    runtime: &Path,
+) -> Result<(Option<Strip>, String), String> {
+    let Some(set) = pick_set(tables)? else {
         return Ok((
             None,
             format!("illus: no piece set illustrates {}", tables.join(", ")),
@@ -181,6 +224,194 @@ fn illus_strip(
         strip.dropped.join("; ")
     );
     Ok((Some(strip), note))
+}
+
+/// What illus_hero answers: the hero, the strip standing in for it, the further pictures (bands), the code of why no hero
+/// was drawn (none when one was) and why.
+type OpeningParts = (
+    Option<Strip>,
+    Option<Strip>,
+    Vec<Band>,
+    Option<String>,
+    String,
+);
+
+/// The opening illustration of a page of `tables` (Request::IllusHero): (the hero, the strip standing in for it, the further
+/// pictures the hero's reply gave with it (next_leaf::hero_all; none with the strip), the code of why no hero was drawn:
+/// no_set, no_parts, default_refused (the child refused the default block's picture) or the child's miss (HeroMiss), why).
+/// The hero
+/// is drawn from the semantic tags the set's `hero` block gives the tables (the union over the tables it names), its hero
+/// part, ground and accent, in the scene the page's lead finding (`lead`, its angle) asks for; when the child cannot make it
+/// here the strip of the same tables stands in, and the note says why.
+fn illus_hero(
+    tables: &[String],
+    lead: Option<&str>,
+    subject: Option<&Value>,
+    width: f64,
+    runtime: &Path,
+) -> Result<OpeningParts, String> {
+    // no piece set names the tables: a finding's picture (a subject asking for the etching or a lead scene) needs no part of a set, so it is drawn from the
+    // built-in default block, and the note and the page say so; any other request has no picture without a set
+    let (set, defaulted) = match pick_set(tables)? {
+        Some(set) => (set, false),
+        None if subject.is_some_and(|s| s["look"] == "etch" || s["look"] == "scene") => {
+            (default_set(), true)
+        }
+        None => {
+            return Ok((
+                None,
+                None,
+                Vec::new(),
+                Some("no_set".to_string()),
+                format!("illus: no piece set illustrates {}", tables.join(", ")),
+            ));
+        }
+    };
+    let name = set["set"].as_str().unwrap_or_default().to_string();
+    let block = &set["hero"];
+    let mut tags: Vec<String> = Vec::new();
+    for t in tables {
+        for tag in block["tables"][t.as_str()].as_array().into_iter().flatten() {
+            if let Some(tag) = tag.as_str().filter(|x| !tags.iter().any(|y| y == x)) {
+                tags.push(tag.to_string());
+            }
+        }
+    }
+    let fall_back = |code: String, why: String| -> Result<OpeningParts, String> {
+        let (strip, note) = illus_strip(tables, width, runtime)?;
+        Ok((
+            None,
+            strip,
+            Vec::new(),
+            Some(code),
+            format!("illus_hero: {why}; the strip stands in: {note}"),
+        ))
+    };
+    // a picture composed from the finding's rows needs no hero parts; without them it needs the parts
+    if tags.is_empty() && subject.is_none() {
+        return fall_back(
+            "no_parts".to_string(),
+            format!("the {name} set gives no hero parts to these tables"),
+        );
+    }
+    let mut request = json!({"tags": tags, "hero": block["hero"], "width": width, "ground": block["ground"], "accent": block["accent"]});
+    if defaulted {
+        request["set"] = json!("default");
+    }
+    if let Some(lead) = lead {
+        request["lead"] = json!(lead);
+    }
+    if let Some(subject) = subject {
+        request["subject"] = subject.clone();
+        if let Some(family) = measure_family(tables) {
+            request["family"] = json!(family);
+        }
+    }
+    let runner = Runner::python(&runtime.join("illus_hero/run_hero.py"));
+    match hero_all(&runner, &request) {
+        Ok((mut h, bands)) => {
+            // the subject this picture was asked with, kept with it: the gate holds its counts against this one (drawn_record)
+            h.asked = subject.cloned().unwrap_or(Value::Null);
+            let mut note = if defaulted {
+                format!(
+                    "illus_hero: default set (no piece set illustrates {}) drawn {}x{} in {} ms, lead {}",
+                    tables.join(", "),
+                    h.w,
+                    h.h,
+                    h.ms,
+                    lead.unwrap_or("none")
+                )
+            } else {
+                format!(
+                    "illus_hero: {name} {} drawn {}x{} in {} ms, parts {}, lead {}",
+                    block["hero"].as_str().unwrap_or(""),
+                    h.w,
+                    h.h,
+                    h.ms,
+                    tags.join(","),
+                    lead.unwrap_or("none")
+                )
+            };
+            if !bands.is_empty() {
+                note.push_str(&format!("; bands {}", bands.len()));
+            }
+            Ok((Some(h), None, bands, None, note))
+        }
+        // the page opens on its lead chart (subject template lead_chart: the child draws nothing and says not_drawn): no strip stands in
+        Err(HeroMiss::Unavailable { code, why })
+            if code == "not_drawn" && subject.is_some_and(|s| s["template"] == "lead_chart") =>
+        {
+            Ok((
+                None,
+                None,
+                Vec::new(),
+                Some(code),
+                format!("illus_hero: {why}; the page opens on its lead chart, no strip stands in"),
+            ))
+        }
+        Err(HeroMiss::Crashed { code, why }) | Err(HeroMiss::Unavailable { code, why }) => {
+            fall_back(code, why)
+        }
+        // a picture drawn from the default block was never owed (no piece set names the page's tables, so no picture was asked for before): the
+        // child refusing it leaves the page without an opening, as it had none, and says so; with a set a refusal is still the request's fault
+        Err(HeroMiss::Refused(why)) if defaulted => Ok((
+            None,
+            None,
+            Vec::new(),
+            Some("default_refused".to_string()),
+            format!("illus_hero: default set refused: {why}"),
+        )),
+        Err(HeroMiss::Refused(why)) => Err(format!("illus_hero: {why}")),
+    }
+}
+
+/// The page's knobs with layer 1's own record of the opening picture it placed (12-04): knobs.drawn.illus_hero {scene, counted},
+/// the scene the child says it drew, what it says the picture counts (Strip::counted) and the subject it was asked with
+/// (Strip::asked), written here from the picture given to the page, never by a child. It is the one writer: LeafDrawn is
+/// built only in Request::LeafPage, from the page's one hero (a test holds the source to that), so the completion gate's recheck (next_facts::scene_recheck) knows a picture was
+/// drawn and counts what it counts again. A page with no opening picture has no record.
+fn drawn_record(mut knobs: Value, hero: Option<&Strip>) -> Value {
+    if let Some(h) = hero.filter(|_| knobs.is_object() || knobs.is_null()) {
+        knobs["drawn"]["illus_hero"] =
+            json!({"scene": h.scene, "counted": h.counted, "asked": h.asked});
+    }
+    knobs
+}
+
+/// The measure families (id, and the table ids or id prefixes each holds) the knowledge group's question reading shares with
+/// the picture: which topic a page's tables are about.
+const MEASURE_FAMILIES: &str = include_str!("../runtime/pi/assets/measure-families.json");
+
+/// The id of the measure family that holds one of `tables` most closely (a family lists table ids, or a prefix ending in `_`
+/// or `.` for a group of tables): one that lists the table's own id before any that holds it by a prefix, a longer prefix
+/// before a shorter, else the first in the file (nrg_bal_peh is electricity_mix's by its id, not energy_balance's by
+/// nrg_bal_); none when no family holds them (the neutral topic's picture). The file is vendored and parsed by a test, so a
+/// file that does not parse is no family either. words.py short_measure matches the same way.
+fn measure_family(tables: &[String]) -> Option<String> {
+    let all: Value = serde_json::from_str(MEASURE_FAMILIES).ok()?;
+    let closeness = |fam: &Value| -> Option<usize> {
+        fam["tables"]
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .filter_map(|h| {
+                let prefix = h.ends_with('_') || h.ends_with('.');
+                tables
+                    .iter()
+                    .any(|t| if prefix { t.starts_with(h) } else { t == h })
+                    .then_some(if prefix { h.len() } else { usize::MAX })
+            })
+            .max()
+    };
+    let mut best: Option<(usize, &Value)> = None;
+    for fam in all["families"].as_array()? {
+        if let Some(c) = closeness(fam) {
+            if best.is_none_or(|(b, _)| c > b) {
+                best = Some((c, fam));
+            }
+        }
+    }
+    best.and_then(|(_, fam)| fam["id"].as_str().map(String::from))
 }
 
 /// The vendored Natural Earth admin-0 attributes (scripts/build_ne_attributes.mjs): each country's label point
@@ -238,9 +469,18 @@ pub struct LeafPage<'a> {
     pub layers: &'a [Layer<'a>],
     pub ledger: &'a BTreeMap<String, String>,
     pub refs: &'a [String],
+    /// The run's question as layer 1 keeps it (the flow's own copy, never a child's), which each request constant of the
+    /// page must read (next_facts::request_consts_asked).
+    pub question: &'a str,
     pub facts: (&'a Spec, &'a [Row], &'a [Fact]),
     /// The page's illustration strip (Request::IllusStrip), placed by the page as its layer illus_strip; none, no strip.
     pub strip: Option<&'a Strip>,
+    /// The page's opening picture (Request::IllusHero), placed by the page as its layer illus_hero over its header; none, no
+    /// opening picture (a recipe with an opening slot then places the strip that stood in for it, if any).
+    pub hero: Option<&'a Strip>,
+    /// The further pictures the opening picture's reply gave (Request::IllusHero, next_leaf::Band), each placed by the page
+    /// as its layer illus_band_<i> (1-based, in the reply's order) after the section its anchor names; empty, none.
+    pub bands: &'a [Band],
 }
 
 /// A leaf page drawn and baked: the baked page, the one the browser check and the manifest are to name, the leaf child's
@@ -251,6 +491,8 @@ pub struct LeafDrawn {
     pub records: Vec<Record>,
     pub dropped: Vec<(String, String)>,
     pub type_measured: Option<Value>,
+    /// What the bake measured of the page's layout (next_leaf::Baked).
+    pub layout_measured: Option<Value>,
     /// The radius scales the layers said they drew at (next_leaf Panel::scales), for the page's event.
     pub scales: Vec<Value>,
     /// What the drawn check compared on each external layer ({layer, compared, failed}, drawn_checked), for the page's event.
@@ -273,6 +515,8 @@ pub struct LeafFill<'a> {
     pub spec: Spec,
     pub rows: Vec<Row>,
     pub facts: Vec<Fact>,
+    /// The leaf lines its conditions held back (lines_held): each line's ledger entry (dropped:<layer>:line_<i>) and why.
+    pub held: Vec<(String, String)>,
     pub frame: Value,
     pub w: f64,
     pub h: f64,
@@ -292,10 +536,14 @@ fn attr<'t>(tag: &'t str, name: &str) -> Option<&'t str> {
 /// prints the geometry the core placed and checked (knobs.placed[layer]), number for number. The layer's group (its one
 /// data-layer element, no group nested in it) holds one rect per placed item, in item order, at the item's mark (x, y,
 /// width, height), and one text per placed text, in item order and the core's text order, at the text's x, y with its
-/// anchor; each number is compared as the leaf prints it (one decimal), each anchor as a word. One more or one fewer, a
-/// layer that is missing or cannot be read, or any number that differs refuses the page; the leaf's other marks (an axis
-/// line) are no placed geometry and are not compared. A map circles layer (placed {order, marks, texts}: K3-K9) is held to
-/// its circles instead (circles_drawn). Ok is {layer, compared, failed} per external layer.
+/// anchor; each number is compared as the leaf prints it (one decimal), each anchor as a word. A reference line the core
+/// placed (placed refs) is drawn as one or more lines tagged data-line="ref-<its index>" on it (x1, x2 at its x; y1, y2
+/// within its span), and its label is a text after the items' texts; its pieces carry no data-src or data-ref (a line holds
+/// no text: the browser writes a self-closed one back as an open element whose empty text no ledger entry or table id
+/// prints), the number stands only in its label. One more or one fewer, a layer that is missing or cannot be read, or any
+/// number that differs refuses the page; the leaf's other marks (an axis line, any line not tagged data-line="ref-...")
+/// are no placed geometry and are not compared. A map circles layer (placed {order, marks, texts}: K3-K9) is held to its
+/// circles instead (circles_drawn). Ok is {layer, compared, failed} per external layer.
 fn drawn_checked(html: &str, layers: &[Layer<'_>]) -> Result<Vec<Value>, String> {
     let mut out = Vec::new();
     for layer in layers {
@@ -339,8 +587,14 @@ fn drawn_checked(html: &str, layers: &[Layer<'_>]) -> Result<Vec<Value>, String>
             .as_array()
             .cloned()
             .unwrap_or_default();
+        // the reference lines the core placed (placed refs): their labels' texts follow the items' texts
+        let refs = knobs["placed"][name]["refs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         let want_texts: Vec<&Value> = items
             .iter()
+            .chain(refs.iter())
             .flat_map(|it| it["texts"].as_array().into_iter().flatten())
             .collect();
         let (mut compared, mut failed, mut first) = (0usize, 0usize, None::<String>);
@@ -383,6 +637,57 @@ fn drawn_checked(html: &str, layers: &[Layer<'_>]) -> Result<Vec<Value>, String>
             miss(
                 format!("text {j} anchor: drawn {anchor:?}, placed {}", t["anchor"]),
                 anchor.is_some() && anchor == t["anchor"].as_str(),
+                &mut first,
+            );
+        }
+        // each line tagged data-line="ref-<k>" stands on the k-th placed reference line: x1 and x2 at its x, y1 and y2
+        // within its span (the leaf breaks it where a name or a value stands across it); every placed line is drawn; a line
+        // not tagged data-line="ref-..." (the axis) is no placed geometry and is not compared
+        let mut drawn_refs = vec![false; refs.len()];
+        for (j, line) in tags_in(body, "line").into_iter().enumerate() {
+            let Some(k) = attr(line, "data-line").and_then(|t| t.strip_prefix("ref-")) else {
+                continue;
+            };
+            let Some((k, r)) = k
+                .parse::<usize>()
+                .ok()
+                .and_then(|k| refs.get(k).map(|r| (k, r)))
+            else {
+                miss(
+                    format!("line {j}: data-line \"ref-{k}\" names no placed reference line"),
+                    false,
+                    &mut first,
+                );
+                continue;
+            };
+            drawn_refs[k] = true;
+            let m = &r["mark"];
+            for a in ["x1", "x2"] {
+                let page = printed(attr(line, a).and_then(|v| v.parse().ok()));
+                let placed = printed(m[a].as_f64());
+                miss(
+                    format!("reference {k} line {j} {a}: drawn {page:?}, placed {placed:?}"),
+                    page.is_some() && page == placed,
+                    &mut first,
+                );
+            }
+            let (lo, hi) = match (m["y1"].as_f64(), m["y2"].as_f64()) {
+                (Some(a), Some(b)) => (a.min(b), a.max(b)),
+                _ => (f64::NAN, f64::NAN),
+            };
+            for a in ["y1", "y2"] {
+                let page: Option<f64> = attr(line, a).and_then(|v| v.parse().ok());
+                miss(
+                    format!("reference {k} line {j} {a}: drawn {page:?}, placed from {lo:.1} to {hi:.1}"),
+                    page.is_some_and(|y| lo - 0.05 <= y && y <= hi + 0.05),
+                    &mut first,
+                );
+            }
+        }
+        for (k, drawn) in drawn_refs.iter().enumerate() {
+            miss(
+                format!("reference {k}: placed, no line drawn tagged data-line=\"ref-{k}\""),
+                *drawn,
                 &mut first,
             );
         }
@@ -699,6 +1004,8 @@ fn fill<'a>(
         knobs["spec"]["refs"] = json!(refs);
     }
     one_mark_per_period(&mut knobs, &facts);
+    let held = lines_held(&mut knobs, &facts)?;
+    ledger.extend(held.iter().cloned());
     // the comparisons the page check will judge (next_ledger::comparisons): a leaf states one only where its first and
     // second agree, with the scope phrase where the set is narrower than the request's codes
     // (always sent, an empty one too: a leaf states only what is in it)
@@ -727,6 +1034,7 @@ fn fill<'a>(
         spec,
         rows: table_rows,
         facts,
+        held,
         frame: Value::Null,
         w: FILL_W,
         h: FILL_H,
@@ -734,6 +1042,89 @@ fn fill<'a>(
         bake: Runner::python(&runtime.join("leaves_py/bake.py")),
         qa: Runner::python(&runtime.join("browser_qa.py")),
     })
+}
+
+/// The leaf lines a page prints only where their conditions hold (hero.leaves.<layer>.lines_when, one entry a line of the
+/// leaf's `lines`: null, or a list of next_tree CONDITIONS read over the page's computed facts and its formats): a line whose
+/// conditions do not hold is taken out before the leaf draws and kept as a never-printed ledger entry naming them
+/// (dropped:<layer>:line_<i>), its lines_cmp entry with it; a line with null, or a leaf with no lines_when, stays as it was. lines_when never reaches
+/// the leaf. The formats a condition reads are the spec's, with `pct` as the page prints it (next_facts text: a whole
+/// percent, scale 100, no decimals), a format no spec defines. Err: a lines_when that is no list as long as the lines, or a
+/// condition that cannot be read (a fact the page does not declare, a condition that reads selects or the page input,
+/// which a leaf line has none of).
+fn lines_held(knobs: &mut Value, facts: &[Fact]) -> Result<Vec<(String, String)>, String> {
+    use crate::next_tree::{conditions_hold, parse, Got, Holding, J};
+    let mut spec_fmts = knobs["spec"]["fmts"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    spec_fmts.insert("pct".into(), json!({"scale": 100, "dec": 0}));
+    let fmts = parse(&Value::Object(spec_fmts).to_string())?;
+    let value = |k: &str| {
+        facts
+            .iter()
+            .find(|f| f.key == k)
+            .map(|f| f.v)
+            .ok_or_else(|| format!("fact {k}: no fact the page declares"))
+    };
+    let no_word = |_: &str| -> Option<String> { None };
+    let (got, page) = (Got::new(), J::Null);
+    let hold = Holding {
+        facts: &value,
+        fmts: &fmts,
+        got: &got,
+        page: &page,
+        code: "",
+        name: None,
+        word: &no_word,
+    };
+    let mut held = Vec::new();
+    let Some(leaves) = knobs
+        .pointer_mut("/spec/hero/leaves")
+        .and_then(Value::as_object_mut)
+    else {
+        return Ok(held);
+    };
+    for (layer, data) in leaves.iter_mut() {
+        let Some(when) = data.as_object_mut().and_then(|d| d.remove("lines_when")) else {
+            continue;
+        };
+        let lines = data["lines"].as_array().cloned().unwrap_or_default();
+        let when = when
+            .as_array()
+            .filter(|w| w.len() == lines.len())
+            .ok_or_else(|| format!("fill: {layer}.lines_when is no list as long as its lines"))?;
+        // each line's quantity relation (lines_cmp, one entry a line, wbkit.cmp_mark) goes with its line
+        let cmps = data["lines_cmp"].as_array().cloned();
+        if cmps.as_ref().is_some_and(|c| c.len() != lines.len()) {
+            return Err(format!(
+                "fill: {layer}.lines_cmp is no list as long as its lines"
+            ));
+        }
+        let (mut kept, mut kept_cmp) = (Vec::new(), Vec::new());
+        for (i, (line, w)) in lines.into_iter().zip(when).enumerate() {
+            let holds = w.is_null()
+                || conditions_hold(&parse(&w.to_string())?, &hold)
+                    .map_err(|e| format!("fill: {layer} line {i}: {e}"))?;
+            if holds {
+                kept.push(line);
+                if let Some(c) = &cmps {
+                    kept_cmp.push(c[i].clone());
+                }
+            } else {
+                held.push(dropped_entry(
+                    layer,
+                    &format!("line_{i}"),
+                    &format!("its conditions do not hold: {w}"),
+                ));
+            }
+        }
+        data["lines"] = Value::Array(kept);
+        if cmps.is_some() {
+            data["lines_cmp"] = Value::Array(kept_cmp);
+        }
+    }
+    Ok(held)
 }
 
 /// The ring's marks (hero.ring.marks, each {key: <fact>}) keep one per period: a mark whose fact was read at the period of
@@ -792,6 +1183,18 @@ pub enum Reply<'a> {
     Rechecked(Vec<String>),
     /// The page's illustration strip, none when no piece set names its tables, and what was drawn or why none.
     Strip { strip: Option<Strip>, note: String },
+    /// The page's opening illustration, the strip that stands in for it when it could not be made, and what was drawn or why not.
+    Opening {
+        drawn: Option<Strip>,
+        instead: Option<Strip>,
+        /// The further pictures the drawn picture's reply gave, each with its anchor; empty with the strip and with none.
+        bands: Vec<Band>,
+        /// Why no opening picture was drawn, as a code (illus_hero); none when one was drawn.
+        fell_back: Option<String>,
+        note: String,
+    },
+    /// The story findings child's reply, as it gave it (the candidates, or the composed page).
+    Story(Value),
     /// What the flow's fill takes from an external layer, derived by the generator (drawn rows, facts, formats, hero data).
     NodeDeclared(Box<crate::next_tree_gen::NodeDeclared>),
     /// The external layers' checked geometry by layer, and per layer the child's and the core's milliseconds.
@@ -838,8 +1241,34 @@ pub fn call(request: Request<'_>) -> Result<Reply<'_>, String> {
             Reply::Page(page)
         }
         Request::LeafPage { page } => {
-            let given: Vec<(&str, &Strip)> =
-                page.strip.map(|s| ("illus_strip", s)).into_iter().collect();
+            // a further picture's layer is named by its place in the reply (1-based), not by what it draws
+            let band_names: Vec<String> = (1..=page.bands.len())
+                .map(|i| format!("illus_band_{i}"))
+                .collect();
+            let given: Vec<(&str, &Strip)> = page
+                .strip
+                .map(|s| ("illus_strip", s))
+                .into_iter()
+                .chain(page.hero.map(|h| ("illus_hero", h)))
+                .chain(
+                    band_names
+                        .iter()
+                        .map(String::as_str)
+                        .zip(page.bands.iter().map(|b| &b.strip)),
+                )
+                .collect();
+            // where each further picture goes, by its layer name; none sent for a page with none
+            let anchors: serde_json::Map<String, Value> = band_names
+                .iter()
+                .zip(page.bands)
+                .map(|(name, band)| {
+                    let at = match band.anchor {
+                        Anchor::After(n) => json!({ "after": n }),
+                        Anchor::Opening => json!("opening"),
+                    };
+                    (name.clone(), at)
+                })
+                .collect();
             let (panel, html, records) = draw_page_given(
                 page.draw,
                 page.w,
@@ -847,11 +1276,19 @@ pub fn call(request: Request<'_>) -> Result<Reply<'_>, String> {
                 page.frame.clone(),
                 page.layers,
                 &given,
+                &Value::Object(anchors),
             )
             .map_err(|(_, why)| why.join("\n"))?;
             let checked = drawn_checked(&html, page.layers)?;
-            let baked = bake_leaf_page(page.bake, &html, page.ledger, page.refs, page.facts)
-                .map_err(|off| off.join("\n"))?;
+            let baked = bake_leaf_page(
+                page.bake,
+                &html,
+                page.ledger,
+                page.refs,
+                page.question,
+                page.facts,
+            )
+            .map_err(|off| off.join("\n"))?;
             let headed = crate::next_ledger::h1_states_relation(&baked.html);
             Reply::Leaf(LeafDrawn {
                 headed,
@@ -863,15 +1300,18 @@ pub fn call(request: Request<'_>) -> Result<Reply<'_>, String> {
                     .map(|d| dropped_entry(&d.layer, &d.id, &d.why))
                     .collect(),
                 type_measured: baked.type_measured,
+                layout_measured: baked.layout_measured,
                 scales: panel.scales.clone(),
                 drawn_checked: checked,
-                knobs: page
-                    .layers
-                    .iter()
-                    .map(|l| l.knobs())
-                    .find(|k| !k.is_null())
-                    .cloned()
-                    .unwrap_or(Value::Null),
+                knobs: drawn_record(
+                    page.layers
+                        .iter()
+                        .map(|l| l.knobs())
+                        .find(|k| !k.is_null())
+                        .cloned()
+                        .unwrap_or(Value::Null),
+                    page.hero,
+                ),
             })
         }
         Request::LeafFill {
@@ -913,6 +1353,10 @@ pub fn call(request: Request<'_>) -> Result<Reply<'_>, String> {
             }
         }
         Request::Recipes => Reply::Recipes(&leaves().recipes),
+        Request::Story { request, runtime } => Reply::Story(crate::next_leaf::story(
+            &Runner::python(&runtime.join("leaves_py/findings.py")),
+            request,
+        )?),
         Request::Stack { title, pages } => Reply::Stacked(stack_html(title, pages)),
         Request::RecipeLayers { recipe } => Reply::Layers(recipe_layers(recipe)),
         Request::LeafRecheck {
@@ -920,6 +1364,7 @@ pub fn call(request: Request<'_>) -> Result<Reply<'_>, String> {
             html,
             ledger,
             refs,
+            question,
             facts: (spec, rows, facts),
             knobs,
         } => {
@@ -928,8 +1373,10 @@ pub fn call(request: Request<'_>) -> Result<Reply<'_>, String> {
                 off.push(format!("page: {recipe} is no recipe of the leaf registry"));
             }
             off.extend(crate::next_leaf::check_leaf_page(
-                html, ledger, refs, spec, rows, facts,
+                html, ledger, refs, question, spec, rows, facts,
             ));
+            // the opening pictures' counts (the scene's column levels, a tally's lit k of n) counted again from the rows
+            off.extend(crate::next_facts::scene_recheck(html, knobs, spec, rows));
             // each reference layer or part the registry gives the recipe prints its legend line (next_tree recipe_roles)
             let units: Vec<String> = spec
                 .fmts
@@ -1012,6 +1459,23 @@ pub fn call(request: Request<'_>) -> Result<Reply<'_>, String> {
         } => {
             let (strip, note) = illus_strip(tables, width, runtime)?;
             Reply::Strip { strip, note }
+        }
+        Request::IllusHero {
+            tables,
+            lead,
+            subject,
+            width,
+            runtime,
+        } => {
+            let (drawn, instead, bands, fell_back, note) =
+                illus_hero(tables, lead, subject, width, runtime)?;
+            Reply::Opening {
+                drawn,
+                instead,
+                bands,
+                fell_back,
+                note,
+            }
         }
         Request::NodeDeclare { layer, page_in } => {
             Reply::NodeDeclared(Box::new(crate::next_tree_gen::declare(layer, page_in)?))
@@ -1256,6 +1720,123 @@ mod tests {
             .contains("left to its leaf to stop (zero_end_past_frame)"));
     }
 
+    /// The drawn check of a bars layer with a reference line (placed refs, 11-28): its pieces tagged data-line="ref-<k>" on
+    /// the placed line and its label after the items' texts pass, and a line not so tagged (the axis, a tick, the old
+    /// data-ref piece) is not compared; a piece off the line's x or past its span, a placed line not drawn (one tagged only
+    /// data-ref included), a data-line naming no placed line, the label elsewhere, or one more text refuses.
+    #[test]
+    fn the_drawn_check_holds_a_reference_line_to_its_placed_geometry() {
+        let items = vec![
+            json!({"code": "C0", "mark": {"x": 100.0, "y": 9.0, "w": 400.0, "h": 18},
+            "texts": [{"name": "label", "x": 92.0, "y": 18.0, "anchor": "end", "src": "C"},
+                      {"name": "value_text", "x": 506.0, "y": 18.0, "anchor": "start", "src": "fact:v.C0.n"}]}),
+        ];
+        let refs = vec![
+            json!({"mark": {"x1": 300.0, "y1": 30.0, "x2": 300.0, "y2": 6.0},
+            "texts": [{"name": "ref_label", "x": 300.0, "y": 46.9, "anchor": "middle",
+                       "src": [{"word": "column.ref.mean"}, {"w": " "}, {"src": "fact:mean.n"}]}]}),
+        ];
+        let bars = r#"<text x="92.0" y="18.0" text-anchor="end">N</text><rect x="100.0" y="9.0" width="400.0" height="18"/><text x="506.0" y="18.0"><tspan data-src="s">1</tspan></text>"#;
+        let line = |x: &str, y1: &str, y2: &str, k: &str| {
+            format!(
+                r#"<line x1="{x}" x2="{x}" y1="{y1}" y2="{y2}" stroke-dasharray="4 3" data-line="ref-{k}"/>"#
+            )
+        };
+        let label = |x: &str| {
+            format!(
+                r#"<text x="{x}" y="46.9" font-size="13" text-anchor="middle"><tspan x="{x}" y="46.9">M <tspan data-src="fact:mean.n">47.3</tspan></tspan></text>"#
+            )
+        };
+        let page = |inner: String| {
+            format!(
+                r#"<svg class="bars"><g data-layer="bars"><line x1="100.0" x2="100.0" y1="6" y2="30"/>{inner}</g></svg>"#
+            )
+        };
+        let knobs =
+            json!({"external": ["bars"], "placed": {"bars": {"items": items, "refs": refs}}});
+        let layers =
+            |knobs: Value| vec![Layer::registered("column", "bars", json!([]), knobs).unwrap()];
+        let check = |html: &str| drawn_checked(html, &layers(knobs.clone()));
+        // broken in two where a text stands across it
+        let two = page(format!(
+            "{bars}{}{}{}",
+            line("300.0", "6.0", "12.0", "0"),
+            line("300.0", "24.0", "30.0", "0"),
+            label("300.0")
+        ));
+        assert_eq!(
+            check(&two).unwrap(),
+            vec![json!({"layer": "bars", "compared": 24, "failed": 0})]
+        );
+        // a line not tagged data-line="ref-..." (a tick) is no placed geometry: not compared
+        let one = format!(
+            "{bars}{}{}",
+            line("300.0", "6.0", "30.0", "0"),
+            label("300.0")
+        );
+        let tick = r#"<line x1="7.0" x2="7.0" y1="1.0" y2="2.0"/>"#;
+        assert_eq!(
+            check(&page(format!("{one}{tick}"))).unwrap(),
+            check(&page(one.clone())).unwrap()
+        );
+        let refused = |html: String, words: &str| {
+            let why = check(&html).unwrap_err();
+            assert!(
+                why.starts_with("drawn: layer bars: ") && why.contains(words),
+                "{words}: {why}"
+            );
+        };
+        refused(
+            page(format!(
+                "{bars}{}{}",
+                line("301.0", "6.0", "30.0", "0"),
+                label("300.0")
+            )),
+            "reference 0 line 1 x1: drawn Some(\"301.0\"), placed Some(\"300.0\")",
+        );
+        refused(
+            page(format!(
+                "{bars}{}{}",
+                line("300.0", "2.0", "30.0", "0"),
+                label("300.0")
+            )),
+            "reference 0 line 1 y1: drawn Some(2.0)",
+        );
+        refused(
+            page(format!("{bars}{}", label("300.0"))),
+            "reference 0: placed, no line drawn",
+        );
+        refused(
+            page(format!(
+                "{bars}{}{}",
+                line("300.0", "6.0", "30.0", "1"),
+                label("300.0")
+            )),
+            "data-line \"ref-1\" names no placed reference line",
+        );
+        // the old piece (data-src and data-ref on the line, 11-28) is no reference line: the placed line is not drawn
+        refused(
+            page(format!(
+                "{bars}{}{}",
+                r#"<line x1="300.0" x2="300.0" y1="6.0" y2="30.0" data-src="fact:mean.n" data-ref="0"/>"#,
+                label("300.0")
+            )),
+            "reference 0: placed, no line drawn tagged data-line=\"ref-0\"",
+        );
+        refused(
+            page(format!(
+                "{bars}{}{}",
+                line("300.0", "6.0", "30.0", "0"),
+                label("310.0")
+            )),
+            "text 2 x",
+        );
+        refused(
+            page(format!("{one}<text x=\"1.0\" y=\"1.0\">x</text>")),
+            "4 texts drawn, 3 placed",
+        );
+    }
+
     /// The drawn check of a map circles layer (P4a-2): circles, dots, leaders and both lines of each label where the core
     /// placed them pass, the land's clip group beside them; a circle 0.1 px off, one leader missing, a label line moved, a
     /// circle of another code in its place, or a group that moves what it holds refuses.
@@ -1301,6 +1882,74 @@ mod tests {
             let why = check(h).unwrap_err();
             assert!(why.contains(words), "{words}: {why}");
         }
+    }
+
+    /// A leaf line is printed only where its conditions (lines_when, next_tree CONDITIONS over the computed facts) hold: a
+    /// line whose sign condition fails is taken out and kept as a dropped ledger entry, a line with null stays, and
+    /// lines_when never reaches the leaf; a share's condition reads it as the page prints pct (a whole percent, a format
+    /// the spec does not hold); a condition over a fact the page does not declare, or a list of the wrong length, refuses.
+    #[test]
+    fn a_leaf_line_whose_conditions_do_not_hold_is_held_back_and_kept_in_the_ledger() {
+        let fact = |key: &str, v: f64| Fact {
+            key: key.into(),
+            op: "minus".into(),
+            v,
+            t: None,
+            n: None,
+            who: Vec::new(),
+            fmt: "p".into(),
+            reads: Vec::new(),
+            exact: None,
+        };
+        let pos = |k: &str| json!([{"if": "sign", "fact": k, "is": "pos"}]);
+        let knobs = |when: Value| {
+            json!({"spec": {"fmts": {}, "hero": {"leaves": {"part_whole": {"lines": [[{"w": "a"}], [{"w": "b"}], [{"w": "c"}]],
+                "lines_when": when}}}}})
+        };
+        let facts = [fact("up", 0.2), fact("down", -0.1)];
+        let mut k = knobs(json!([pos("up"), null, pos("down")]));
+        let held = lines_held(&mut k, &facts).unwrap();
+        assert_eq!(
+            k["spec"]["hero"]["leaves"]["part_whole"],
+            json!({"lines": [[{"w": "a"}], [{"w": "b"}]]})
+        );
+        assert_eq!(held.len(), 1);
+        assert_eq!(held[0].0, "dropped:part_whole:line_2");
+        assert!(held[0].1.contains("down"), "{}", held[0].1);
+        // each line's quantity relation (lines_cmp) goes with its line; one of another length refuses
+        let cmp = json!({"rel": "times", "a": "fact:up", "b": "fact:down"});
+        let mut k = knobs(json!([pos("up"), null, pos("down")]));
+        k["spec"]["hero"]["leaves"]["part_whole"]["lines_cmp"] = json!([null, cmp, cmp]);
+        lines_held(&mut k, &facts).unwrap();
+        assert_eq!(
+            k["spec"]["hero"]["leaves"]["part_whole"]["lines_cmp"],
+            json!([null, cmp])
+        );
+        let mut k = knobs(json!([null, null, null]));
+        k["spec"]["hero"]["leaves"]["part_whole"]["lines_cmp"] = json!([cmp]);
+        assert!(lines_held(&mut k, &facts)
+            .unwrap_err()
+            .contains("lines_cmp"));
+        // a share as the page prints it (pct, a whole percent): 49.6% prints 50, above 49.5; 49.4% prints 49, not
+        let half = |k: &str| json!([{"if": "prints_above", "fact": k, "fmt": "pct", "than": 49.5}]);
+        let shares = [fact("near", 0.496), fact("under", 0.494)];
+        let mut k = knobs(json!([half("near"), half("under"), null]));
+        let held = lines_held(&mut k, &shares).unwrap();
+        assert_eq!(
+            k["spec"]["hero"]["leaves"]["part_whole"]["lines"],
+            json!([[{"w": "a"}], [{"w": "c"}]])
+        );
+        assert_eq!(held[0].0, "dropped:part_whole:line_1");
+        for when in [json!([pos("none"), null, null]), json!([null, null])] {
+            assert!(lines_held(&mut knobs(when), &facts).is_err());
+        }
+        let mut plain =
+            json!({"spec": {"hero": {"leaves": {"part_whole": {"lines": [[{"w": "a"}]]}}}}});
+        assert!(lines_held(&mut plain, &facts).unwrap().is_empty());
+        assert_eq!(
+            plain["spec"]["hero"]["leaves"]["part_whole"]["lines"],
+            json!([[{"w": "a"}]])
+        );
     }
 
     /// A peak in the ring's last month leaves one mark there; marks on two months, or naming no computed fact, all stay.
@@ -1382,6 +2031,424 @@ mod tests {
         assert_eq!(
             knob("rings", "years"),
             Err("knob: the leaf registry has no node rings".to_string())
+        );
+    }
+
+    fn hero_for(tables: &[&str], runtime: &Path) -> (Option<Strip>, Option<Strip>, String) {
+        lead_hero_for(tables, None, runtime)
+    }
+
+    fn lead_hero_for(
+        tables: &[&str],
+        lead: Option<&str>,
+        runtime: &Path,
+    ) -> (Option<Strip>, Option<Strip>, String) {
+        let tables: Vec<String> = tables.iter().map(|t| t.to_string()).collect();
+        match call(Request::IllusHero {
+            tables: &tables,
+            lead,
+            subject: None,
+            width: 1140.0,
+            runtime,
+        }) {
+            Ok(Reply::Opening {
+                drawn,
+                instead,
+                note,
+                ..
+            }) => (drawn, instead, note),
+            Ok(_) => panic!("illus_hero answered with another reply"),
+            Err(e) => panic!("illus_hero: {e}"),
+        }
+    }
+
+    /// No piece set for the tables: no hero and no strip. A set that gives the tables hero parts but a run folder with no hero
+    /// child (a machine that cannot draw one): the strip of the same tables stands in, and the note says why.
+    #[test]
+    fn a_hero_the_machine_cannot_draw_falls_back_to_the_strip() {
+        let none = hero_for(&["sdg"], Path::new("runtime"));
+        assert_eq!(
+            (none.0, none.1, none.2.as_str()),
+            (None, None, "illus: no piece set illustrates sdg")
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let js = dir.path().join("leaves_js");
+        std::fs::create_dir_all(&js).unwrap();
+        for f in std::fs::read_dir("runtime/leaves_js").unwrap() {
+            let f = f.unwrap();
+            std::fs::copy(f.path(), js.join(f.file_name())).unwrap();
+        }
+        let (hero, strip, note) = hero_for(&["nrg_ind_ren"], dir.path());
+        assert!(hero.is_none(), "{note}");
+        let strip = strip.expect("the strip stands in");
+        assert_eq!((strip.w, strip.h), (1140.0, 225.0));
+        assert!(note.starts_with("illus_hero: "), "{note}");
+        assert!(
+            note.contains("the strip stands in: illus: energy drawn 1140x225"),
+            "{note}"
+        );
+        // a hero child that reads its request and exits with no reply: the strip stands in, coded crashed
+        std::fs::create_dir_all(dir.path().join("illus_hero")).unwrap();
+        std::fs::write(
+            dir.path().join("illus_hero/run_hero.py"),
+            "import sys\nsys.stdin.readline()\nsys.exit(1)\n",
+        )
+        .unwrap();
+        let tables = vec!["nrg_ind_ren".to_string()];
+        let (hero, strip, _, code, note) =
+            illus_hero(&tables, None, None, 1140.0, dir.path()).unwrap();
+        assert!(hero.is_none() && strip.is_some(), "{note}");
+        assert_eq!(code.as_deref(), Some("crashed"), "{note}");
+    }
+
+    /// A page whose lead is a chart (subject template lead_chart) gets no strip when the child says not_drawn; any other not_drawn, and a crash, still
+    /// fall back to the strip.
+    #[test]
+    fn a_lead_chart_page_gets_no_strip_when_the_child_draws_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("illus_hero")).unwrap();
+        let js = dir.path().join("leaves_js");
+        std::fs::create_dir_all(&js).unwrap();
+        for f in std::fs::read_dir("runtime/leaves_js").unwrap() {
+            let f = f.unwrap();
+            std::fs::copy(f.path(), js.join(f.file_name())).unwrap();
+        }
+        let write = |reply: &Value| {
+            std::fs::write(
+                dir.path().join("illus_hero/run_hero.py"),
+                format!(
+                    "import sys\nsys.stdin.readline()\nprint({:?})\n",
+                    reply.to_string()
+                ),
+            )
+            .unwrap()
+        };
+        let tables = vec!["nrg_ind_ren".to_string()];
+        let not_drawn = json!({"unavailable": "lead_chart draws no picture", "code": "not_drawn"});
+        write(&not_drawn);
+        let lead_chart = json!({"look": "scene", "template": "lead_chart", "lit": ["SE"]});
+        let (hero, strip, bands, code, note) =
+            illus_hero(&tables, Some("rank"), Some(&lead_chart), 1140.0, dir.path()).unwrap();
+        assert!(
+            hero.is_none() && strip.is_none() && bands.is_empty(),
+            "{note}"
+        );
+        assert_eq!(code.as_deref(), Some("not_drawn"), "{note}");
+        assert!(note.contains("no strip stands in"), "{note}");
+        // not_drawn for another subject (or none): the strip stands in as before
+        let event = json!({"look": "scene", "template": "event_up_down", "lit": ["SE"]});
+        let (hero, strip, _, code, note) =
+            illus_hero(&tables, Some("rank"), Some(&event), 1140.0, dir.path()).unwrap();
+        assert!(hero.is_none() && strip.is_some(), "{note}");
+        assert_eq!(code.as_deref(), Some("not_drawn"), "{note}");
+        // a crash on a lead_chart page still falls back
+        write(&json!({"unavailable": "x", "code": "child_failed"}));
+        let (_, strip, _, code, note) =
+            illus_hero(&tables, Some("rank"), Some(&lead_chart), 1140.0, dir.path()).unwrap();
+        assert!(strip.is_some(), "{note}");
+        assert_eq!(code.as_deref(), Some("child_failed"), "{note}");
+    }
+
+    /// A drawn opening picture whose reply gives further pictures hands them on with their anchors and the note counts them;
+    /// a reply with none hands on none, its note as before; a band refused refuses the opening, naming the band.
+    #[test]
+    fn the_opening_hands_on_the_bands_its_reply_gives() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("illus_hero")).unwrap();
+        let write = |reply: &Value| {
+            std::fs::write(
+                dir.path().join("illus_hero/run_hero.py"),
+                format!(
+                    "import sys\nsys.stdin.readline()\nprint({:?})\n",
+                    reply.to_string()
+                ),
+            )
+            .unwrap()
+        };
+        let svg = r##"<g transform="scale(0.79167)"><path d="M0 0 L1 1" stroke="#301a14" stroke-width="1"/></g>"##;
+        let tables = vec!["nrg_ind_ren".to_string()];
+        let mut reply = json!({"svg": svg, "w": 1140.0, "h": 400.0});
+        write(&reply);
+        let (drawn, instead, bands, fell_back, note) =
+            illus_hero(&tables, None, None, 1140.0, dir.path()).unwrap();
+        assert!(
+            drawn.is_some() && instead.is_none() && fell_back.is_none(),
+            "{note}"
+        );
+        assert!(bands.is_empty() && !note.contains("bands"), "{note}");
+        reply["bands"] = json!([
+            {"svg": svg, "w": 1140.0, "h": 180.0, "anchor": {"after": 0}},
+            {"svg": svg, "w": 1140.0, "h": 180.0, "anchor": {"after": 3}}
+        ]);
+        write(&reply);
+        let (drawn, _, bands, _, note) =
+            illus_hero(&tables, None, None, 1140.0, dir.path()).unwrap();
+        assert!(drawn.is_some(), "{note}");
+        assert_eq!(
+            bands.iter().map(|b| b.anchor.clone()).collect::<Vec<_>>(),
+            vec![
+                crate::next_leaf::Anchor::After(0),
+                crate::next_leaf::Anchor::After(3)
+            ]
+        );
+        assert!(note.ends_with("; bands 2"), "{note}");
+        reply["bands"][1]["svg"] = json!(format!("{svg}<text>7</text>"));
+        write(&reply);
+        let why = illus_hero(&tables, None, None, 1140.0, dir.path()).unwrap_err();
+        assert!(why.starts_with("illus_hero: hero band 2: "), "{why}");
+    }
+
+    fn subject_hero_for(
+        tables: &[&str],
+        lead: &str,
+        subject: &Value,
+    ) -> (Option<Strip>, Option<Strip>, String) {
+        let tables: Vec<String> = tables.iter().map(|t| t.to_string()).collect();
+        match call(Request::IllusHero {
+            tables: &tables,
+            lead: Some(lead),
+            subject: Some(subject),
+            width: 1140.0,
+            runtime: Path::new("runtime"),
+        }) {
+            Ok(Reply::Opening {
+                drawn,
+                instead,
+                note,
+                ..
+            }) => (drawn, instead, note),
+            Ok(_) => panic!("illus_hero answered with another reply"),
+            Err(e) => panic!("illus_hero: {e}"),
+        }
+    }
+
+    fn story_subject(name: &str) -> Value {
+        let specs: Value = serde_json::from_str(
+            &std::fs::read_to_string("fixtures/illus-vary-specs.json").unwrap(),
+        )
+        .unwrap();
+        specs[name]["subject"].clone()
+    }
+
+    fn etch_subject(count: usize, lit: usize) -> Value {
+        let members: Vec<Value> = (0..count)
+            .map(|i| {
+                json!({"code": format!("M{i:02}"), "value": if i < lit { 50.0 + i as f64 } else { 10.0 + i as f64 }})
+            })
+            .collect();
+        json!({"look": "etch", "members": members, "rule": {"op": "ge", "ref": 40.0}, "declared": {"count": lit, "total": count}})
+    }
+
+    /// A finding's picture needs no piece set: a table no set names (a World Bank emissions indicator) is drawn from the built-in default
+    /// block as the etching of its topic (smoke stacks), the note and the scene name say it is the default (never silent), and the strip
+    /// does not stand in. A table a set names is drawn as before (no `set` in the request, the scene without the default), and a request
+    /// that is not an etching has no picture without a set, as before.
+    #[test]
+    fn a_table_no_set_names_is_etched_from_the_default_block_and_says_so() {
+        let sub = etch_subject(8, 2);
+        let (hero, strip, note) = subject_hero_for(&["EN.GHG.CO2.PC.CE.AR5"], "level", &sub);
+        let hero = hero.unwrap_or_else(|| panic!("no hero: {note}"));
+        assert!(strip.is_none(), "{note}");
+        assert_eq!(hero.scene, "emissions.stack.default.tally");
+        assert!(hero.svg.len() > 1000 && crate::next_leaf::hero_faults(&hero.svg).is_empty());
+        // the default block names the accent as a variable and the gate takes hex only: the child resolves it, so none is left in the picture
+        assert!(
+            !hero.svg.contains("var("),
+            "a colour variable is left in the default picture"
+        );
+        assert!(
+            note.starts_with("illus_hero: default set (no piece set illustrates EN.GHG.CO2.PC.CE.AR5) drawn 1140x"),
+            "{note}"
+        );
+        assert!(note.ends_with(", lead level"), "{note}");
+        // a table a set names: the same etching of its topic, from the set, with no default in its name
+        let (named, _, note) = subject_hero_for(&["nrg_ind_ren"], "level", &sub);
+        let named = named.unwrap_or_else(|| panic!("no hero: {note}"));
+        assert_eq!(named.scene, "energy.turbine.tally");
+        assert!(
+            note.starts_with("illus_hero: energy wind drawn 1140x"),
+            "{note}"
+        );
+        // the child refusing the default picture (a declared count that is not the recount): the page goes on without an opening, the note says so
+        let mut wrong = sub.clone();
+        wrong["declared"] = json!({"count": 5, "total": 8});
+        let (r_hero, r_strip, note) = subject_hero_for(&["EN.GHG.CO2.PC.CE.AR5"], "level", &wrong);
+        assert!(r_hero.is_none() && r_strip.is_none(), "{note}");
+        assert!(
+            note.starts_with("illus_hero: default set refused: "),
+            "{note}"
+        );
+        // the same refusal for a table a set names is still an error (the request's own fault)
+        let tables = vec!["nrg_ind_ren".to_string()];
+        assert!(call(Request::IllusHero {
+            tables: &tables,
+            lead: Some("level"),
+            subject: Some(&wrong),
+            width: 1140.0,
+            runtime: Path::new("runtime"),
+        })
+        .is_err());
+        // not an etching, and no set: no picture and no strip, the old answer
+        let mut plain = sub.clone();
+        plain.as_object_mut().unwrap().remove("look");
+        let (none_hero, none_strip, note) =
+            subject_hero_for(&["EN.GHG.CO2.PC.CE.AR5"], "level", &plain);
+        assert!(none_hero.is_none() && none_strip.is_none(), "{note}");
+        assert_eq!(note, "illus: no piece set illustrates EN.GHG.CO2.PC.CE.AR5");
+    }
+
+    /// An energy page's lead finding gives the picture its own rows: the hand-drawn line picture is drawn from them (no Blender, no
+    /// numpy), in the page's colour variables only, and says how many members it leaves out (a ranking draws its head and tail).
+    /// A layout the line drawing does not draw (the pair of ends and spread) leaves the page its strip.
+    #[test]
+    fn a_lead_finding_with_its_rows_is_drawn_as_the_line_picture() {
+        let rank = story_subject("st2");
+        let members = rank["members"].as_array().unwrap().len() as u64;
+        let (hero, strip, note) = subject_hero_for(&["nrg_ind_ren"], "rank", &rank);
+        let hero = hero.unwrap_or_else(|| panic!("no hero: {note}"));
+        assert!(strip.is_none(), "{note}");
+        assert_eq!(hero.w, 1140.0);
+        assert_eq!(hero.omitted, members - 10);
+        assert!(crate::next_leaf::hero_faults(&hero.svg).is_empty());
+        // the page's accent as its palette gives it in hex, and no variable and no colour of the picture's own
+        assert!(hero.svg.contains("#c93f2b") && !hero.svg.contains("var("));
+        let need = story_subject("st1");
+        let (hero, _, note) = subject_hero_for(&["nrg_ind_ren"], "need", &need);
+        let hero = hero.unwrap_or_else(|| panic!("no hero: {note}"));
+        assert_eq!(hero.omitted, 0);
+        let (hero, strip, note) = subject_hero_for(&["nrg_ind_ren"], "ends", &rank);
+        assert!(hero.is_none() && strip.is_some(), "{note}");
+        assert!(note.contains("the strip stands in"), "{note}");
+    }
+
+    /// The measure family of a page is the family that holds one of its tables most closely: by its id before by a prefix.
+    #[test]
+    fn the_measure_family_of_the_tables_is_the_one_that_holds_them() {
+        let f = |t: &[&str]| measure_family(&t.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        assert_eq!(f(&["nrg_ind_ren"]).as_deref(), Some("renewable_share"));
+        assert_eq!(f(&["sdg", "sdg_07_40"]).as_deref(), Some("renewable_share"));
+        assert_eq!(f(&["EG.ELC.RNEW.ZS"]).as_deref(), Some("renewable_share"));
+        assert_eq!(f(&["nrg_bal_c"]).as_deref(), Some("energy_balance"));
+        // listed by its own id under electricity_mix, held by energy_balance's prefix nrg_bal_ only: the id wins
+        assert_eq!(f(&["nrg_bal_peh"]).as_deref(), Some("electricity_mix"));
+        assert_eq!(f(&["not_a_table"]), None);
+        // a World Bank family prefix ends in a dot, so the page's own indicator id is held (not the neutral topic)
+        assert_eq!(f(&["SL.UEM.1524.ZS"]).as_deref(), Some("unemployment"));
+        assert_eq!(f(&["NY.GDP.PCAP.CD"]).as_deref(), Some("gdp_pc"));
+        // a national headline rate table the family lists by its full id (the youth rate a stand-in picked, 11-25)
+        assert_eq!(f(&["tipslm80"]).as_deref(), Some("unemployment"));
+        assert_eq!(f(&["tipslm100"]), None);
+        assert_eq!(f(&["SP.POP.TOTL"]).as_deref(), Some("population"));
+    }
+
+    /// The shared batch of table ids (fixtures/measure_family/cases.json): this group's family of each is the one the
+    /// knowledge group's l5geo family_zh_of_table and the leaves' words.short_measure name by its zh, each tested on the same file.
+    #[test]
+    fn the_measure_family_of_each_shared_case_is_the_one_every_reader_gives() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../fixtures/measure_family/cases.json")).unwrap();
+        for case in cases["cases"].as_array().unwrap() {
+            let table = case["table"].as_str().unwrap().to_string();
+            assert_eq!(
+                measure_family(&[table]).as_deref(),
+                case["family"].as_str(),
+                "{case}"
+            );
+        }
+    }
+
+    /// The economy tables have a piece set (so the opening picture is asked for them at all); a table no set names has none.
+    #[test]
+    fn the_economy_tables_have_their_piece_set() {
+        let set = |t: &str| {
+            pick_set(&[t.to_string()])
+                .unwrap()
+                .map(|s| s["set"].as_str().unwrap_or_default().to_string())
+        };
+        for t in ["nama_10_pc", "NY.GDP.PCAP.CD"] {
+            assert_eq!(set(t).as_deref(), Some("economy"), "{t}");
+        }
+        assert_eq!(set("une_rt_a").as_deref(), Some("people"));
+        assert_eq!(set("tipslm80").as_deref(), Some("people"));
+        assert_eq!(set("tec00114"), None);
+    }
+
+    /// With Blender installed and a python3 that has the painting's packages, the energy tables get a drawn hero and no strip;
+    /// the picture is as wide as asked and a hero's shapes only. Run with `-- --ignored` on such a machine.
+    #[test]
+    #[ignore = "needs Blender and numpy, scipy, shapely, pillow, contourpy for python3"]
+    fn a_hero_is_drawn_for_the_energy_tables() {
+        let (hero, strip, note) = hero_for(&["nrg_ind_ren"], Path::new("runtime"));
+        let hero = hero.unwrap_or_else(|| panic!("no hero: {note}"));
+        assert!(strip.is_none());
+        assert_eq!(hero.w, 1140.0);
+        assert!(crate::next_leaf::hero_faults(&hero.svg).is_empty());
+        assert!(
+            note.starts_with("illus_hero: energy wind drawn 1140x"),
+            "{note}"
+        );
+        assert!(note.ends_with(", lead none"), "{note}");
+    }
+
+    /// The same tables under two lead findings get two different pictures (the path to a target, a ranking), each a hero's
+    /// shapes only; the note names the lead. Run with `-- --ignored` on a machine that draws heroes.
+    #[test]
+    #[ignore = "needs Blender and numpy, scipy, shapely, pillow, contourpy for python3"]
+    fn the_lead_finding_picks_the_opening_scene() {
+        let rt = Path::new("runtime");
+        let (path, _, a) = lead_hero_for(&["nrg_ind_ren"], Some("path"), rt);
+        let (rank, _, b) = lead_hero_for(&["nrg_ind_ren"], Some("rank"), rt);
+        let (path, rank) = (path.expect(&a), rank.expect(&b));
+        assert!(
+            a.ends_with(", lead path") && b.ends_with(", lead rank"),
+            "{a}\n{b}"
+        );
+        assert_ne!(path.svg, rank.svg);
+        assert!(crate::next_leaf::hero_faults(&path.svg).is_empty());
+        assert!(crate::next_leaf::hero_faults(&rank.svg).is_empty());
+    }
+
+    /// 12-04: layer 1 records every opening picture it places. drawn_record writes knobs.drawn.illus_hero {scene, counted,
+    /// asked} from the hero given (into a knob object or none), and nothing without one; and the source holds it the one
+    /// writer: LeafDrawn is built in one place only, Request::LeafPage, whose knobs go through drawn_record with the page's
+    /// hero, so no path publishes a page with an opening picture and no record (the gate then refuses such a page by its
+    /// data-layer="illus_hero" mark, next_facts::scene_recheck).
+    #[test]
+    fn every_placed_opening_picture_is_recorded_by_one_writer() {
+        let hero = Strip {
+            svg: "<g></g>".into(),
+            w: 1440.0,
+            h: 560.0,
+            dropped: vec![],
+            ms: 0,
+            omitted: 0,
+            scene: "event_up_down/plant".into(),
+            counted: json!({"columns": {"max": 7}}),
+            asked: json!({"look": "scene", "template": "event_up_down"}),
+        };
+        let knobs = json!({"spec": {"hero": {}}});
+        let kept = drawn_record(knobs.clone(), Some(&hero));
+        assert_eq!(
+            kept["drawn"]["illus_hero"],
+            json!({"scene": "event_up_down/plant", "counted": {"columns": {"max": 7}},
+                "asked": {"look": "scene", "template": "event_up_down"}})
+        );
+        assert_eq!(kept["spec"], knobs["spec"]);
+        assert_eq!(drawn_record(knobs.clone(), None), knobs);
+        assert!(drawn_record(Value::Null, Some(&hero))["drawn"]["illus_hero"].is_object());
+        let src = include_str!("next_visual.rs");
+        let code = &src[..src.find("#[cfg(test)]\nmod tests").unwrap_or(src.len())];
+        assert_eq!(
+            code.matches("LeafDrawn {").count(),
+            2,
+            "the struct and one construction"
+        );
+        assert_eq!(code.matches("Reply::Leaf(LeafDrawn {").count(), 1);
+        let built = &code[code.find("Reply::Leaf(LeafDrawn {").unwrap()..];
+        let built = &built[..built.find("})").unwrap()];
+        assert!(
+            built.contains("knobs: drawn_record(") && built.contains("page.hero,"),
+            "{built}"
         );
     }
 }

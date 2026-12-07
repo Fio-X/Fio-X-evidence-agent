@@ -900,6 +900,24 @@ const namesOther = (value) => String(value).split(/[^A-Za-z0-9_]/).find((word) =
     await refused({ sum_input: { main, sheet }, sheet }, "sum_input takes no sheet");
     await refused({ sum_input: { main } }, "sum_input.sheet must be");
     await refused({ sum_input: { main, sheet } }, `is no file this run downloaded from comp_y`, "comp_y");
+    await refused({ sum_input: { main, sheet, wants: "yes" } }, "sum_input.wants is true or absent");
+    // the count of failed data steps (two stop the run): a failed widening fetch for a recipe's wants (wants: true) leaves it as it was,
+    // any other failed fetch, a sum-input one included, counts as before. After the candidates (count 0): two failed widenings, then
+    // the first other failure is one (no stop) and the second two (the stop); had the widenings counted, the first would have stopped.
+    const fresh = await ask("comp_x", ["TOTAL"]);
+    assert.equal(fresh.details.mode, "candidates", text(fresh).slice(0, 300));
+    for (const n of [1, 2]) {
+      const widen = await ask("comp_x", ["NOPE"], { sum_input: { main, sheet, wants: true } });
+      assert.equal(widen.details.mode, "unresolved", `widening ${n}: ${text(widen).slice(0, 300)}`);
+      assert.equal(widen.details.runStop, undefined, `widening ${n} is no failed data step`);
+      assert.doesNotMatch(text(widen), /STOPPED data_failed/);
+    }
+    const once = await ask("comp_x", ["NOPE"], { sum_input: { main, sheet } });
+    assert.equal(once.details.mode, "unresolved", text(once).slice(0, 300));
+    assert.equal(once.details.runStop, undefined, "the first counted failure after the widenings");
+    const twice = await ask("comp_x", ["NOPE"], { sum_input: { main, sheet } });
+    assert.equal(twice.details.runStop?.reason, "data_failed", text(twice).slice(0, 300));
+    assert.equal(twice.details.failures, 2, "the widenings left the count as it was");
     // another run holds no sheet of this one
     newRun();
     await refused({ sum_input: { main, sheet } }, "is no candidate sheet of this run");
@@ -909,6 +927,93 @@ const namesOther = (value) => String(value).split(/[^A-Za-z0-9_]/).find((word) =
   const old = await ask("comp_x", PARTS, { sum_input: { main: "data/x.csv", sheet: "0000000000000000" } });
   assert.equal(old.details.mode, "needs_narrowing", text(old).slice(0, 300));
   check("sum_input: rows over the chart-row limit are kept as sum inputs of the first fetch's sheet and file only, with no sheet, candidate or claim; any other marking is refused before a download; a normal or old-route fetch keeps the limit");
+}
+
+// ---- 19. sum_input of a World Bank main (a recipe's wants: every place of the main's indicator) ----------------------------------------------
+// The main is the CSV this run's conversion wrote from the local store's copy of NY.GDP.MKTP.CD (the saved answer, every place, 2016-2025),
+// cut to three economies. Every place of the same indicator is kept as sum inputs of that main only while each link back to the source holds:
+// the conversion record (file, sha256 of the bytes, requested_url naming the indicator), the local copy it was converted from (same
+// requested_url, sha256 of its bytes, its download time). A broken link, or another indicator, is refused before anything is read.
+{
+  const { gzipSync } = await import("node:zlib");
+  const FX = join(ROOT, "scripts/fixtures/data_prepare/worldbank");
+  const WB = "https://api.worldbank.org";
+  const wbMod = await load(sourceText.split(WB).join("http://8.8.4.4"));
+  const CODE = "NY.GDP.MKTP.CD";
+  const answer = JSON.parse(readFileSync(join(FX, "gdp.json"), "utf8"));
+  const store = join(tmp, "wb-store");
+  mkdirSync(join(store, "data"), { recursive: true });
+  const kept = answer[1].filter((o) => o.value !== null);
+  const gz = gzipSync(Buffer.from("indicator\tcountry_id\tiso3\tyear\tvalue\tobs_status\n" + kept.map((o) => [CODE, o.country.id, o.countryiso3code || "", o.date, String(o.value), o.obs_status || ""].join("\t") + "\n").join("")));
+  writeFileSync(join(store, "data", `${CODE}.tsv.gz`), gz);
+  const list = readFileSync(join(FX, "countries.json"));
+  writeFileSync(join(store, "country-list.json"), list);
+  const day = new Date(Date.now() - 86400000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  writeFileSync(join(store, "manifest.tsv"), "indicator\tdownloaded_at\trows\tsha256\twb_lastupdated\n"
+    + [CODE, day, kept.length, sha(gz), "2026-10-08"].join("\t") + "\n" + ["_country_list", day, JSON.parse(list)[1].length, sha(list), ""].join("\t") + "\n");
+  writeFileSync(join(store, "names.tsv"), `indicator\tname\n${CODE}\tGDP (current US$)\n`);
+  const wbFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { fetchCalls.push(String(url)); return new Response("nope", { status: 404 }); };
+  const ARGS_WB = { provider: "worldbank", dataset: CODE, years: { start: 2016, end: 2025 } };
+  const origins = (dir) => readdirSync(join(dir, "data/origins")).map((name) => [name, JSON.parse(readFileSync(join(dir, "data/origins", name), "utf8"))]);
+  const sheets = (dir) => Object.keys(tree(dir)).filter((f) => f.startsWith(cand.SHEET_PREFIX));
+  process.env.NEWSROOM_NEXT = "1";
+  process.env.NEWSROOM_WB_STORE = store;
+  try {
+    const t = register(ON, wbMod).get("newsroom_data_prepare");
+    const dir = newRun();
+    const first = await t.execute("w1", { ...ARGS_WB, filters: [{ dimension: "country", values: ["JPN", "KOR", "SGP"] }] });
+    assert.equal(first.details.mode, "candidates", text(first).slice(0, 600));
+    const main = first.details.filePath, sheet = first.details.sheet;
+    const before = sheets(dir);
+    const sum = await t.execute("w2", { ...ARGS_WB, filters: [], sum_input: { main, sheet } });
+    assert.equal(sum.details.mode, "sum_input", text(sum).slice(0, 600));
+    assert.equal(sum.details.rows, kept.filter((o) => o.date >= "2016" && o.date <= "2025").length, "every place with a value, aggregates too (the flow keeps the countries)");
+    assert.notEqual(sum.details.filePath, main);
+    assert.deepEqual(sheets(dir), before, "no sheet is written");
+    assert.deepEqual(claimsOf(dir), [], "no claim is registered");
+    assert.deepEqual(fetchCalls.filter((u) => u.includes("/indicator/")), [], "read from the store, nothing requested");
+    const refused = async (why, args = { ...ARGS_WB, filters: [], sum_input: { main, sheet } }) => {
+      fetchCalls = [];
+      const out = await t.execute("w3", args);
+      assert.equal(out.details.mode, "unresolved", `${why}: ${text(out).slice(0, 300)}`);
+      assert.match(text(out), new RegExp(why));
+    };
+    await refused("names another indicator", { ...ARGS_WB, dataset: "SP.POP.TOTL", filters: [], sum_input: { main, sheet } });
+    // a main whose bytes changed after its conversion
+    const mainBytes = readFileSync(join(dir, main));
+    writeFileSync(join(dir, main), Buffer.concat([mainBytes, Buffer.from("JPN,\"Japan\",\"East Asia & Pacific\",2030,1\n")]));
+    await refused("do not match its conversion record's sha256");
+    writeFileSync(join(dir, main), mainBytes);
+    // the local copy it was converted from, changed
+    const [, conversion] = origins(dir).find(([, o]) => o.origin === "worldbank_json_conversion" && o.file === main);
+    const sourceBytes = readFileSync(join(dir, conversion.source_file));
+    writeFileSync(join(dir, conversion.source_file), Buffer.concat([sourceBytes, Buffer.from("x")]));
+    await refused("source's bytes do not match");
+    writeFileSync(join(dir, conversion.source_file), sourceBytes);
+    // the local copy's record without the time it was downloaded
+    const [copyName, copy] = origins(dir).find(([, o]) => o.origin === "worldbank_local_copy" && o.file === conversion.source_file);
+    const copyText = readFileSync(join(dir, "data/origins", copyName));
+    const { downloaded_at, ...timeless } = copy;
+    assert.ok(downloaded_at);
+    writeFileSync(join(dir, "data/origins", copyName), JSON.stringify(timeless));
+    await refused("holds no time it was got");
+    writeFileSync(join(dir, "data/origins", copyName), copyText);
+    // the conversion record gone: the file is no conversion's (the Eurostat download form is never read for a World Bank main)
+    const [convName] = origins(dir).find(([, o]) => o.origin === "worldbank_json_conversion" && o.file === main);
+    const convText = readFileSync(join(dir, "data/origins", convName));
+    writeFileSync(join(dir, "data/origins", convName), JSON.stringify({ ...conversion, origin: "download" }));
+    await refused("no conversion record names it");
+    writeFileSync(join(dir, "data/origins", convName), convText);
+    // every link restored: kept again
+    const again = await t.execute("w4", { ...ARGS_WB, filters: [], sum_input: { main, sheet } });
+    assert.equal(again.details.mode, "sum_input", text(again).slice(0, 300));
+  } finally {
+    delete process.env.NEWSROOM_NEXT;
+    delete process.env.NEWSROOM_WB_STORE;
+    globalThis.fetch = wbFetch;
+  }
+  check("sum_input of a World Bank main: every place of the same indicator is kept as sum inputs of this run's converted file only while its conversion and source records hold (requested_url, sha256 of the bytes, download time); another indicator or a broken link is refused before anything is read");
 }
 
 console.log(`test_page_build_wiring: ${passed} checks passed`);

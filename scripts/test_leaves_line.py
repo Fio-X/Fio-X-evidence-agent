@@ -155,16 +155,17 @@ class Picture(unittest.TestCase):
                     self.assertEqual(hit, [], (code, x, y))
 
     def test_close_ends_are_spread_with_a_leader_and_none_overlaps(self):
-        ends = [(t, b) for t, b in text_boxes(self.svg) if "%" in t]
+        svg = draw(hero(DATA, highlight="KOR", plot_h=300))[0]   # (12-07) the 300 px plot of the fixture: the default plot is now taller, and the ends no longer close
+        ends = [(t, b) for t, b in text_boxes(svg) if "%" in t]
         self.assertEqual(len(ends), 5)
         for i, (_, a) in enumerate(ends):
             for _, b in ends[i + 1:]:
                 self.assertFalse(a[1] < b[3] and b[1] < a[3], (a, b))
-        f = frame(hero(DATA))
-        top, bottom = 22 + f.size * 2.2, 22 + f.size * 2.2 + f.k("plot_h")
+        f = frame(hero(DATA, plot_h=300))
+        top, bottom = 22 + f.size * 2.2, 22 + f.size * 2.2 + f.plot_h
         want = {c: bottom - (bottom - top) * TAB[(c, "2025")] / f.top + f.size * 0.35 for c in CODES}
         self.assertLess(abs(want["DEU"] - want["ITA"]), f.size * 1.3)  # the two end close: one of them is moved
-        self.assertGreaterEqual(self.svg.count('stroke-width="0.6" stroke-opacity="0.8"'), 1)
+        self.assertGreaterEqual(svg.count('stroke-width="0.6" stroke-opacity="0.8"'), 1)
 
     def test_a_missing_period_breaks_the_line_and_marks_every_point(self):
         rows, data = build(skip={("CHN", "2020")})
@@ -181,6 +182,18 @@ class Picture(unittest.TestCase):
         self.assertEqual((shown[0], shown[-1]), ("2015", "2025"))
         self.assertLess(len(shown), len(YEARS))
         self.assertEqual(len(re.findall(r"\d{4}", " ".join(t for t, _ in text_boxes(self.svg) if re.fullmatch(r"\d{4}", t)))), len(YEARS))
+
+
+class Height(unittest.TestCase):
+    def test_plot_follows_the_width_unless_styled(self):
+        # (12-07) no plot_h in the style: the picture's aspect K.LINE_ASPECT less K.LINE_CHROME, inside the knob's range; a styled plot_h wins
+        for w in (1140, 800, 648):
+            _, _, h = draw(hero(DATA, highlight="KOR", width=w))
+            want = max(min(round((w / K.LINE_ASPECT - K.LINE_CHROME) / 10) * 10, 600), 160)
+            self.assertEqual(frame(hero(DATA, width=w)).plot_h, want, w)
+            self.assertGreater(h, want)
+        self.assertEqual(frame(hero(DATA, plot_h=250)).plot_h, 250)
+        self.assertGreater(draw(hero(DATA, highlight="KOR"))[2], 600)
 
 
 class Refusals(unittest.TestCase):

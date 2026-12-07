@@ -409,6 +409,147 @@ check("picks: literal ids only (number, numbered, # forms, unknown, duplicate, c
   check("one place over the years (World Bank country, Eurostat geo with a fixed freq): new route only, three one-place kinds that verify; one time value or the old route stops as before");
 }
 
+// 10b. a dimension's whole (the program's registered totals and aggregates, sent as `wholes`) is never ranked among its own parts: the by-month
+// companion of a cut (citizen codes = the cut's members and TOTAL, no cut of its own) and a two-dimension flow table (siec TOTAL beside its fuels)
+{
+  const monthly = ["citizen,month,val", "AF,2025-01,6905", "SY,2025-01,9000", "ER,2025-01,800", "TOTAL,2025-01,75940",
+    "AF,2025-12,8480", "SY,2025-12,4000", "ER,2025-12,715", "TOTAL,2025-12,57340"].join("\n") + "\n";
+  const flow = ["nrg_bal,siec,year,val", "FC_TRA_E,TOTAL,2024,60000", "FC_TRA_E,O4000XBIO,2024,44738.3", "FC_TRA_E,G3000,2024,900",
+    "FC_IND_E,TOTAL,2024,50000", "FC_IND_E,O4000XBIO,2024,3000", "FC_IND_E,G3000,2024,20000", "FC_E,TOTAL,2024,242423.8", "FC_E,O4000XBIO,2024,47738.3", "FC_E,G3000,2024,20900"].join("\n") + "\n";
+  const shapes = [
+    { name: "by-month citizen", csv: monthly, dims: ["citizen"], time: "month", times: 2, sent: [{ dimension: "citizen", codes: ["TOTAL"] }], whole: { citizen: ["TOTAL"] }, top: "AF has the highest val in 2025-12: 8480.", fall: "SY changed the most downward from 2025-01 to 2025-12: from 9000 to 4000." },
+    { name: "flow siec x nrg_bal", csv: flow, dims: ["nrg_bal", "siec"], time: "year", times: 1, sent: [{ dimension: "siec", codes: ["TOTAL"] }, { dimension: "nrg_bal", codes: ["FC_E", "FC_OTH_E"] }], whole: { nrg_bal: ["FC_E"], siec: ["TOTAL"] }, top: "FC_TRA_E / O4000XBIO has the highest val in 2024: 44738.3." },
+  ];
+  for (const sh of shapes) {
+    const r = fresh(sh.csv);
+    const [header, ...lines] = sh.csv.trim().split("\n").map((l) => l.split(","));
+    const wholes = mod.fileWholes(sh.sent, header, lines);
+    assert.deepEqual(wholes, sh.whole, `${sh.name}: the sent codes the file holds, a code it lacks (FC_OTH_E) left off`);
+    const roles = cand.detectRoles({ header, rows: mod.withoutWholes(wholes, header, lines), dimensions: sh.dims, time: sh.time, measure: "val", emptyStop: true });
+    assert.ok(roles.ok, JSON.stringify(roles));
+    assert.deepEqual(roles.dimensions, sh.dims, `${sh.name}: every dimension still varies without its whole`);
+    const ask = (w) => cand.programCandidates({ ref: r.ref, dimensions: roles.dimensions, measure: "val", time: sh.time, times: sh.times, runSql: r.runSql, fill, seriesMaxRows: 80, ...(w ? { wholes: w } : {}) });
+    const before = await ask();
+    assert.ok(before.conclusions.some((c) => /TOTAL|FC_E /.test(c.text)), `${sh.name}: without wholes a whole is ranked (the bug): ${before.conclusions.map((c) => c.text).join(" | ")}`);
+    const out = await ask(wholes);
+    for (const c of out.conclusions) {
+      assert.doesNotMatch(c.text, /TOTAL|FC_E\b/, `${sh.name}: ${c.kind} names no whole`);
+      for (const row of await r.runSql(c.sql)) assert.ok(!Object.values(row).some((v) => /^(TOTAL|FC_E)$|\/ TOTAL$|^FC_E \//.test(String(v))), `${sh.name}: ${c.kind} reads no whole row`);
+      if (c.series_sql) for (const row of await r.runSql(c.series_sql)) assert.doesNotMatch(String(row.name), /TOTAL|FC_E\b/, `${sh.name}: the chart series holds no whole`);
+    }
+    assert.equal(out.conclusions.find((c) => c.kind === "rank_top").text, sh.top);
+    if (sh.fall) assert.equal(out.conclusions.find((c) => c.kind === "change_largest_fall").text, sh.fall);
+    const gap = out.conclusions.find((c) => c.kind === "extreme_gap");
+    assert.ok(gap && !/56625|242423/.test(gap.text), `${sh.name}: the gap is between parts: ${gap?.text}`);
+    assert.deepEqual(out.dropped.filter((d) => d.kind === "whole_codes").map((d) => d.why.split(":")[0]), Object.entries(sh.whole).map(([d, c]) => `${d} ${c.join(", ")}`));
+    process.env.NEWSROOM_ARTIFACT_DIR = r.art;
+    const done = await pickCandidates({ candidates: out.conclusions, picks: out.conclusions.slice(0, 3).map((c) => c.id), register: registerIn(r) });
+    assert.equal(done.status, "ok", JSON.stringify(done));
+    assert.equal(claimsOf(r.art).length, 3, `${sh.name}: the picks verify on the real claim path`);
+  }
+  // a dimension fixed to its total, or holding one part beside it, is read as before; nothing sent, nothing left out
+  const [h, ...rows] = ["siec,geo,year,val", "TOTAL,FR,2024,5", "TOTAL,DE,2024,6"].map((l) => l.split(","));
+  assert.equal(mod.fileWholes([{ dimension: "siec", codes: ["TOTAL"] }], h, rows), undefined, "siec fixed to TOTAL (q3's main): kept");
+  const [h2, ...rows2] = ["citizen,year,val", "TOTAL,2024,9", "AF,2024,3"].map((l) => l.split(","));
+  assert.equal(mod.fileWholes([{ dimension: "citizen", codes: ["TOTAL"] }], h2, rows2), undefined, "one part beside the total: kept, as before");
+  assert.equal(mod.fileWholes(undefined, h2, rows2), undefined);
+  assert.equal(mod.fileWholes([{ dimension: "nope", codes: ["TOTAL"] }], h2, rows2), undefined);
+  assert.throws(() => buildCandidates({ ref: "data/x.csv", dimensions: ["citizen"], measure: "val", time: "year", wholes: { geo: ["TOTAL"] } }), /varying columns/);
+  assert.throws(() => buildCandidates({ ref: "data/x.csv", dimensions: ["citizen"], measure: "val", time: "year", wholes: { citizen: ["T'OTAL"] } }), /its codes/);
+  assert.deepEqual(buildCandidates({ ref: "data/x.csv", dimensions: ["citizen"], measure: "val", time: "year" }), buildCandidates({ ref: "data/x.csv", dimensions: ["citizen"], measure: "val", time: "year", wholes: undefined }), "no wholes: the same specs as before");
+  check("wholes: a registered total or aggregate is left out of both slices on two data shapes (by-month citizen, flow siec x nrg_bal), named in dropped; the picks verify; a dimension fixed to its total is read as before");
+}
+
+// 10c. composition (the program's one registered whole of a column, and the file's other codes of it as parts): a share's denominator is the whole
+// row's own value, never a sum of codes; the sheet shows the name table's names and the measure word, never a code or the column name, and a code with
+// no name or a name with a digit drops its candidate. Two data shapes: one country by source (q2: siec TOTAL beside its fuels) and members by fuel
+// (q3: geo x siec, each member's own TOTAL row). The claim sentence, its SQL and its bindings stay the codes'.
+{
+  // the parts add up to 100, the whole is 200 (so a sum of the codes as the whole would read 50.0, not 25.0), and B000 equals the sum of A000 and C000
+  const bySource = ["siec,year,OBS_VALUE", "TOTAL,2015,180", "A000,2015,40", "B000,2015,60", "C000,2015,20",
+    "TOTAL,2024,200", "A000,2024,30", "B000,2024,50", "C000,2024,20"].join("\n") + "\n";
+  const byMember = ["geo,siec,year,OBS_VALUE", "FR,TOTAL,2024,100", "FR,G3000,2024,20", "FR,RA000,2024,30",
+    "DK,TOTAL,2024,50", "DK,G3000,2024,5", "DK,RA000,2024,40", "PL,TOTAL,2024,200", "PL,G3000,2024,30", "PL,RA000,2024,20"].join("\n") + "\n";
+  const NAMES = { siec: { A000: "煤", B000: "天然气", C000: "可再生能源", G3000: "天然气", RA000: "可再生能源" }, geo: { FR: "法国", DK: "丹麦", PL: "波兰" } };
+  const shapes = [
+    { name: "one country by source", csv: bySource, dims: ["siec"], times: 2, sent: [{ dimension: "siec", codes: ["TOTAL"] }],
+      comp: { dim: "siec", whole: "TOTAL", parts: ["A000", "B000", "C000"] }, share: 25,
+      claim: "B000 accounts for 25 percent of the total OBS VALUE in 2024, the largest share.", shown: "天然气 accounts for 25 percent of the total 能源供应 in 2024, the largest share." },
+    { name: "members by fuel", csv: byMember, dims: ["geo", "siec"], times: 1, sent: [{ dimension: "siec", codes: ["TOTAL"] }],
+      comp: { dim: "siec", whole: "TOTAL", parts: ["G3000", "RA000"] }, share: 80,
+      claim: "Of each member's own total OBS VALUE in 2024, the largest share is DK / RA000: 80 percent.", shown: "Of each member's own total 能源供应 in 2024, the largest share is 丹麦 / 可再生能源: 80 percent." },
+  ];
+  for (const sh of shapes) {
+    const r = fresh(sh.csv);
+    const [header, ...lines] = sh.csv.trim().split("\n").map((l) => l.split(","));
+    const wholes = mod.fileWholes(sh.sent, header, lines);
+    const comp = cand.filePartsOfWhole(wholes, header, lines);
+    assert.deepEqual(comp, sh.comp, `${sh.name}: the composition is the one whole and the file's other codes of its column`);
+    const roles = cand.detectRoles({ header, rows: mod.withoutWholes(wholes, header, lines), dimensions: sh.dims, time: "year", measure: "OBS_VALUE", emptyStop: true });
+    assert.ok(roles.ok, JSON.stringify(roles));
+    const ask = (extra = {}) => cand.programCandidates({ ref: r.ref, dimensions: roles.dimensions, measure: "OBS_VALUE", time: "year", times: sh.times, runSql: r.runSql, fill, seriesMaxRows: 80, wholes, ...extra });
+    const before = await ask();
+    assert.ok(!before.conclusions.some((c) => c.kind === "share_of_total"), `${sh.name}: without the composition no share is offered (the sum kind stays out)`);
+    const plain = await ask({ parts_of_whole: comp });
+    const share = plain.conclusions.find((c) => c.kind === "share_of_total");
+    assert.equal(share?.text, sh.claim, `${sh.name}: ${plain.conclusions.map((c) => c.text).join(" | ")}`);
+    assert.equal(share.shown, undefined, "no names sent: nothing else is shown, as before");
+    const fromFile = await ask({ file: { header, rows: lines } });
+    assert.equal(fromFile.conclusions.find((c) => c.kind === "share_of_total")?.text, sh.claim, `${sh.name}: handed the file, the candidates derive the composition themselves`);
+    assert.deepEqual(plain.conclusions.filter((c) => c.kind !== "share_of_total").map((c) => [c.kind, c.text]), before.conclusions.map((c) => [c.kind, c.text]), `${sh.name}: the other candidates are unchanged`);
+    // the denominator is the whole row: change the whole row only and the share follows it; the parts' own sum does not enter
+    const [row] = await r.runSql(share.sql);
+    assert.equal(row.share, sh.share, `${sh.name}: share over the whole row`);
+    assert.match(share.sql, /HAVING COUNT\(\*\) = 1/);
+    assert.doesNotMatch(share.sql, /SUM\(/, `${sh.name}: no code is summed into a whole`);
+    const named = await ask({ parts_of_whole: comp, names: NAMES, measure_word: "能源供应" });
+    assert.deepEqual(named.conclusions.map((c) => c.text), plain.conclusions.map((c) => c.text), `${sh.name}: the claim sentences keep the codes`);
+    assert.deepEqual(named.conclusions.map((c) => c.sql), plain.conclusions.map((c) => c.sql), `${sh.name}: the SQL is unchanged by names`);
+    assert.equal(named.conclusions.find((c) => c.kind === "share_of_total").shown, sh.shown);
+    const codes = new RegExp(`\\b(${[...new Set(lines.flatMap((l) => l.slice(0, sh.dims.length)))].join("|")})\\b|OBS.VALUE`);
+    for (const c of named.conclusions) assert.doesNotMatch(c.shown, codes, `${sh.name}: ${c.kind} shows no code and no column name: ${c.shown}`);
+    const sheet = sheetRecord(named.conclusions).record.candidates;
+    assert.deepEqual(sheet.map((c) => c.text), named.conclusions.map((c) => c.shown), "the sheet the model reads holds the shown sentences");
+    assert.deepEqual(sheet.map((c) => c.claim_text), named.conclusions.map((c) => c.text));
+    // a code with no name, or a name with a digit, drops the candidate; it never falls back to the code
+    const missing = { ...NAMES, siec: Object.fromEntries(Object.entries(NAMES.siec).filter(([k]) => k !== "B000" && k !== "RA000")) };
+    const lacking = await ask({ parts_of_whole: comp, names: missing, measure_word: "能源供应" });
+    assert.ok(!lacking.conclusions.some((c) => c.kind === "share_of_total"), `${sh.name}: the share naming a code with no name is dropped`);
+    assert.ok(lacking.dropped.some((d) => d.kind === "share_of_total" && /no reviewed name/.test(d.why)), JSON.stringify(lacking.dropped));
+    for (const c of lacking.conclusions) assert.doesNotMatch(c.shown, codes);
+    const digit = { ...NAMES, siec: { ...NAMES.siec, B000: "天然气2", RA000: "可再生能源3" } };
+    const digits = await ask({ parts_of_whole: comp, names: digit, measure_word: "能源供应" });
+    assert.ok(!digits.conclusions.some((c) => c.kind === "share_of_total"), `${sh.name}: a name with a digit drops the candidate`);
+    assert.ok(digits.dropped.some((d) => d.kind === "share_of_total" && /holds a digit/.test(d.why)));
+    // a column the program sent no names for keeps its codes (no name scheme): nothing is dropped for it
+    if (sh.dims.length === 2) {
+      const geoless = await ask({ parts_of_whole: comp, names: { siec: NAMES.siec }, measure_word: "能源供应" });
+      assert.equal(geoless.conclusions.length, named.conclusions.length, `${sh.name}: no candidate dropped for a column with no names`);
+      assert.equal(geoless.conclusions.find((c) => c.kind === "share_of_total").shown, "Of each member's own total 能源供应 in 2024, the largest share is DK / 可再生能源: 80 percent.");
+    }
+    // no measure word: "value", never the column name
+    const wordless = await ask({ parts_of_whole: comp, names: NAMES });
+    for (const c of wordless.conclusions) assert.doesNotMatch(c.shown, /OBS/, c.shown);
+    // the picks, the share among them, verify on the real claim path with the codes' sentences
+    process.env.NEWSROOM_ARTIFACT_DIR = r.art;
+    const picks = [share.id, ...named.conclusions.filter((c) => c.id !== share.id).slice(0, 2).map((c) => c.id)];
+    const done = await pickCandidates({ candidates: named.conclusions, picks, register: registerIn(r) });
+    assert.equal(done.status, "ok", JSON.stringify(done));
+    assert.ok(claimsOf(r.art).some((c) => c.claim === sh.claim), `${sh.name}: the share registers as the code sentence`);
+  }
+  // a missing whole row gives a null share, and the filler drops it
+  const noWhole = fresh(["geo,siec,year,v", "FR,TOTAL,2024,100", "FR,G3000,2024,20", "FR,RA000,2024,30", "DK,G3000,2024,5", "DK,RA000,2024,40"].join("\n") + "\n");
+  const out = await cand.programCandidates({ ref: noWhole.ref, dimensions: ["geo", "siec"], measure: "v", time: "year", times: 1, runSql: noWhole.runSql, fill, seriesMaxRows: 80, wholes: { siec: ["TOTAL"] }, parts_of_whole: { dim: "siec", whole: "TOTAL", parts: ["G3000", "RA000"] } });
+  assert.ok(!out.conclusions.some((c) => c.kind === "share_of_total") && out.dropped.some((d) => d.kind === "share_of_total"), "a member with no whole row: no share");
+  assert.throws(() => buildCandidates({ ref: "data/x.csv", dimensions: ["siec"], measure: "v", time: "year", wholes: { siec: ["TOTAL"] }, parts_of_whole: { dim: "siec", whole: "TOTAL", parts: ["A"] } }), /two part codes/);
+  assert.throws(() => buildCandidates({ ref: "data/x.csv", dimensions: ["siec"], measure: "v", time: "year", parts_of_whole: { dim: "siec", whole: "TOTAL", parts: ["A", "B"] } }), /registered whole/);
+  assert.throws(() => buildCandidates({ ref: "data/x.csv", dimensions: ["siec"], measure: "v", time: "year", names: { siec: "x" } }), /names are/);
+  assert.equal(cand.filePartsOfWhole({ siec: ["TOTAL", "RA000"] }, ["siec"], [["TOTAL"], ["RA000"], ["RA100"], ["RA300"]]), undefined, "two wholes in a column: no composition");
+  assert.equal(cand.filePartsOfWhole({ siec: ["TOTAL"], nrg_bal: ["FC_E"] }, ["siec", "nrg_bal"], [["TOTAL", "FC_E"]]), undefined, "wholes in two columns: no composition");
+  assert.equal(cand.filePartsOfWhole(undefined, [], []), undefined);
+  check("composition: a part's share over the whole row on two data shapes (one country by source, members by fuel); names and the measure word shown, codes kept for the claim; a missing name, a name with a digit or a missing whole row drops it");
+}
+
 // 11. data stop
 assert.equal(dataStop([{ ok: false, dataset: "A" }]), null);
 assert.deepEqual(dataStop([{ ok: false, dataset: "A" }, { ok: false, dataset: "A" }]), { status: "STOPPED", reason: "data_failed", step: "data_prepare", kept_artifacts: true, failures: 2 });

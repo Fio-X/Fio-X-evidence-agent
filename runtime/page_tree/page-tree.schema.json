@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://pj004.local/schemas/page-tree/0.1.0",
  "title": "Page tree (P1 draft 0.1.0)",
- "description": "One infographic page as a tree of seven node kinds: Page, Frame, Node, Text, Facts, Checks, Selects. Every number a page prints is a fact reference (fact:<key>[.n|.t|.tick<i>]) whose query uses the existing op language of next_facts.rs (value, mean, peak, low, last, count, rest, n, zeros, unrowed, excluded over rows; share, change, times, minus, plus over two facts). Selects declare which codes a page chose and why, so the core can recheck the choice from the rows; Checks declare the stop lines and page checks. Field names follow the old specs where they exist (title, dek, kicker, alt, span, labels, children) without $ref to them (ADR P1-1, option C). Draft: no code reads this file yet.",
+ "description": "One infographic page as a tree of seven node kinds: Page, Frame, Node, Text, Facts, Checks, Selects. Every number a page prints is a fact reference (fact:<key>[.n|.t|.tick<i>]) whose query uses the existing op language of next_facts.rs (value, mean, peak, low, last, count, rest, n, zeros, unrowed, excluded, count_past, count_have over rows; request_const over the question; share, change, times, minus, plus over two facts). Selects declare which codes a page chose and why, so the core can recheck the choice from the rows; Checks declare the stop lines and page checks. Field names follow the old specs where they exist (title, dek, kicker, alt, span, labels, children) without $ref to them (ADR P1-1, option C). Draft: no code reads this file yet.",
  "type": "object",
  "$ref": "#/$defs/Page",
  "$defs": {
@@ -1259,6 +1259,9 @@
      },
      "additionalProperties": false
     },
+    {"title": "request_const: a level threshold the question writes, its span the question's own characters at `at`, its value the span's plain number (next_facts request_const_value; never a row)", "type": "object", "required": ["op", "question", "at", "span", "value", "fmt"], "properties": {"op": {"const": "request_const"}, "question": {"type": "string", "minLength": 1}, "at": {"type": "integer", "minimum": 0}, "span": {"type": "string", "minLength": 1}, "value": {"type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$"}, "fmt": {"$ref": "#/$defs/Code"}}, "additionalProperties": false},
+    {"title": "count_past: how many codes of `by` at `time` are past the request constant `thr` by `cmp`", "type": "object", "required": ["op", "table", "time", "by", "filter", "thr", "cmp", "fmt"], "properties": {"op": {"const": "count_past"}, "table": {"$ref": "#/$defs/Code"}, "time": {"$ref": "#/$defs/Code"}, "by": {"$ref": "#/$defs/Code"}, "filter": {"$ref": "#/$defs/Filter"}, "thr": {"$ref": "#/$defs/FactKey"}, "cmp": {"enum": ["gt", "ge", "lt", "le"]}, "fmt": {"const": "n"}}, "additionalProperties": false},
+    {"title": "count_have: how many codes of the select `codes` (a threshold page's M: the ranked places) have a row of `by` at `time`", "type": "object", "required": ["op", "table", "time", "by", "filter", "codes", "fmt"], "properties": {"op": {"const": "count_have"}, "table": {"$ref": "#/$defs/Code"}, "time": {"$ref": "#/$defs/Code"}, "by": {"$ref": "#/$defs/Code"}, "filter": {"$ref": "#/$defs/Filter"}, "codes": {"$ref": "#/$defs/SelectRef"}, "fmt": {"const": "n"}}, "additionalProperties": false},
     {
      "title": "position: where `code` stands among the codes of `by` at `time`, highest first",
      "type": "object",
@@ -1476,7 +1479,14 @@
       }
      },
      "additionalProperties": false
-    }
+    },
+     {"title": "per_year / cagr: a rate a year between two facts, the years from their own times (owner 11-22)", "type": "object", "required": ["op", "a", "b", "fmt"], "properties": {"op": {"enum": ["per_year", "cagr"]}, "a": {"$ref": "#/$defs/FactKey"}, "b": {"$ref": "#/$defs/FactKey"}, "fmt": {"$ref": "#/$defs/Code"}}, "additionalProperties": false},
+     {"title": "line_at: a start carried at a rate a year to the year `at`, a straight line (a scenario)", "type": "object", "required": ["op", "start", "rate", "at", "fmt"], "properties": {"op": {"const": "line_at"}, "start": {"$ref": "#/$defs/FactKey"}, "rate": {"$ref": "#/$defs/FactKey"}, "at": {"$ref": "#/$defs/Code"}, "fmt": {"$ref": "#/$defs/Code"}}, "additionalProperties": false},
+     {"title": "reach_year: the first whole year a start carried at a rate a year is at or above a target", "type": "object", "required": ["op", "start", "rate", "target", "fmt"], "properties": {"op": {"const": "reach_year"}, "start": {"$ref": "#/$defs/FactKey"}, "rate": {"$ref": "#/$defs/FactKey"}, "target": {"$ref": "#/$defs/FactKey"}, "fmt": {"const": "n"}}, "additionalProperties": false},
+     {"title": "step_max: the largest rise from one period to the next (years one apart)", "type": "object", "required": ["op", "table", "fmt"], "properties": {"op": {"const": "step_max"}, "table": {"$ref": "#/$defs/Code"}, "filter": {"$ref": "#/$defs/Filter"}, "from": {"$ref": "#/$defs/Code"}, "to": {"$ref": "#/$defs/Code"}, "fmt": {"$ref": "#/$defs/Code"}}, "additionalProperties": false},
+     {"title": "first_above: the first period the rows of `a` total more than those of `b`", "type": "object", "required": ["op", "a", "b", "fmt"], "properties": {"op": {"const": "first_above"}, "a": {"type": "object", "required": ["table"], "properties": {"table": {"$ref": "#/$defs/Code"}, "filter": {"$ref": "#/$defs/Filter"}}, "additionalProperties": false}, "b": {"type": "object", "required": ["table"], "properties": {"table": {"$ref": "#/$defs/Code"}, "filter": {"$ref": "#/$defs/Filter"}}, "additionalProperties": false}, "from": {"$ref": "#/$defs/Code"}, "to": {"$ref": "#/$defs/Code"}, "fmt": {"$ref": "#/$defs/Code"}}, "additionalProperties": false},
+     {"title": "spread: the members' population standard deviation at `time`", "type": "object", "required": ["op", "table", "by", "time", "fmt"], "properties": {"op": {"const": "spread"}, "table": {"$ref": "#/$defs/Code"}, "filter": {"$ref": "#/$defs/Filter"}, "by": {"$ref": "#/$defs/Code"}, "time": {"$ref": "#/$defs/Code"}, "fmt": {"$ref": "#/$defs/Code"}}, "additionalProperties": false},
+     {"title": "group_change: the mean change from `from` to `to` of the top or bottom `k` members by their value at `from`", "type": "object", "required": ["op", "table", "by", "from", "to", "part", "k", "fmt"], "properties": {"op": {"const": "group_change"}, "table": {"$ref": "#/$defs/Code"}, "filter": {"$ref": "#/$defs/Filter"}, "by": {"$ref": "#/$defs/Code"}, "from": {"$ref": "#/$defs/Code"}, "to": {"$ref": "#/$defs/Code"}, "part": {"enum": ["top", "bottom"]}, "k": {"type": "integer", "minimum": 1}, "fmt": {"$ref": "#/$defs/Code"}}, "additionalProperties": false}
    ]
   },
   "Selects": {
@@ -1635,6 +1645,13 @@
         {
          "$ref": "#/$defs/Knob"
         }
+       ]
+      },
+      "end": {
+       "description": "Which end of the source the n are taken from: first (the default) or last, kept in the source's order.",
+       "enum": [
+        "first",
+        "last"
        ]
       },
       "result": {
