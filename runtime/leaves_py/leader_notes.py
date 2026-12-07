@@ -6,7 +6,7 @@ never sit on a flow line or a label another layer claimed. Reused: prod.Occ (hit
 hero.data: {"ext": [lon0, lat0, lon1, lat1], "hub": {"lonlat": [lon, lat]}?, "name_kind": "place"|<kind>,
   "notes": [{"at": [lon, lat] | "hub", "name": code?, "text": segs?, "value_text": src?}]}     # at least a name or text; made by the program, never typed
 A note is one short line: its name (the request's label, marked with its name row) and/or its words (segments: literals without a digit, {"word": key},
-{"src": entry}), then value_text in bold, a ledger entry (the number). Nothing else is printed. A note wider than half the picture on one line is
+{"src": entry}, {"name": code}: words that hold the note's own name print it there and not before them), then value_text in bold, a ledger entry (the number). Nothing else is printed. A note wider than half the picture on one line is
 set on two at its one fixed break, the name and words above, the bold value_text below (each line's own width by the same rule, each within half
 the picture; one box over both lines is placed and claimed, LINE em apart); a note without both, or still too wide, refuses.
 Colours: --t-title the note, --t-sec the leader, --accent the highlighted note, --bg the text halo. A note is tried on a STEP px grid across the whole
@@ -88,9 +88,25 @@ class Frame:
             if bars is None: n["_pt"] = v.at(v.lonlat(at, f"leader_notes: note {i + 1}"))  # a place beyond the frame is pointed at where its flow line enters (found by pagecheck: the raw point lay outside the picture)
             if not n.get("name") and not n.get("text"): raise Refused(f"leader_notes: note {i + 1} has neither a name nor words")
             parts, wd, plain, head = [], 0.0, [], 0.0
-            if n.get("name"): nm = K.named(n["name"], kind); parts.append(nm[0]); wd += tw(nm[1], size); plain.append(nm[1])
+            # the subject first in the words ("the mean of the places drawn is 2.4 times Iraq's", 11-28): words holding the note's own {"name": code} print it
+            # there (marked by its name row, as the name before the words is), not before them
+            said = bool(n.get("name")) and any(isinstance(s, dict) and s.get("name") == n["name"] and len(s) == 1 for s in n.get("text") or [])
+            if n.get("name"): nm = K.named(n["name"], kind)
+            if n.get("name") and not said: parts.append(nm[0]); wd += tw(nm[1], size); plain.append(nm[1])
+            sg = []
             if n.get("text"):
-                inner, w_, p_ = MK.inline(n["text"], size, f"note {i + 1} text"); parts.append(inner); wd += w_ + (size * 0.3 if parts[:-1] else 0); plain.append(p_)
+                if not isinstance(n["text"], list): K.segs(n["text"], f"note {i + 1} text")  # refuses a plain source string as before
+                own = [isinstance(s, dict) and s.get("name") == n.get("name") and len(s) == 1 for s in n["text"]] if said else [False] * len(n["text"])
+                runs, cur = [], []
+                for s, o in zip(n["text"], own):
+                    if o: runs += [cur, None]; cur = []
+                    else: cur.append(s)
+                runs.append(cur)
+                for r in runs:
+                    if r is None: sg.append((nm[1], OWN))
+                    elif r: sg += K.segs(r, f"note {i + 1} text")
+                inner = "".join(nm[0] if src is OWN else FX.entry(src, "tspan", None) if src else esc(t) for t, src in sg); p_ = "".join(t for t, _ in sg)
+                parts.append(inner); wd += tw(p_, size) + (size * 0.3 if parts[:-1] else 0); plain.append(p_)
             if n.get("value_text"):  # the number last, bold (a bold glyph runs about 6% wider than tw's estimate)
                 head = wd; val = K.ent(n["value_text"]); parts.append(f'<tspan font-weight="700">{val[0]}</tspan>'); wd += tw(val[1], size) * 1.06 + (size * 0.3 if parts[:-1] else 0); plain.append(val[1])
             # never narrower than layer 1 reads the line back (the whole text, its spaces included, by the same width rule)
@@ -100,11 +116,14 @@ class Frame:
                 lines = [(" ".join(parts[:-1]), max(head, tw(" ".join(plain[:-1]), size))), (parts[-1], tw(val[1], size) * 1.06)]; w2 = max(w for _, w in lines)
                 if w2 <= f.W / 2: n["_lines"], n["_w"], wd = lines, w2, w2
             if wd > f.W / 2: raise Refused(f"leader_notes: note {i + 1} is wider than half the picture at {size} px ({wd:.0f} px of {f.W / 2:.0f}, W {f.W}: '{' '.join(plain)}')")  # the words and widths recorded so a refused note can be read back
-            n["_alts"] = breaks(nm if n.get("name") else None, K.segs(n["text"], f"note {i + 1} text") if n.get("text") else [], val if n.get("value_text") else None,
+            n["_alts"] = breaks(nm if n.get("name") and not said else None, [(t, nm[0] if src is OWN else src) for t, src in sg], val if n.get("value_text") else None,
                                 size, f.W / 2, [l for l, _ in n["_lines"] or [(n["_inner"], 0)]])
         f.hl = K.check_codes(NODE, k("highlight"), {n["name"] for n in notes if n.get("name")}) if k("highlight") else set()
         f.first = {c for c in str(k("first") or "").split(",") if c} & {n["name"] for n in notes if n.get("name")}
         f.pal, f.side = k("palette"), k("side"); f.notes = notes; f.dropped = []
+
+
+OWN = object()  # the segment source of the note's own name inside its words
 
 
 def breaks(name, sg, val, size, half, default):
@@ -119,6 +138,7 @@ def breaks(name, sg, val, size, half, default):
     ALT_BREAKS first."""
     toks = [(name[0], name[1], 0, True)] if name else []  # (inner, plain, part: name 0, words 1, number 2, marked)
     for t, src in sg:
+        if src and src.startswith("<"): toks.append((src, t, 1, True)); continue  # the note's own name inside its words, already marked
         if src: toks.append((FX.entry(src, "tspan", None), t, 1, True)); continue
         head = len(t) - len(t.lstrip(K.NO_LINE_START))  # a leading closing mark joins the words before it
         if head and toks and toks[-1][2] == 1: p = toks.pop(); toks.append((p[0] + esc(t[:head]), p[1] + t[:head], 1, p[3])); t = t[head:]

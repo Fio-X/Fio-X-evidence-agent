@@ -37,7 +37,7 @@ class Registry(unittest.TestCase):
 
     def test_a_recipe_holds_what_its_nodes_eat_and_exposes_only_real_knobs(self):
         t = knobs.table()
-        self.assertEqual([r["name"] for r in t["recipes"]], ["scmp", "ring", "composition_steps", "composition", "one_line", "change", "change_bars", "column", "ranked_bars", "flow", "block_ranks"])
+        self.assertEqual([r["name"] for r in t["recipes"]], ["total_columns", "scmp", "ring", "composition_story", "composition_steps", "composition", "page_story", "page_short3", "page_named", "one_line", "change", "change_bars", "column", "ranked_bars", "flow", "block_ranks"])
         ring = next(r for r in knobs.RECIPES if r["name"] == "ring")
         for bad in [dict(ring, eats=["annual"]), dict(ring, layers=["map", "pie"]), dict(ring, exposes=["ring.glow"]),
                     dict(ring, same_measure=[["map", "pie"]]), dict(ring, same_measure=[["map", "map"]])]:
@@ -47,8 +47,8 @@ class Registry(unittest.TestCase):
     def test_a_column_frame_recipe_declares_its_pages_main_layer(self):
         t = knobs.table()
         self.assertEqual({r["name"]: r.get("main") for r in t["recipes"]},
-                         dict(scmp=None, ring=None, composition_steps="waterfall", composition="stacked100", one_line="line", change="bars", change_bars="bars", column="bars", ranked_bars="bars", flow="sankey", block_ranks="rank_lines"))
-        self.assertEqual(knobs.run.MAIN, dict(column="bars", change="bars", flow="sankey", composition_steps="waterfall", composition="stacked100", one_line="line", ranked_bars="bars",
+                         dict(total_columns="total_columns", scmp=None, ring=None, composition_story=None, composition_steps="waterfall", composition="stacked100", page_story=None, page_short3=None, page_named=None, one_line="line", change="bars", change_bars="bars", column="bars", ranked_bars="bars", flow="sankey", block_ranks="rank_lines"))
+        self.assertEqual(knobs.run.MAIN, dict(total_columns="total_columns", column="bars", change="bars", flow="sankey", composition_steps="waterfall", composition="stacked100", one_line="line", ranked_bars="bars",
                                               change_bars="bars", block_ranks="rank_lines"))
         flow = next(r for r in knobs.RECIPES if r["name"] == "flow")
         ring = next(r for r in knobs.RECIPES if r["name"] == "ring")
@@ -61,7 +61,7 @@ class Registry(unittest.TestCase):
         t = knobs.table()
         column = next(r for r in knobs.RECIPES if r["name"] == "column")
         self.assertEqual((column["layers"], t["groups"]["column"]),
-                         (["bars", "leader_notes"], ["bignums", "bars", "section_head", "rankbar", "bubbles", "bubble_key", "leader_notes", "sankey", "stacked100", "line", "rank_lines", "dumbbell", "waterfall", "waffle", "stacked_area"]))
+                         (["bars", "leader_notes"], ["bignums", "bars", "section_head", "rankbar", "bubbles", "bubble_key", "leader_notes", "sankey", "stacked100", "line", "rank_lines", "dumbbell", "waterfall", "waffle", "stacked_area", "gap_axis", "winners_losers", "event_chain", "target_path", "pair_bars", "thesis_claims", "risk_notes", "small_multiples", "member_map", "change_dots", "rank_slope", "tile_map", "unit_grid", "glyph_row", "dot_strip", "nested_circles", "rank_steps", "scatter_diag", "change_diverge", "slope_open", "dumbbell_open", "tier_map_open", "ladder_open", "total_columns"]))
         for eats in (["annual", "last_year", "one_place", "one_unit"], ["annual", "one_unit", "monthly_companion", "hub_origin"]):
             with self.assertRaises(SystemExit) as e:
                 self._with(dict(column, layers=[], eats=eats), t)
@@ -81,8 +81,8 @@ class Registry(unittest.TestCase):
         for name, ls in layers.items():
             if "bubbles" in ls: self.assertEqual(ls[ls.index("bubbles") + 1], "bubble_key", name)
             else: self.assertNotIn("bubble_key", ls, name)
-        # the column page has no map since v5 item 2 (11-13): no circles, no key
-        self.assertEqual((layers["column"], layers["change"]), (["bars", "leader_notes"], ["bubbles", "bubble_key", "bars", "leader_notes"]))
+        # the column page has no map since v5 item 2 (11-13), the change page none since 11-22: no circles, no key
+        self.assertEqual((layers["column"], layers["change"]), (["bars", "leader_notes"], ["bars", "leader_notes"]))
         self.assertEqual((layers["scmp"], layers["ring"]), (["map", "strip", "bignums", "notes"], ["map", "ring", "callouts", "legend", "inset"]))
         self.assertEqual(t["nodes"]["bubble_key"]["eats"], t["nodes"]["bubbles"]["eats"])
         self.assertEqual([k["name"] for k in t["nodes"]["bubble_key"]["knobs"]], ["size", "count", "width"])
@@ -95,22 +95,33 @@ class Registry(unittest.TestCase):
         t = knobs.table()
         for r in t["recipes"]:
             knobs.none_left(r)
-            print("recipe", r["name"], "external", r["external"], "prints only", [l for l in r["layers"] if l not in r["external"]])
+            print("recipe", r["name"], "external", r.get("external", []), "prints only", [l for l in r["layers"] if l not in r.get("external", [])])
         scmp = next(r for r in t["recipes"] if r["name"] == "scmp")
         with self.assertRaises(SystemExit) as e:
             knobs.none_left(dict(scmp, external=["strip", "bignums", "notes"]))
         self.assertIn("layers ['map'] are neither bound external", str(e.exception))
 
-    def test_every_recipe_answers_one_relation_and_a_change_without_map_points_has_its_own(self):
+    def test_every_recipe_answers_one_relation_and_no_recipe_stands_on_map_points(self):
         t = knobs.table()
-        self.assertEqual({r["name"]: r["relation"] for r in t["recipes"]},
-                         dict(scmp="Flow", ring="Flow", composition_steps="Composition", composition="Composition", one_line="Change",
+        self.assertEqual({r["name"]: r.get("relation") for r in t["recipes"]},
+                         dict(total_columns=None, scmp="Flow", ring="Flow", composition_story="Composition", composition_steps="Composition", composition="Composition", page_story="Change", page_short3="Change", page_named="Change", one_line="Change",
                               change="Change", change_bars="Change", column="Ranking", ranked_bars="Ranking", flow="Flow",
                               block_ranks="Ranking"))
-        # change stands on map points; change_bars, tried after it, draws the same bars with no layer on the map
+        # only a blocks-only recipe that eats one_total answers no relation (a total block, picked by its rows' shape)
+        tc = next(r for r in knobs.RECIPES if r["name"] == "total_columns")
+        flow = next(r for r in knobs.RECIPES if r["name"] == "flow")
+        for bad in [dict(tc, blocks_only=False), dict(tc, relation=None), {k: v for k, v in flow.items() if k != "relation"},
+                    dict({k: v for k, v in flow.items() if k != "relation"}, blocks_only=True)]:
+            with self.assertRaises(SystemExit) as e:
+                self._with(bad, t)
+            self.assertIn("relation", str(e.exception))
+        # the column and change notes stand at the bars (11-22), so no recipe asks for map points and an aggregate with none
+        # stays on those pages; change_bars and ranked_bars, tried after them, eat and pick the same and are reached by none
         by = {r["name"]: r for r in t["recipes"]}
-        self.assertEqual(by["change"]["points"], ["bubbles", "leader_notes"])
-        self.assertNotIn("points", by["change_bars"])
+        self.assertEqual([r["name"] for r in t["recipes"] if "points" in r], [])
+        for name in ("column", "change"):
+            self.assertIn("leader_notes", by[name]["external"])
+        self.assertEqual((by["ranked_bars"]["eats"], by["ranked_bars"]["picks"]), (by["column"]["eats"], by["column"]["picks"]))
         self.assertEqual((by["change_bars"]["eats"], by["change_bars"]["picks"]), (by["change"]["eats"], by["change"]["picks"]))
         names = [r["name"] for r in t["recipes"]]
         self.assertEqual(names.index("change_bars"), names.index("change") + 1)
@@ -119,6 +130,56 @@ class Registry(unittest.TestCase):
             with self.assertRaises(SystemExit) as e:
                 self._with(bad, t)
             self.assertIn("relation", str(e.exception))
+
+    def test_a_recipe_wants_only_words_of_the_closed_list_on_a_short_page_it_can_widen(self):
+        t = knobs.table()
+        # two recipes want rows (12-06): the named field page_named (its main widened) and page_short3 (the field beside its main of
+        # two or three named places, members_max keeping the main theirs), all_places each; the field is written only where declared
+        self.assertEqual([r["name"] for r in t["recipes"] if "wants" in r], ["page_short3", "page_named"])
+        for name in ("page_short3", "page_named"):
+            self.assertEqual(next(r for r in t["recipes"] if r["name"] == name)["wants"], ["all_places"], name)
+        self.assertEqual(next(r for r in t["recipes"] if r["name"] == "page_short3")["without"]["members_max"], 3)
+        story = next(r for r in knobs.RECIPES if r["name"] == "page_story")
+        for good in (["all_places"], ["all_places", "parent_aggregates"], ["all_places", {"history_years": 10}],
+                     [{"history_years": 30}, "all_places"]):
+            self._with(dict(story, wants=good), t)
+        flow = next(r for r in knobs.RECIPES if r["name"] == "flow")
+        tc = next(r for r in knobs.RECIPES if r["name"] == "total_columns")
+        for bad, why in [
+            (dict(story, wants="all_places"), "a list of"),
+            (dict(story, wants=[]), "a list of"),
+            (dict(story, wants=["every_place"]), "is none of"),
+            (dict(story, wants=[{"history_years": 10, "x": 1}]), "is none of"),
+            (dict(story, wants=["all_places", "all_places"]), "named twice"),
+            (dict(story, wants=["parent_aggregates"]), "holds it"),
+            (dict(story, wants=[{"history_years": 10}]), "holds it"),
+            (dict(story, wants=["all_places", {"history_years": 1}]), "from 2 to 30"),
+            (dict(story, wants=["all_places", {"history_years": 31}]), "from 2 to 30"),
+            (dict(story, wants=["all_places", {"history_years": True}]), "from 2 to 30"),
+            (dict(story, wants=["all_places", {"companion": "Change"}]), "not fetched by layer 1 yet"),
+            (dict(story, wants=["all_places", {"companion": "Level"}]), "names one of"),
+            (dict(flow, wants=["all_places"]), "one_place"),
+            (dict({k: v for k, v in story.items() if k != "without"}, wants=["all_places"]), "member minimum"),
+            (dict(tc, wants=["all_places"]), "wants"),
+        ]:
+            with self.assertRaises(SystemExit) as e:
+                self._with(bad, t)
+            self.assertIn(why, str(e.exception), bad["wants"])
+
+    def test_a_without_may_name_the_most_members_no_smaller_than_its_least(self):
+        t = knobs.table()
+        self.assertEqual({r["name"]: r["without"].get("members_max") for r in t["recipes"] if "without" in r},
+                         dict(composition_story=None, page_story=None, page_short3=3, page_named=None))
+        story = next(r for r in knobs.RECIPES if r["name"] == "page_story")
+        w = story["without"]
+        for good in (8, 9, 40):
+            self._with(dict(story, without=dict(w, members_max=good)), t)
+        for bad in (7, 0, 8.0, True, "8", None):
+            with self.assertRaises(SystemExit) as e:
+                self._with(dict(story, without=dict(w, members_max=bad)), t)
+            self.assertIn("members_max", str(e.exception), bad)
+        with self.assertRaises(SystemExit):
+            self._with(dict(story, without=dict(w, members_most=9)), t)
 
     def _with(self, recipe, t):
         saved = knobs.RECIPES[:]

@@ -103,7 +103,7 @@ def cl_waffle(f, occ):
     for s, it in enumerate(fills):
         row, col = divmod(s, 10)
         x, y = 8 + col * (cell + gap), top + row * (cell + gap)
-        dc = f' data-code="{esc(it["code"])}"' if it["code"] else ' data-code="rest"'
+        dc = f' data-code="{esc(it["code"])}"' if it["code"] else ' data-role="other"'   # what the listed parts leave is no member
         o.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell}" height="{cell}" fill="{it["fill"]}"{dc}/>')
     # the key: a swatch, the name and the share as printed, one line per part
     kx, ky = 8 + f.side + 24, top + size

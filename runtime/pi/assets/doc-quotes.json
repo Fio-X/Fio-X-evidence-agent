@@ -1,0 +1,148 @@
+{
+ "note": "Numbers quoted from archived public documents. Each archive is a page stored whole as fetched (doc-sources/), with its URL, fetch time and sha256; each entry names the sentence quoted, the words in it that carry the number, the page it was read from and the archive that holds that page. An entry holds only when the archive's bytes hash to the recorded sha256, the sentence is in the archive's text and the value phrase is in the sentence (next_docquote.rs). An entry with no archive, or read from a secondary page, stays listed and is refused.",
+ "archives": [
+  {
+   "id": "anthropic-crypto-weaknesses",
+   "url": "https://www.anthropic.com/news/discovering-cryptographic-weaknesses",
+   "final_url": "https://www.anthropic.com/research/discovering-cryptographic-weaknesses",
+   "fetched_at": "2026-12-01T14:43+08:00",
+   "file": "anthropic-crypto-weaknesses.html",
+   "bytes": 225056,
+   "sha256": "763530c6496fa70a0e32f1b2269b3db4893e43ab48f8b1ccd35cd46a15a4afd2"
+  },
+  {
+   "id": "nist-pqc-standardization",
+   "url": "https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization",
+   "final_url": "https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization",
+   "fetched_at": "2026-12-01T14:43+08:00",
+   "file": "nist-pqc-standardization.html",
+   "bytes": 56356,
+   "sha256": "615626f9fc34b277049235c4a1f1bcc4d4ff243b2d142f9bb19caa05fbd350dd"
+  },
+  {
+   "id": "arxiv-2505.15917",
+   "url": "https://arxiv.org/abs/2505.15917",
+   "final_url": "https://arxiv.org/abs/2505.15917",
+   "fetched_at": "2026-12-01T14:43+08:00",
+   "file": "arxiv-2505.15917.html",
+   "bytes": 41436,
+   "sha256": "3a3653f114d6395b4ae87780a0050e167717c1b33affa6819be579ee5a08bb06"
+  },
+  {
+   "id": "google-willow-quantum-chip",
+   "url": "https://blog.google/technology/research/google-willow-quantum-chip/",
+   "final_url": "https://blog.google/innovation-and-ai/technology/research/google-willow-quantum-chip/",
+   "fetched_at": "2026-12-01T14:53+08:00",
+   "file": "google-willow-quantum-chip.html",
+   "bytes": 365333,
+   "sha256": "41747f52496608064354393b102b965d4a94069044215bd4463ce62cbaa15376"
+  },
+  {
+   "id": "arxiv-2511.05465",
+   "url": "https://arxiv.org/abs/2511.05465",
+   "final_url": "https://arxiv.org/abs/2511.05465",
+   "fetched_at": "2026-12-01T14:53+08:00",
+   "file": "arxiv-2511.05465.html",
+   "bytes": 73341,
+   "sha256": "0f73599c7fede268d489c1be122d85f14652c830e0a0801c89e795a4d6b3df91"
+  },
+  {
+   "id": "arxiv-1905.09749",
+   "url": "https://arxiv.org/abs/1905.09749",
+   "final_url": "https://arxiv.org/abs/1905.09749",
+   "fetched_at": "2026-12-01T14:53+08:00",
+   "file": "arxiv-1905.09749.html",
+   "bytes": 45755,
+   "sha256": "9cf02a4059f69918323420c83f480718e40851d5c898c4b43e5abfea19dfb128"
+  },
+  {
+   "id": "eu-post-quantum-cryptography",
+   "url": "https://digital-strategy.ec.europa.eu/en/policies/post-quantum-cryptography",
+   "final_url": "https://digital-strategy.ec.europa.eu/en/policies/post-quantum-cryptography",
+   "fetched_at": "2026-12-01T14:53+08:00",
+   "file": "eu-post-quantum-cryptography.html",
+   "bytes": 58233,
+   "sha256": "cd93d47a8483e115547c5474b6c62f568449c716e065589da799563f5f8cfdde"
+  }
+ ],
+ "entries": [
+  {
+   "id": "pq01", "n": 1, "what": "Google Willow qubits: 105", "date": "2024-12-09", "class": "primary",
+   "source_url": "https://blog.google/technology/research/google-willow-quantum-chip/", "archive": "google-willow-quantum-chip",
+   "quote": "With 105 qubits, Willow now has best-in-class performance across the two system benchmarks discussed above: quantum error correction and random circuit sampling.",
+   "value_phrase": "105 qubits"
+  },
+  {
+   "id": "pq02", "n": 2, "what": "Willow RCS: under 5 min vs 10^25 years classical", "date": "2024-12-09", "class": "primary",
+   "source_url": "https://blog.google/technology/research/google-willow-quantum-chip/", "archive": "google-willow-quantum-chip",
+   "quote": "Willow’s performance on this benchmark is astonishing: It performed a computation in under five minutes that would take one of today’s fastest supercomputers 10^25 or 10 septillion years.",
+   "value_phrase": "under five minutes"
+  },
+  {
+   "id": "pq03", "n": 3, "what": "Quantinuum Helios: 98 qubits", "date": "2025-11-07", "class": "primary",
+   "source_url": "https://arxiv.org/abs/2511.05465", "archive": "arxiv-2511.05465",
+   "quote": "Abstract:We report on Quantinuum Helios, a 98-qubit trapped-ion quantum processor based on the quantum charge-coupled device (QCCD) architecture.",
+   "value_phrase": "98-qubit"
+  },
+  {
+   "id": "pq04", "n": 4, "what": "RSA-2048 with <1 million noisy qubits, <1 week (Gidney)", "date": "2025-05-21", "class": "primary",
+   "source_url": "https://arxiv.org/abs/2505.15917", "archive": "arxiv-2505.15917",
+   "quote": "I estimate that a 2048 bit RSA integer could be factored in less than a week by a quantum computer with less than a million noisy qubits.",
+   "value_phrase": "less than a week"
+  },
+  {
+   "id": "pq05", "n": 5, "what": "RSA-2048: 20 million noisy qubits, 8 hours (Gidney & Ekera)", "date": "2019-05-23", "class": "primary",
+   "source_url": "https://arxiv.org/abs/1905.09749", "archive": "arxiv-1905.09749",
+   "quote": "Title:How to factor 2048 bit RSA integers in 8 hours using 20 million noisy qubits",
+   "value_phrase": "20 million noisy qubits"
+  },
+  {
+   "id": "pq06", "n": 6, "what": "FIPS 203/204/205 published", "date": "2024-08-13", "class": "primary",
+   "source_url": "https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization", "archive": "nist-pqc-standardization",
+   "quote": "FIPS 203, FIPS 204, and FIPS 205, which specify algorithms derived from CRYSTALS-Dilithium, CRYSTALS-KYBER, and SPHINCS^+, were published August 13, 2024.",
+   "value_phrase": "August 13, 2024"
+  },
+  {
+   "id": "pq07", "n": 7, "what": "HQC selected", "date": "2025-03-11", "class": "primary",
+   "source_url": "https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization", "archive": "nist-pqc-standardization",
+   "quote": "HQC was selected for standardization on March 11, 2025.",
+   "value_phrase": "March 11, 2025"
+  },
+  {
+   "id": "pq08", "n": 8, "what": "FALCON -> FIPS 206 in development", "date": "2026-12-01", "class": "primary",
+   "source_url": "https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization", "archive": "nist-pqc-standardization",
+   "quote": "FALCON was also selected and will be published in FIPS 206 (in development).",
+   "value_phrase": "FIPS 206"
+  },
+  {
+   "id": "pq09", "n": 9, "what": "NIST IR 8547 final: deprecation after 2030, disallowance after 2035", "date": "2026-10", "class": "secondary",
+   "source_url": "https://postquantum.com/security-pqc/nist-ir-8547-final/", "archive": null,
+   "quote": "deprecation after 2030 and disallowance after 2035",
+   "value_phrase": "deprecation after 2030"
+  },
+  {
+   "id": "pq10", "n": 10, "what": "EU: all Member States start PQC transition by end of 2026", "date": "2025-06-23", "class": "primary",
+   "source_url": "https://digital-strategy.ec.europa.eu/en/policies/post-quantum-cryptography", "archive": "eu-post-quantum-cryptography",
+   "quote": "All Member States should start transitioning to PQC by the end of 2026.",
+   "value_phrase": "by the end of 2026"
+  },
+  {
+   "id": "pq11", "n": 11, "what": "EU: high-risk use cases by end of 2030", "date": "2025-06-23", "class": "primary",
+   "source_url": "https://digital-strategy.ec.europa.eu/en/policies/post-quantum-cryptography", "archive": "eu-post-quantum-cryptography",
+   "quote": "At the same time, the protection of high-risk use cases should be transitioned to PQC as soon as possible, no later than by the end of 2030.",
+   "value_phrase": "no later than by the end of 2030"
+  },
+  {
+   "id": "pq12", "n": 12, "what": "Claude/HAWK: 60 hours", "date": "2026-07-28", "class": "primary",
+   "source_url": "https://www.anthropic.com/news/discovering-cryptographic-weaknesses", "archive": "anthropic-crypto-weaknesses",
+   "quote": "Despite HAWK having survived two rounds of expert human review over a period of two years, Mythos was able to improve the best-known attack on it in just 60 hours of work—effectively cutting its key strength in half.",
+   "value_phrase": "60 hours"
+  },
+  {
+   "id": "pq13", "n": 13, "what": "Reduced AES attack speedup 200-800x", "date": "2026-07-28", "class": "primary",
+   "source_url": "https://www.anthropic.com/news/discovering-cryptographic-weaknesses", "archive": "anthropic-crypto-weaknesses",
+   "quote": "In order to better understand the robustness of AES, weaker variations of the algorithm are regularly studied in cryptography research; Mythos found a way to break one such weaker version, and eliminated one of the guesses an attacker needs to make, improving the speed of the previous best attacks by 200-800×.",
+   "value_phrase": "200-800×"
+  }
+ ]
+}

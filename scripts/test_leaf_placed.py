@@ -10,6 +10,8 @@ drawn only from the geometry the core placed (knobs.placed), and a layer that is
   6 on the 14 column pages of the replay list (scripts/fixtures/p4a/column-bars.json), the bars layer cl_bars_placed draws
     from the bars node's reply (runtime/leaves_py/bars_node.py, through one JSON round trip as it travels) is byte for byte
     the layer cl_bars drew from the same input before the level layout left it (frozen: column-bars-svg.json).
+    (12-06: the frozen svgs were regenerated once when every bar gained data-code and every reference line data-role, the mark contract of
+    scripts/test_mark_contract.py; with those attributes taken out the old and the new svgs are equal, 350 attributes added, none else.)
 Run: python3 -I -B scripts/test_leaf_placed.py      exit 0 when all hold."""
 import json, os, sys
 
@@ -46,10 +48,17 @@ class Frame:
 
 def placed_of(f):
     """What the core writes into knobs.placed.bars from the node's reply: per item its code, its bar and its texts in the
-    core's order (the name, the value with its ledger src)."""
+    core's order (the name, the value with its ledger src); and, as the core issues the registry's refs, one reference line
+    per line the frame names (f.extra, column.bar_extras) on the bars' span (column.on_span: the core leaves out a threshold's
+    line off it), its label's src the line's words and entry (placed refs)."""
+    refs = column.on_span((getattr(f, "extra", None) or {}).get("refs") or [], f.vals)
+    segs = [list(label) + [{"w": " "}, {"src": src}] for _, src, label, *_ in refs]
+    import wbkit
     req = jrt({"node": "bars", "rows": {"x0": f.x0, "lw": f.lw, "vw": f.vw, "bw": f.bw, "top": f.top, "row": f.rh, "inset": 3},
-               "marks": [{"id": f"bars/{i}", "shape": "rect", "item": i, "value": v} for i, (_, v) in enumerate(f.vals)],
-               "texts": [{"id": f"bars/{i}/{n}"} for i in range(len(f.vals)) for n in ("label", "value_text")]})
+               "marks": [{"id": f"bars/{i}", "shape": "rect", "item": i, "value": v} for i, (_, v) in enumerate(f.vals)]
+               + [{"id": f"bars/ref/{j}", "shape": "line", "ref": j, "value": v} for j, (v, *_) in enumerate(refs)],
+               "texts": [{"id": f"bars/{i}/{n}"} for i in range(len(f.vals)) for n in ("label", "value_text")]
+               + [{"id": f"bars/ref/{j}/ref_label", "w": prod.tw(wbkit.plain(sg, "label"), f.size), "size": f.size} for j, sg in enumerate(segs)]})
     out = jrt(bars_node.reply(req))
     items = []
     for i, (k, _) in enumerate(f.vals):
@@ -57,7 +66,11 @@ def placed_of(f):
         texts = [{**out["texts"][f"bars/{i}/label"], "name": "label", "src": k},
                  {**out["texts"][f"bars/{i}/value_text"], "name": "value_text", "src": column.val_src(f.d, k)}]
         items.append({"code": k, "mark": mark, "texts": texts})
-    return jrt({"items": items})
+    placed = {"items": items}
+    if refs:
+        placed["refs"] = [{"mark": {a: b for a, b in out["marks"][f"bars/ref/{j}"].items() if a != "shape"},
+                           "texts": [{**out["texts"][f"bars/ref/{j}/ref_label"], "name": "ref_label", "src": sg}]} for j, sg in enumerate(segs)]
+    return jrt(placed)
 
 
 def placed_lines(lines):

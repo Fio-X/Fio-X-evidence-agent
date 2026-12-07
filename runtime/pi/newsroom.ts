@@ -50,7 +50,7 @@ import { computationRelativePath, datasetRelativePath, sha256Hex, sourceContentH
 import { buildLocationEvidence, checkLocationEvidence, locationEvidenceRef, locationEvidenceText } from "./location_evidence.mjs";
 import { locationEvidenceEnabled, locationProofFor } from "./location_proof.mjs";
 import { ALL_ZERO_MESSAGE, runRenderQa, valuesAllZero } from "./render_qa.mjs";
-import { assertDatasetPayload, assertEvidenceBackedStatus, assertComputationBoundToSources, assertInlineRowsHaveEvidence, NAMED_READ_PARAM_HINT, assertUsableSourceRecord, createDownloadTimeoutGuard, createSourceAccessCircuit, deriveClaimVerification, evaluateClaimSupport, isSystemVerifiedClaim, requireVerifiedClaim } from "./evidence_gate.mjs";
+import { assertDatasetPayload, assertEvidenceBackedStatus, assertComputationBoundToSources, assertInlineRowsHaveEvidence, NAMED_READ_PARAM_HINT, assertUsableSourceRecord, createDownloadTimeoutGuard, createSourceAccessCircuit, downloadRequestKey, deriveClaimVerification, evaluateClaimSupport, isSystemVerifiedClaim, requireVerifiedClaim } from "./evidence_gate.mjs";
 import { detectVisualRuntimeHealth, detectGraphExtractionRuntimeHealth, planVisualBackend, visualSkill, visualSkillForBackend, VISUAL_BACKEND_PROFILES } from "./visual_backends.mjs";
 import { evaluateVisualSemantics } from "./editorial_semantics.mjs";
 import { SHARED_AXIS_VALUE_FIELDS } from "./editorial_semantics.mjs";
@@ -194,6 +194,98 @@ async function frozenDataShas(root: string): Promise<string[]> {
 async function frozenDataMark(root: string | null): Promise<{ replay?: "frozen_data"; frozen_data_sha256?: string[] }> {
   const shas = root ? await frozenDataShas(root) : [];
   return shas.length ? { replay: "frozen_data", frozen_data_sha256: shas } : {};
+}
+// The fetch cache (the new route under the Rust agent only, as news-next runs it; never with NEWSROOM_DOWNLOAD_FROZEN=1; no switch of its own:
+// NEWSROOM_NEXT=0 is the way back): a download newsroom_data_prepare makes is kept for the UTC day it was fetched, in a folder outside the run
+// folder, so the same request (downloadRequestKey, the same URL text) on the same day is answered from it instead of the network. The folder is
+// $HOME/.local/share/pj004/fetch-cache, not used when it or the run folder is under a temp folder (a test, a sandbox or a replay: that folder is
+// shared by every run of the day). Tests name their own folder, or none (off), through FETCH_CACHE_TEST_DIR on globalThis; nothing a user sets
+// does. A folder inside the run folder, or holding it, is not used. Each entry is <YYYY-MM-DD>/<sha256 of the request key>.data and .json
+// (requested URL, final URL, content type, first fetch time, sha256, bytes), each created once and never replaced. Only today's folder is read.
+// An entry is served only when its record is whole and its bytes match the recorded sha256; otherwise FETCH_CACHE_CHANGED stops the request:
+// nothing is written and the network is not asked instead. A served entry passes the same guards as a fetch (repeat refusal, host circuit, size
+// limit) and leaves the same data file, meta and origin record a download leaves; the origin of either carries fetched_at (a hit: the first
+// fetch time) and a hit's also served_from "cache". Only a whole download is kept: a failed, refused or timed-out one never is, and a network
+// failure with no entry fails exactly as without the cache. Writing the cache never fails the download.
+const FETCH_CACHE_TEMP_ROOTS = ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"];
+// Tests only: globalThis[FETCH_CACHE_TEST_DIR] = an absolute folder (that folder) or null (off); unset: the folder above.
+const FETCH_CACHE_TEST_DIR = Symbol.for("newsroom.fetchCacheTestDir");
+// The data prepare requests of a run that are fetched by this cache's rules (also the ones whose origin record carries fetched_at).
+function fetchCacheRoute() { return nextRouteEnabled() && process.env.NEWSROOM_AGENT === "rust" && !downloadFrozenEnabled(); }
+function fetchCacheDir(root: string): string | null {
+  if (!fetchCacheRoute()) return null;
+  const injected = (globalThis as any)[FETCH_CACHE_TEST_DIR];
+  let dir: string;
+  if (injected === undefined) {
+    const home = process.env.HOME;
+    if (!home || !isAbsolute(home)) return null;
+    dir = resolve(home, ".local/share/pj004/fetch-cache");
+    const temps = [...FETCH_CACHE_TEMP_ROOTS, resolve(tmpdir())];
+    if ([dir, resolve(root)].some((path) => temps.some((temp) => path === temp || path.startsWith(temp + sep)))) return null;
+  } else if (typeof injected === "string" && isAbsolute(injected)) dir = resolve(injected);
+  else return null;
+  const run = resolve(root);
+  if (dir === run || dir.startsWith(run + sep) || run.startsWith(dir + sep)) return null;
+  return dir;
+}
+type FetchCacheEntry = { schema_version: 1; key: string; requested_url: string; final_url: string; content_type: string | null; fetched_at: string; sha256: string; bytes: number };
+const fetchCacheDay = (at: Date) => at.toISOString().slice(0, 10);
+function fetchCachePaths(dir: string, request: { method: string; url: string; body: string }, day: string) {
+  const key = downloadRequestKey(request);
+  const base = join(dir, day, sha256Hex(key));
+  return { key, data: `${base}.data`, record: `${base}.json` };
+}
+// Today's entry for the request: null when there is none (or it was kept for another spelling of the URL); an entry that is there but not
+// whole, not today's or not its bytes is refused, never skipped.
+async function fetchCacheRead(dir: string, request: { method: string; url: string; body: string }) {
+  const day = fetchCacheDay(new Date());
+  const { key, data, record } = fetchCachePaths(dir, request, day);
+  const refuse = (why: string) => new Error(`FETCH_CACHE_CHANGED: today's fetch cache entry of ${request.url} ${why}; it was not used, nothing was written and the request was not sent instead (remove that entry from the fetch cache folder to fetch it again)`);
+  let text: string;
+  try { text = await readFile(record, "utf8"); } catch (error: any) {
+    if (error?.code === "ENOENT") return null;
+    throw refuse(`cannot be read (${String(error?.code ?? "error")})`);
+  }
+  let entry: FetchCacheEntry;
+  try { entry = JSON.parse(text); } catch { throw refuse("has a record that is not JSON"); }
+  const whole = entry && typeof entry === "object" && entry.schema_version === 1 && entry.key === key && typeof entry.requested_url === "string"
+    && typeof entry.final_url === "string" && (entry.content_type === null || typeof entry.content_type === "string") && typeof entry.fetched_at === "string"
+    && typeof entry.sha256 === "string" && /^[0-9a-f]{64}$/.test(entry.sha256) && Number.isInteger(entry.bytes) && entry.bytes >= 0;
+  if (!whole) throw refuse("has a record that is not a whole cache record for this request");
+  if (entry.requested_url !== request.url) return null;
+  const fetchedAt = Date.parse(entry.fetched_at);
+  if (!Number.isFinite(fetchedAt) || fetchCacheDay(new Date(fetchedAt)) !== day || fetchedAt > Date.now()) throw refuse(`says it was fetched at ${entry.fetched_at}, not earlier today (UTC)`);
+  let bytes: Buffer;
+  try { bytes = await readFile(data); } catch { throw refuse("has no data file"); }
+  if (bytes.byteLength !== entry.bytes || sha256Hex(bytes) !== entry.sha256) throw refuse("no longer matches its recorded sha256");
+  if (bytes.byteLength > MAX_DATASET_BYTES) throw new Error("Dataset exceeds the 25 MB download limit");
+  return { entry, bytes };
+}
+// Creates path with these bytes only when nothing is there: a temp file in the same folder, hard-linked into place, then removed. False when it exists.
+async function fetchCacheCreate(path: string, bytes: Buffer) {
+  const temp = `${path}.${process.pid}-${randomBytes(6).toString("hex")}.tmp`;
+  await writeFile(temp, bytes, { flag: "wx" });
+  try {
+    await link(temp, path);
+    return true;
+  } catch (error: any) {
+    if (error?.code === "EEXIST") return false;
+    throw error;
+  } finally {
+    await unlink(temp).catch(() => {});
+  }
+}
+// Keeps a whole download under the day it was fetched. The first entry of a request stays: an existing data file with other bytes leaves
+// the request without a record (so it is not served), and an existing record is never replaced. Any failure here only leaves no entry.
+async function fetchCacheWrite(dir: string, request: { method: string; url: string; body: string }, answer: { final_url: string; content_type: string | null }, bytes: Buffer, fetchedAt: Date) {
+  try {
+    const { key, data, record } = fetchCachePaths(dir, request, fetchCacheDay(fetchedAt));
+    await mkdir(dirname(data), { recursive: true });
+    const sha256 = sha256Hex(bytes);
+    if (!(await fetchCacheCreate(data, bytes)) && sha256Hex(await readFile(data)) !== sha256) return;
+    const entry: FetchCacheEntry = { schema_version: 1, key, requested_url: request.url, final_url: answer.final_url, content_type: answer.content_type, fetched_at: fetchedAt.toISOString(), sha256, bytes: bytes.byteLength };
+    await fetchCacheCreate(record, Buffer.from(JSON.stringify(entry, null, 2) + "\n", "utf8"));
+  } catch {}
 }
 const XLS_CONVERT_PY = `import csv, datetime, io, json, math, os, sys
 bundle, path = sys.argv[1], sys.argv[2]
@@ -3749,7 +3841,8 @@ function withInlineClaimSchema(shared: any) {
 
 // The body of download_data, moved out of its registration so a program-side command can download through the very same
 // guards (host circuit, repeat refusal, size and time limits, frozen copies, origin records). State stays module-level.
-async function downloadDataCore(params: { url: string; filename?: string }, signal?: AbortSignal) {
+// viaCache: newsroom_data_prepare's own requests only (dataPrepareFetch), which may be answered from the fetch cache (fetchCacheDir).
+async function downloadDataCore(params: { url: string; filename?: string }, signal?: AbortSignal, viaCache = false) {
   const root = artifactRoot();
   if (!root) throw new Error("NEWSROOM_ARTIFACT_DIR is required for download_data");
   // The request is a GET of the URL; filename only labels the local copy. A blocked host answers with the
@@ -3766,11 +3859,23 @@ async function downloadDataCore(params: { url: string; filename?: string }, sign
   let answeredHost = requestHost;
   // NEWSROOM_FETCH_SPLIT_PROBE=1 only writes a diagnostic after the request; it never changes the request or its result.
   let probeOutcome = "ok";
+  let cacheDir: string | null = null;
+  let cached: Awaited<ReturnType<typeof fetchCacheRead>> = null;
   const controller = new AbortController();
   const timeout = setTimeout(() => { timedOut = !signal?.aborted; controller.abort(); }, DOWNLOAD_TIMEOUT_MS);
   const abortForwarder = () => controller.abort();
   signal?.addEventListener("abort", abortForwarder, { once: true });
   try {
+    // The fetch cache (never with NEWSROOM_DOWNLOAD_FROZEN=1): today's entry of this request, through the same circuit calls as a frozen hit;
+    // a cache hit contacts no host, so it never counts as a host's success. A changed entry stops here (FETCH_CACHE_CHANGED) before anything is
+    // written or sent.
+    cacheDir = viaCache ? fetchCacheDir(root) : null;
+    cached = cacheDir ? await fetchCacheRead(cacheDir, request) : null;
+    if (cached) for (const host of new Set([requestHost, downloadTimeoutGuard.hostOf(cached.entry.final_url)])) {
+      if (!host) continue;
+      try { sourceAccessCircuit.assertAvailable(host); }
+      catch (error: any) { throw sourceAccessCircuit.recordFailure("network evidence fetch", error, host); }
+    }
     // NEWSROOM_DOWNLOAD_FROZEN=1: a listed URL is served from the frozen copy (no fetch); the recorded origin record supplies final_url and content type.
     const frozen = downloadFrozenEnabled() ? await readFrozenEntry(root, params.url) : null;
     let frozenOrigin: any = null;
@@ -3791,14 +3896,17 @@ async function downloadDataCore(params: { url: string; filename?: string }, sign
     }
     const response: any = frozen
       ? { ok: true, status: 200, url: String(frozenOrigin?.final_url ?? params.url), headers: new Headers(frozenOrigin?.content_type ? { "content-type": String(frozenOrigin.content_type) } : {}), body: null }
-      : await safeFetch(params.url, controller.signal, { "user-agent": "agentic-data-newsroom/0.6 (+https://pi.dev/)" }, { deferSuccess: true });
+      : cached
+        ? { ok: true, status: 200, url: cached.entry.final_url, headers: new Headers(cached.entry.content_type !== null ? { "content-type": cached.entry.content_type } : {}), body: null }
+        : await safeFetch(params.url, controller.signal, { "user-agent": "agentic-data-newsroom/0.6 (+https://pi.dev/)" }, { deferSuccess: true });
     bodyPhase = true;
     answeredHost = downloadTimeoutGuard.hostOf(response.url) ?? requestHost;
     if (!response.ok) throw new Error(`HTTP ${response.status} while downloading ${params.url}`);
     const declaredLength = Number(response.headers.get("content-length") || 0);
     if (declaredLength > MAX_DATASET_BYTES) throw new Error("Dataset exceeds the 25 MB download limit");
-    const bytes: Buffer = frozenBytes ?? (await readBodyBytes(response.body, MAX_DATASET_BYTES, { truncate: false })).bytes;
-    sourceAccessCircuit.recordSuccess(answeredHost);
+    const bytes: Buffer = frozenBytes ?? cached?.bytes ?? (await readBodyBytes(response.body, MAX_DATASET_BYTES, { truncate: false })).bytes;
+    const fetchedAt = new Date();
+    if (!cached) sourceAccessCircuit.recordSuccess(answeredHost);
 
     const pathName = new URL(response.url).pathname;
     const inferred = pathName.match(/\.([a-zA-Z0-9]{1,8})$/)?.[1]?.toLowerCase();
@@ -3899,9 +4007,12 @@ async function downloadDataCore(params: { url: string; filename?: string }, sign
       file: relativeFile,
       ...(derivedTables.length ? { derived_tables: derivedTables } : {}),
       ...(derivedPdf?.available ? { derived_text: { file: derivedPdf.rowsFile, rows_sha256: derivedPdf.meta.rows_sha256, extraction: derivedPdf.extraction } } : {}),
+      ...(cached ? { served_from: "cache", fetched_at: cached.entry.fetched_at } : viaCache && fetchCacheRoute() && !frozen ? { fetched_at: fetchedAt.toISOString() } : {}),
     };
     const originHash = sha256Hex(JSON.stringify(origin));
     const originPath = await writeArtifactIfAbsent(`data/origins/${originHash}.json`, origin);
+    // A whole download only: everything above (the data file, its meta, any derived table and the origin record) is written.
+    if (cacheDir && !cached) await fetchCacheWrite(cacheDir, request, { final_url: response.url, content_type: response.headers.get("content-type") }, bytes, fetchedAt);
     const derivedLine = derivedPdf ? (derivedPdf.available ? `\nPDF rows (full, ${derivedPdf.extraction.pages} pages, ${derivedPdf.rows.length} rows of {page, line, x, text}): ${derivedRowsPath}\nQuery it with read_json_auto('${derivedPdf.rowsFile}'); cite the data file or this table as the source.` : `\nPDF text unavailable: ${derivedPdf.extraction.unavailable_reason}`) : "";
     return textResult(`Downloaded ${bytes.byteLength} bytes.\nData file: ${relativeFile}\nMetadata: ${(metadataPath ? `data/${sha256}.${allowedExt}.meta.json` : null)}\nOrigin: ${(originPath ? `data/origins/${originHash}.json` : null)}${derivedLine}${convertedNotes.length ? `\n${convertedNotes.join("\n")}` : ""}`, {
       derivedRowsPath,
@@ -3915,7 +4026,7 @@ async function downloadDataCore(params: { url: string; filename?: string }, sign
     // Only the tool's own 30 s timer counts: a user cancel keeps its own error. A header timeout was already
     // counted against the host inside safeFetch; a timeout while the body is read is counted here.
     // Any other failure after the headers arrived leaves the host's count as it always was: the route answered.
-    if (bodyPhase && !timedOut) sourceAccessCircuit.recordSuccess(answeredHost);
+    if (bodyPhase && !timedOut && !cached) sourceAccessCircuit.recordSuccess(answeredHost);
     if (fetchSplitProbeEnabled()) {
       const message = String(error?.message ?? "");
       probeOutcome = failureTypeOf({
@@ -4157,7 +4268,8 @@ function parseCsvText(text: string) {
 }
 
 // A URL already downloaded in this run (by the model through download_data or by this command) is read from its data file, by its
-// recorded sha256, instead of being requested again; the repeat refusal of download_data itself is not touched.
+// recorded sha256, instead of being requested again; the repeat refusal of download_data itself is not touched. Any other URL goes through
+// downloadDataCore with the fetch cache allowed (fetchCacheDir: the same request earlier today, from outside the run folder).
 async function dataPrepareFetch(url: string, filename: string, signal?: AbortSignal) {
   const root = artifactRoot();
   if (!root) throw new Error("NEWSROOM_ARTIFACT_DIR is required for newsroom_data_prepare");
@@ -4173,7 +4285,7 @@ async function dataPrepareFetch(url: string, filename: string, signal?: AbortSig
     if (sha256Hex(bytes) !== origin.sha256) throw new Error(`DATA_PREPARE_FILE_CHANGED: ${origin.file} no longer matches its recorded sha256`);
     return { relativeFile: String(origin.file), sha256: String(origin.sha256), bytes, reused: true };
   }
-  const out: any = await downloadDataCore({ url, filename }, signal);
+  const out: any = await downloadDataCore({ url, filename }, signal, true);
   const bytes = await readFile(join(root, out.details.filePath));
   return { relativeFile: String(out.details.filePath), sha256: String(out.details.sha256), bytes, reused: false };
 }
@@ -4961,13 +5073,15 @@ function pickedClaimBindings(claim: string, made: { template: string; text: stri
 // draws them as they are; the candidate step's chart-row limit, which counts rows a chart or a claim shows, has nothing to count. Every other
 // check of the fetch stays. Refused before any download unless `sheet` is a candidate sheet of this run (the first fetch's, which carries the
 // claims under the chart-row limit) whose candidates read `main`, a file this run downloaded from the same dataset, and the call asks for no
-// sheet, picks, narrow or sum_year of its own. A fetch without sum_input is the normal one, its limit unchanged.
+// sheet, picks, narrow or sum_year of its own. A fetch without sum_input is the normal one, its limit unchanged. wants=true marks the program's
+// widening fetch for a recipe's wants (src/next_flow.rs wanted_rows): every check is the same, and a failure of it is not counted (pageBuildPrepare).
 const SUM_INPUT_MAIN = /^data\/[A-Za-z0-9._-]+$/;
 async function sumInputProblem(params: any): Promise<string | null> {
   const input = params.sum_input;
   if (!input || typeof input !== "object" || Array.isArray(input)) return "sum_input must be {main, sheet}";
   if (typeof input.main !== "string" || !SUM_INPUT_MAIN.test(input.main)) return "sum_input.main must be a data file of this run (data/<name>)";
   if (typeof input.sheet !== "string" || !/^[0-9a-f]{16}$/.test(input.sheet)) return "sum_input.sheet must be the 16-character key of a candidate sheet";
+  if (input.wants !== undefined && input.wants !== true) return "sum_input.wants is true or absent";
   for (const key of ["sheet", "picks", "narrow", "sum_year"]) if (params[key] !== undefined) return `sum_input takes no ${key}: its rows are no candidates and are fetched as asked`;
   const root = artifactRoot();
   if (!root || typeof params.dataset !== "string") return "sum_input needs this run's folder and a dataset";
@@ -4977,12 +5091,78 @@ async function sumInputProblem(params: any): Promise<string | null> {
   if (sheet?.candidate_only !== true || !Array.isArray(sheet.candidates) || !sheet.candidates.some((c: any) => typeof c?.sql === "string" && c.sql.includes(quoted))) return `sum_input.sheet ${input.sheet} holds no candidate that reads ${input.main}`;
   let names: string[] = [];
   try { names = await readdir(join(root, "data/origins")); } catch {}
+  const origins: any[] = [];
   for (const name of names.filter((item) => item.endsWith(".json"))) {
-    let origin: any;
-    try { origin = JSON.parse(await readFile(join(root, "data/origins", name), "utf8")); } catch { continue; }
+    try { origins.push(JSON.parse(await readFile(join(root, "data/origins", name), "utf8"))); } catch { continue; }
+  }
+  if (params.provider === "worldbank") return worldBankSumInputProblem(root, origins, input.main, params.dataset);
+  for (const origin of origins) {
     if (origin?.origin === "download" && origin.file === input.main && typeof origin.requested_url === "string" && origin.requested_url.includes(`/data/${params.dataset}/`)) return null;
   }
   return `sum_input.main ${input.main} is no file this run downloaded from ${params.dataset}`;
+}
+
+// A World Bank main is no download itself: it is the CSV this run's conversion wrote (prepareWorldBank) from a downloaded answer or the
+// local store's copy of the indicator. It is taken as sum inputs' main only when every link back to the source holds, each at least as
+// the Eurostat download record is held above, with the hashes read from the bytes besides: (1) a worldbank_json_conversion record names
+// the file, its requested_url names this indicator (/indicator/<dataset>?), and its sha256 is the file's bytes'; (2) the record it was
+// converted from (source_file, source_sha256) is this run's download or local copy of the same requested_url, its sha256 the source
+// file's bytes', with the time it was got (a download's fetched_at, a local copy's downloaded_at). Anything missing refuses it.
+async function worldBankSumInputProblem(root: string, origins: any[], main: string, dataset: string): Promise<string | null> {
+  const refused = (why: string) => `sum_input.main ${main} is no file this run converted from a World Bank answer for ${dataset}: ${why}`;
+  const bytesSha = async (file: unknown) => {
+    if (typeof file !== "string" || !SUM_INPUT_MAIN.test(file)) return null;
+    try { return sha256Hex(await readFile(join(root, file))); } catch { return null; }
+  };
+  // one conversion record whose every link holds is enough (two conversions may write the same bytes); else the first one's refusal
+  const held = async (conversion: any) => {
+    if (typeof conversion.requested_url !== "string" || !conversion.requested_url.includes(`/indicator/${dataset}?`)) return "its conversion record's requested_url names another indicator";
+    if (typeof conversion.sha256 !== "string" || conversion.sha256 !== (await bytesSha(main))) return "its bytes do not match its conversion record's sha256";
+    const source = origins.find((o) => (o?.origin === "download" || o?.origin === "worldbank_local_copy") && o.file === conversion.source_file && o.sha256 === conversion.source_sha256);
+    if (!source || typeof source.sha256 !== "string") return "no download or local copy record names the file it was converted from";
+    if (source.requested_url !== conversion.requested_url) return "its source's requested_url is not its conversion's";
+    if (source.sha256 !== (await bytesSha(source.file))) return "its source's bytes do not match their record's sha256";
+    const at = source.origin === "download" ? source.fetched_at : source.downloaded_at;
+    if (typeof at !== "string" || !Number.isFinite(Date.parse(at))) return "its source's record holds no time it was got";
+    return null;
+  };
+  const conversions = origins.filter((o) => o?.origin === "worldbank_json_conversion" && o.file === main);
+  if (!conversions.length) return refused("no conversion record names it");
+  const whys: string[] = [];
+  for (const conversion of conversions) {
+    const why = await held(conversion);
+    if (why === null) return null;
+    whys.push(why);
+  }
+  return refused(whys[0]);
+}
+
+// The whole codes the program sent (params.wholes: the catalogue's registered totals and aggregates among the asked codes) that this file holds, per
+// dimension, kept only where the file also holds two codes or more outside them: so the dimension still varies without its whole, and a dimension fixed to
+// its total or to one part is read as before. undefined when none is left.
+export function fileWholes(sent: unknown, header: string[], rows: string[][]): Record<string, string[]> | undefined {
+  if (!Array.isArray(sent)) return undefined;
+  const out: Record<string, string[]> = {};
+  for (const item of sent as any[]) {
+    const at = header.indexOf(String(item?.dimension));
+    if (at < 0 || !Array.isArray(item?.codes)) continue;
+    const held = new Set(rows.map((row) => row[at]));
+    const codes = [...new Set((item.codes as unknown[]).map(String))].filter((code) => held.has(code)).sort();
+    if (codes.length && [...held].filter((code) => !codes.includes(code)).length >= 2) out[header[at]] = codes;
+  }
+  const keys = header.filter((name) => Object.hasOwn(out, name)); // header order, whatever order they were sent in
+  return keys.length ? Object.fromEntries(keys.map((name) => [name, out[name]])) : undefined;
+}
+// The names the program sent for the sheet's sentences (params.code_names: per dimension, the name table's reviewed name of each asked code;
+// params.measure_word: the table's reviewed short measure name). Shown to the model only; claims, SQL and bindings keep the codes.
+function candidateNames(params: any) {
+  if (params?.code_names === undefined) return {};
+  return { names: params.code_names, ...(params.measure_word !== undefined ? { measure_word: params.measure_word } : {}) };
+}
+// The rows of a file without those of its whole codes (fileWholes): the rows the candidates read.
+export function withoutWholes(wholes: Record<string, string[]>, header: string[], rows: string[][]) {
+  const at = Object.entries(wholes).map(([dim, codes]) => [header.indexOf(dim), codes] as const);
+  return rows.filter((row) => at.every(([i, codes]) => !codes.includes(row[i])));
 }
 
 // The page-build wrapper of newsroom_data_prepare: the same data steps as before, then R1 (candidates after a download) or R2 (the picked ids);
@@ -5008,10 +5188,11 @@ async function pageBuildPrepare(callId: string, params: any, signal?: AbortSigna
       return data.finish([...data.lines, `Sum inputs: ${data.rows.length} rows kept for the sums the program computes from them (candidate sheet ${params.sum_input.sheet}, file ${params.sum_input.main}); no candidate, no claim, and no chart draws them as they are.`],
         { ...data.details, mode: "sum_input", sum_input: { main: params.sum_input.main, sheet: params.sum_input.sheet } });
     }
-    const roles = detectRoles({ header: data.header, rows: data.rows, dimensions: data.dimensions, time: data.time, measure: data.measure, qualifiers: data.qualifiers, emptyStop: nextRouteEnabled() });
+    const wholes = nextRouteEnabled() ? fileWholes(params.wholes, data.header, data.rows) : undefined;
+    const roles = detectRoles({ header: data.header, rows: wholes ? withoutWholes(wholes, data.header, data.rows) : data.rows, dimensions: data.dimensions, time: data.time, measure: data.measure, qualifiers: data.qualifiers, emptyStop: nextRouteEnabled() });
     if (!roles.ok) return failed(roles.empty ? "no_rows" : "needs_narrowing", [`No candidates: ${roles.problem}. Call newsroom_data_prepare again with the narrowed filters.`]);
     let made: { conclusions: any[]; dropped: any[]; narrowing?: string };
-    try { made = await programCandidates({ ref: data.ref, dimensions: roles.dimensions, measure: roles.measure, time: roles.time, times: roles.times, runSql, fill, seriesMaxRows: MAX_CHART_ROWS, entity: nextEntityAlias(data, roles.dimensions), ...(roles.one ? { one: true } : {}), ...(data.cut ? { cut: data.cut } : {}), ...(data.scope ? { scope: data.scope } : {}) }); } catch (error: any) {
+    try { made = await programCandidates({ ref: data.ref, dimensions: roles.dimensions, measure: roles.measure, time: roles.time, times: roles.times, runSql, fill, seriesMaxRows: MAX_CHART_ROWS, entity: nextEntityAlias(wholes ? { ...data, rows: withoutWholes(wholes, data.header, data.rows) } : data, roles.dimensions), ...(roles.one ? { one: true } : {}), ...(data.cut ? { cut: data.cut } : {}), ...(wholes ? { wholes } : {}), ...(data.scope ? { scope: data.scope } : {}), ...(wholes ? { file: { header: data.header, rows: data.rows } } : {}), ...(nextRouteEnabled() ? candidateNames(params) : {}) }); } catch (error: any) {
       return failed("no_candidates", [`No candidates could be made from this file: ${pageBuildSafeText(error?.message ?? error).slice(0, 300)}`]);
     }
     if (made.narrowing) return failed("needs_narrowing", [`No candidates: ${made.narrowing}. Call newsroom_data_prepare again with the narrowed filters.`]);
@@ -5057,7 +5238,7 @@ async function pageBuildPrepare(callId: string, params: any, signal?: AbortSigna
     return data.finish([
       ...data.lines,
       `Candidate conclusions (text only, not evidence; the program wrote each from the downloaded rows). Sheet ${sheetKey}:`,
-      ...made.conclusions.map((c: any) => `${c.id}: ${c.text}`),
+      ...made.conclusions.map((c: any) => `${c.id}: ${c.shown ?? c.text}`),
       `Call newsroom_data_prepare again with the same arguments plus sheet=${sheetKey} and picks=[${PICK_MIN} to 5 ids from the list]; the program registers and verifies those claims.`,
     ], { ...data.details, mode: "candidates", sheet: sheetKey, conclusions: made.conclusions.length, dropped: made.dropped.length });
   };
@@ -5069,8 +5250,11 @@ async function pageBuildPrepare(callId: string, params: any, signal?: AbortSigna
   }
   const mode = String(result.details?.mode ?? "");
   const noHits = mode === "search" && result.details?.hits === 0;
+  // the program's widening fetch for a recipe's wants (sum_input.wants) is optional: the flow records its failure and the page goes on
+  // without its rows, so it is no failed data step and leaves the count as it was; every other fetch counts as before
+  const widening = sumInput && params.sum_input?.wants === true;
   if (mode === "candidates") pageBuildFailures = 0;
-  else if (noHits || PAGE_BUILD_FAILING_MODES.has(mode)) {
+  else if (!widening && (noHits || PAGE_BUILD_FAILING_MODES.has(mode))) {
     pageBuildFailures += 1;
     const stop = failureStop(pageBuildFailures);
     if (stop) {
@@ -5135,7 +5319,11 @@ function registerDataPrepare(pi: ExtensionAPI) {
           sum_input: Type.Optional(Type.Object({
             main: Type.String({ description: "The data file of the first fetch, whose candidate sheet carries the claims" }),
             sheet: Type.String({ description: "That first fetch's candidate sheet key" }),
-          }, { description: "Set by the program, not chosen: these rows are the inputs of sums the program computes, never candidates" })) } : {}),
+            wants: Type.Optional(Type.Boolean({ description: "Set by the program, not chosen: true when these rows widen the main for a recipe's wants; such a fetch that fails is no failed data step" })),
+          }, { description: "Set by the program, not chosen: these rows are the inputs of sums the program computes, never candidates" })),
+          wholes: Type.Optional(Type.Array(Type.Object({ dimension: Type.String(), codes: Type.Array(Type.String()) }), { description: "Set by the program, not chosen: per dimension, the asked codes the catalogue registers as its whole (total or aggregate); no candidate ranks them among the parts" })),
+          code_names: Type.Optional(Type.Any({ description: "Set by the program, not chosen: { <varying dimension>: { <code>: <name> } }, the name table's reviewed name of each code; the candidate sentences show them in place of the codes" })),
+          measure_word: Type.Optional(Type.String({ description: "Set by the program, not chosen: the table's reviewed short measure name the candidate sentences show" })) } : {}),
       } : {}),
     }),
     async execute(id: string, params: any, signal?: AbortSignal, _onUpdate?: unknown, ctx?: unknown) {

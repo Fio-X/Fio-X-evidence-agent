@@ -175,6 +175,8 @@ pub struct Words {
     count: Vec<String>,
     with_data: String,
     no_data: String,
+    /// A unit legend clause's words (each, stands) and the total of its units (set-sayings-zh.json unit_clause).
+    unit_clause: [String; 3],
 }
 
 impl Words {
@@ -209,6 +211,12 @@ impl Words {
             .map(|(_, after)| after.trim().to_string())
             .filter(|w| !w.is_empty())
             .ok_or("asked-places-zh.json: its said has no words after {missing}")?;
+        if ["each", "stands", "total"]
+            .iter()
+            .any(|k| set["unit_clause"][k].as_str().is_none_or(str::is_empty))
+        {
+            return Err("set-sayings-zh.json: unit_clause needs each, stands and total".into());
+        }
         let num = numerals();
         if num.units.len() != 10 || num.two.is_none() || num.ten.is_none() {
             return Err("set-sayings-zh.json: numerals needs ten units, two and ten".into());
@@ -225,6 +233,8 @@ impl Words {
             count: list("count")?,
             with_data: one("with_data")?,
             no_data,
+            unit_clause: ["each", "stands", "total"]
+                .map(|k| set["unit_clause"][k].as_str().unwrap_or("").to_string()),
         })
     }
 
@@ -246,6 +256,48 @@ impl Words {
         .any(|w| Words::any(said, w))
     }
 
+    /// The count of places a set description prints (None: it prints none). A unit legend, the run from "each" through
+    /// "stands" to a count of one place within one clause ("each unit stands for one economy"), is no count of the set and only that run
+    /// is cut; the rest of the sentence, the rest of the legend's clause too (", 8 in total"), is read, and the total of those
+    /// units ("8 in total") is the count when no other count is printed. A sentence without such a run is read whole.
+    fn printed(&self, said: &str) -> Option<Option<u32>> {
+        let [each, stands, total] = &self.unit_clause;
+        let legend_end = |s: &str| -> Option<usize> {
+            let at = s.find(stands.as_str())? + stands.len();
+            let end = self
+                .count
+                .iter()
+                .filter_map(|w| span(&s[at..], w))
+                .filter(|&(_, _, n)| n == Some(1))
+                .map(|(_, e, _)| at + e)
+                .min()?;
+            (!s[..end].contains(['，', '；', '。', ';'])).then_some(end)
+        };
+        let (mut rest, mut s, mut cut) = (String::new(), said, false);
+        while let Some(e) = s.find(each.as_str()) {
+            match legend_end(&s[e..]) {
+                Some(end) => {
+                    rest.push_str(&s[..e]);
+                    rest.push(';');
+                    s = &s[e + end..];
+                    cut = true;
+                }
+                None => {
+                    rest.push_str(&s[..e + each.len()]);
+                    s = &s[e + each.len()..];
+                }
+            }
+        }
+        if !cut {
+            return self.count.iter().find_map(|w| found(said, w));
+        }
+        rest.push_str(s);
+        self.count
+            .iter()
+            .find_map(|w| found(&rest, w))
+            .or_else(|| found(&rest, total))
+    }
+
     /// A sentence about a change between two years (a rise or a fall).
     fn of_change(&self, said: &str) -> bool {
         Words::any(said, &self.up) || Words::any(said, &self.down)
@@ -255,9 +307,15 @@ impl Words {
 /// Where `word` is found in `said`, and the count it holds when it has "{d}" (ASCII digits or Chinese numerals, with spaces
 /// around allowed). None when it is not found.
 fn found(said: &str, word: &str) -> Option<Option<u32>> {
+    span(said, word).map(|(_, _, n)| n)
+}
+
+/// Where `word` is first found in `said` (its start and end bytes) and the count it holds, as `found` reads it.
+fn span(said: &str, word: &str) -> Option<(usize, usize, Option<u32>)> {
     let Some((before, after)) = word.split_once("{d}") else {
-        return said.contains(word).then_some(None);
+        return said.find(word).map(|i| (i, i + word.len(), None));
     };
+    let byte = |c: usize| said.char_indices().nth(c).map_or(said.len(), |(i, _)| i);
     let chars: Vec<char> = said.chars().collect();
     let (b, a): (Vec<char>, Vec<char>) = (before.chars().collect(), after.chars().collect());
     for start in 0..=chars.len() {
@@ -285,7 +343,7 @@ fn found(said: &str, word: &str) -> Option<Option<u32>> {
             i += 1;
         }
         if chars[i..].starts_with(&a) {
-            return Some(count_of(&digits));
+            return Some((byte(start), byte(i + a.len()), count_of(&digits)));
         }
     }
     None
@@ -658,7 +716,7 @@ pub fn unheld(
             .iter()
             .filter(|b| words.over_set(&b.said) || found(&b.said, &words.with_data).is_some())
         {
-            let Some(printed) = words.count.iter().find_map(|w| found(&b.said, w)) else {
+            let Some(printed) = words.printed(&b.said) else {
                 continue;
             };
             if let Some(why) = narrow_fails(nr, printed, found(&b.said, &words.with_data).is_some())
@@ -1656,6 +1714,104 @@ mod tests {
         };
         let u = unheld(&[], &page, &Source::default(), Some(&nr), &words());
         assert!(u.len() == 1 && u[0].why.contains("IDN"), "{u:?}");
+    }
+
+    /// A page narrowed to the 8 highest of 10 places (A highest), drawing the 8 it keeps.
+    fn eight_of_ten() -> Narrow {
+        let codes = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+        Narrow {
+            n: 8,
+            at: "2023".into(),
+            reference: codes
+                .iter()
+                .enumerate()
+                .map(|(i, c)| (c.to_string(), 10.0 - i as f64))
+                .collect(),
+            drawn: codes[..8].iter().map(|c| c.to_string()).collect(),
+            ..Narrow::default()
+        }
+    }
+
+    fn narrowed_unheld(said: &str) -> Vec<Unheld> {
+        let page = Page {
+            blocks: vec![block(said, &[])],
+            ..Page::default()
+        };
+        unheld(
+            &[],
+            &page,
+            &Source::default(),
+            Some(&eight_of_ten()),
+            &words(),
+        )
+    }
+
+    /// The opening picture caption of a narrowed page: its unit legend (each unit stands for one place) is no count, its
+    /// total ("8 in total") is, for economies and for countries and regions alike.
+    #[test]
+    fn a_unit_legend_is_no_count_and_its_total_is_checked() {
+        for one in ["经济体", "国家和地区"] {
+            for said in [
+                format!("图中每个单位代表一个{one}，共 8 个；标出的美国是全部{one}简单平均的 2 倍"),
+                format!(
+                    "图中每个单位代表一个{one}，共八个；全部{one}的简单平均是标出的德国的 1.5 倍"
+                ),
+            ] {
+                assert_eq!(narrowed_unheld(&said), Vec::new(), "{said}");
+            }
+            // a true miscount is still refused
+            let said =
+                format!("图中每个单位代表一个{one}，共 7 个；标出的美国是全部{one}简单平均的 2 倍");
+            let u = narrowed_unheld(&said);
+            assert!(
+                u.len() == 1
+                    && u[0].kind == Kind::Narrowed
+                    && u[0].why == "the description says 7 places, the page draws 8",
+                "{u:?}"
+            );
+        }
+        // without a legend the sentence is read whole, as before
+        assert_eq!(
+            narrowed_unheld("8 个经济体的简单平均数，最高的美国是最低的印度的 3 倍"),
+            Vec::new()
+        );
+        let u = narrowed_unheld("7 个经济体的简单平均数，最高的美国是最低的印度的 3 倍");
+        assert!(
+            u.len() == 1 && u[0].why == "the description says 7 places, the page draws 8",
+            "{u:?}"
+        );
+        // a unit that is not a place: no legend of places, the sentence is read whole and its total is no count
+        assert_eq!(
+            narrowed_unheld("每个单位代表一个人，共 7 个，最高的是美国"),
+            Vec::new()
+        );
+    }
+
+    /// Only the legend run is cut: a total in the legend's own clause (after an ASCII comma, an enumeration comma, in brackets or after a
+    /// space) is still read, so a true miscount there is refused and the right count holds.
+    #[test]
+    fn a_total_in_the_legend_clause_is_still_checked() {
+        for one in ["经济体", "国家和地区"] {
+            for (before, after) in [
+                (", 共", "个"),
+                ("、共", "个"),
+                ("（共", "个）"),
+                (" 共", format!("个{one}").as_str()),
+            ] {
+                let said = |n: u32| {
+                    format!("图中每个单位代表一个{one}{before} {n} {after}；标出的美国是全部{one}简单平均的 2 倍")
+                };
+                assert_eq!(narrowed_unheld(&said(8)), Vec::new(), "{}", said(8));
+                let u = narrowed_unheld(&said(7));
+                assert!(
+                    u.len() == 1
+                        && u[0].kind == Kind::Narrowed
+                        && u[0].why == "the description says 7 places, the page draws 8",
+                    "{}: {u:?}",
+                    said(7)
+                );
+            }
+        }
     }
 
     #[test]

@@ -168,7 +168,7 @@ def cl_waterfall(f, occ):
         else:  # the whole's or the rest's own words
             o.append(K.words(B, name, tag, f.name_x, mid, size, "var(--t-body)", anchor="end", weight=700 if key == "whole" else 400)[0])
         x0, x1 = f.x(start), f.x(start + v)
-        dc = f' data-code="{esc(code)}"' if code else ""
+        dc = f' data-code="{esc(code)}"' if code else f' data-role="{"whole" if key == "whole" else "other"}"'
         o.append(f'<rect x="{x0:.1f}" y="{y:.1f}" width="{max(x1 - x0, 0.5):.1f}" height="{bh}" fill="{fill}"{dc}/>')
         if prev_end is not None:  # the dashed step from the bar above's end down to this bar's start
             o.append(f'<line x1="{prev_end:.1f}" y1="{y - pitch + bh:.1f}" x2="{prev_end:.1f}" y2="{y:.1f}" stroke="var(--t-sec)" stroke-width="0.8" stroke-dasharray="2 2"/>')

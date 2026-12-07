@@ -82,6 +82,8 @@ const INCOME_GROUPS = ["XD", "XM", "XN", "XT", "XY"];
 const TOPIC_WORDS = ["energy", "gas", "oil", "coal", "population", "trade", "health", "climate", "wage", "inflation", "carbon", "emissions", "aged", "能源", "人口", "贸易"];
 process.env.NEWSROOM_DATA_PREPARE = "1";
 delete process.env.NEWSROOM_DOWNLOAD_FROZEN;
+// fetch is a stub here: nothing it answers may reach or come from the fetch cache (test_fetch_cache.mjs tests the cache)
+globalThis[Symbol.for("newsroom.fetchCacheTestDir")] = null;
 
 // ---- the checks every mutant is run against; each returns true when the rule holds -------------------------------------------------------
 const checks = {

@@ -44,7 +44,7 @@ def period_of(src):
 class Frame:
     def __init__(f, h):
         d = h["data"]; k = lambda n: K.knob(h, NODE, n)
-        f.d, f.k, f.size, f.W = d, k, k("size"), k("width")
+        f.d, f.k, f.size, f.W, f.h = d, k, k("size"), k("width"), h
         rows = d.get("rows") or []
         if not rows: raise Refused("dumbbell: the spec holds no rows")
         codes = [r.get("code") for r in rows]
@@ -102,13 +102,14 @@ def cl_dumbbell(f, occ):
     ky = 22 + size * 2.0
     (a_svg, a_txt), (b_svg, b_txt) = f.periods
     kx = f.x0
-    o.append(f'<circle cx="{kx:.1f}" cy="{ky - size * 0.35:.1f}" r="{r0}" fill="var(--bg)" stroke="var(--t-sec)" stroke-width="1.5"/>')
+    o.append(f'<circle cx="{kx:.1f}" cy="{ky - size * 0.35:.1f}" r="{r0}" fill="var(--bg)" stroke="var(--t-sec)" stroke-width="1.5" data-role="legend"/>')
     o.append(K.txt(B, kx + r0 + 5, ky, size, "var(--t-sec)", a_svg, tw(a_txt, size), tag="key start"))
     kx2 = kx + r0 + 5 + tw(a_txt, size) + 18
-    o.append(f'<circle cx="{kx2:.1f}" cy="{ky - size * 0.35:.1f}" r="{r0}" fill="var(--t-title)"/>')
+    o.append(f'<circle cx="{kx2:.1f}" cy="{ky - size * 0.35:.1f}" r="{r0}" fill="var(--t-title)" data-role="legend"/>')
     o.append(K.txt(B, kx2 + r0 + 5, ky, size, "var(--t-sec)", b_svg, tw(b_txt, size), tag="key end"))
     top = ky + size * 1.6
-    pitch = f.k("row")
+    tail = 4 + size * 1.6 + size * 1.5 * (len(d.get("lines") or []) + (1 if d.get("footnote") else 0)) + 12   # the axis, the lines and the footnote under the rows
+    pitch = K.row_pitch(f.h, NODE, len(f.rows), top + tail, W)   # rows from the data: the band's floor, between the knob's default and K.ROW_PITCH_MAX
     # the rows: name, connector (grey; the highlight's in the accent), the start dot hollow, the end dot filled
     for i, r in enumerate(f.rows):
         hot = r["code"] == f.hl

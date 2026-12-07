@@ -72,7 +72,7 @@ def check_svg(svg):
 def bars(svg):
     """(x, y, w, fill, code or None) of every bar, top down."""
     return [(float(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4), m.group(6))
-            for m in re.finditer(r'<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="[^"]+" fill="([^"]+)"( data-code="([^"]+)")?/>', svg)]
+            for m in re.finditer(r'<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="[^"]+" fill="([^"]+)"( data-code="([^"]+)"| data-role="\w+")?/>', svg)]
 
 
 def text_boxes(svg):
